@@ -42,7 +42,9 @@ DJANGO_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
 ]
-LOCAL_APPS: list[str] = []  # apps.accounts etc. are added as they are created
+LOCAL_APPS = [
+    "apps.accounts",
+]
 INSTALLED_APPS = DJANGO_APPS + LOCAL_APPS
 
 MIDDLEWARE = [
@@ -84,8 +86,11 @@ DATABASES = {
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # ── Authentication ─────────────────────────────────────
-# AUTH_USER_MODEL is set in the next step, together with the custom User model,
-# and MUST exist before the first `migrate` (ADR 0004).
+# Our own User model (email login, roles). Set before the first `migrate`;
+# changing it afterwards is very painful (ADR 0004).
+AUTH_USER_MODEL = "accounts.User"
+LOGIN_URL = "/accounts/login/"
+
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
