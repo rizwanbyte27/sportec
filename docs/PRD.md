@@ -71,7 +71,7 @@ One branded portal for the whole meet: **every sport, both genders, groups → k
 | FR-08 | Every match has a status: **Scheduled → Live → Completed**. Home and event pages show live matches first, marked "LIVE" (text + icon, not colour alone). |
 | FR-40 | **Mr. Sportec and Ms. Sportec leaderboards**: men's and women's individual medal tables (gold / silver / bronze / total / events played), ranked by BR-15. The current leaders are spotlighted on the home page. |
 | FR-41 | **Match timeline**: each match page lists its player events in order (e.g. "23' Goal — Rohan Verma (COMP)", "Over 14: Six — Sahil Shaikh (IT)"), refreshing with the live score. |
-| FR-42 | **Player stat leaderboards per event**: Football — top scorer (goals, then assists), best goalkeeper (saves), best defender (tackles); Cricket — most sixes, most fours, most wickets; Kabaddi — top raider (raid + bonus points), top defender (tackle points); Volleyball — most points (spikes + aces + blocks); Throwball — most points. |
+| FR-42 | **Player stat leaderboards per event**: Football — top scorer (goals, then assists), best goalkeeper (saves), best defender (tackles); Cricket — **highest run-scorer** (total runs, then highest single innings), **best bowler** (wickets), most sixes, most fours; Kabaddi — top raider (raid + bonus points), top defender (tackle points); Volleyball — most points (spikes + aces + blocks); Throwball — most points. |
 | FR-09 | Pages showing live matches **auto-refresh scores every ~15 seconds** without a full page reload (polling a lightweight, cacheable endpoint). No WebSockets in the MVP. |
 
 ### 7.2 Authentication & authorization
@@ -124,11 +124,12 @@ One branded portal for the whole meet: **every sport, both genders, groups → k
 | BR-15 | **Mr./Ms. Sportec ranking** (separately for men and women): most **total medals**, then most golds, then most silvers, then most **events played**. Players still tied share the rank. |
 | BR-16 | **Roster lock:** a team's roster cannot be changed once its event is completed. Only a College Admin can change a locked roster; the change records who made it and when. |
 | BR-17 | A player is created once and can be added to the rosters of several events of their gender category; their details are never re-entered per event. |
-| BR-18 | **Event types per sport** (fixed list, seeded with the sports). Football: Goal\*, Own goal\*, Assist, Save, Tackle. Cricket: Four, Six, Wicket. Kabaddi: Raid point\*, Bonus point\*, Tackle point\*. Volleyball: Spike, Ace, Block. Throwball: Point. Chess, Carrom, Tug of War: none. \* = a **scoring** event that changes the team score. |
+| BR-18 | **Event types per sport** (fixed list, seeded with the sports). Football: Goal\*, Own goal\*, Assist, Save, Tackle. Cricket: Four, Six, Wicket (credited to the bowler), **Runs** (a batter's innings total, entered once when they are out or the innings ends, e.g. 34). Kabaddi: Raid point\*, Bonus point\*, Tackle point\*. Volleyball: Spike, Ace, Block. Throwball: Point. Chess, Carrom, Tug of War: none. \* = a **scoring** event that changes the team score. |
 | BR-19 | A player event's player must be on the roster of one of the two teams in that match. An own goal is credited to the player's team's **opponent's** score. A **scoring** event may leave the player blank ("scorer not recorded") so the score is never blocked by a missed name; non-scoring events always need a player. |
 | BR-20 | In sports with scoring event types (Football, Kabaddi), the team score changes **only** through scoring events: recording or undoing one updates the stored score **in the same database transaction**, so the score always equals the sum of its scoring events. Non-scoring events never change the score. Other sports keep the manual score controls (runs, wickets, sets). |
 | BR-21 | Player events can be added while a match is LIVE; after it is COMPLETED only through a correction (FR-33). Each event records who entered it and when. |
-| BR-22 | Stat leaderboards (FR-42) are calculated from events, not stored. Ties are broken by fewer matches played, then shared rank. |
+| BR-22 | Stat leaderboards (FR-42) are calculated from events, not stored. Each event has a **value** (1 for a goal, six or tackle; the run total for a Runs entry), and leaderboards sum values. Ties are broken by the rule named in FR-42 where there is one, then fewer matches played, then shared rank. |
+| BR-23 | A batter has at most **one Runs entry per match**; correcting it replaces it. Team runs and wickets stay team-level (entered by the admin) and are not checked against batters' totals, because extras and unrecorded batters make them differ legitimately. |
 
 ### 7.5 Result formats (MVP)
 
@@ -151,7 +152,7 @@ One branded portal for the whole meet: **every sport, both genders, groups → k
 | NFR-09 | Freshness | A live score change is visible to viewers within ~15 s. |
 | NFR-06 | Reliability | Daily database backup during the meet. |
 | NFR-07 | Auditability | Result changes record who changed them and when. |
-| NFR-08 | Maintainability | Automated tests for all business rules (BR-01 … BR-22). |
+| NFR-08 | Maintainability | Automated tests for all business rules (BR-01 … BR-23). |
 
 ## 9. Feature prioritization (MoSCoW)
 
@@ -159,7 +160,7 @@ One branded portal for the whole meet: **every sport, both genders, groups → k
 |---|---|
 | **Must** (MVP) | Public portal (FR-01–09, except FR-05), live match status and auto-refreshing scores, Mr./Ms. Sportec leaderboards (FR-40), player events, match timelines and stat leaderboards (FR-32, FR-33, FR-41, FR-42), admin auth & roles (FR-10–13), management (FR-20–31), business rules, group tables, knockout rounds (list view), department championship |
 | **Should** | Result audit log view, search players, CSV import of players |
-| **Could** | Weighted award formulas (e.g. a combined "best defender" score) on top of FR-42's simple counts; cricket ball-by-ball and per-player runs; player profile page (FR-05); real-time WebSocket push; automatic group draw, auto-generated round-robin fixtures, photo uploads |
+| **Could** | Weighted award formulas (e.g. a combined "best defender" score) on top of FR-42's simple counts; cricket ball-by-ball, balls faced, strike rate and bowling economy; player profile page (FR-05); real-time WebSocket push; automatic group draw, auto-generated round-robin fixtures, photo uploads |
 | **Won't (this version)** | Ball-by-ball cricket, player self-registration, inter-college mode, mobile app, notifications |
 
 ## 10. MVP scope
@@ -175,7 +176,7 @@ One branded portal for the whole meet: **every sport, both genders, groups → k
 - NFR-07 auditability is reduced to `updated_by` / `updated_at` on each match; no audit-history screen.
 - Live scores (FR-08/09) were added in v1.2 at a cost of ~1.5 days, paid for by deferring the player profile page (FR-05).
 - Mr./Ms. Sportec (FR-40, BR-14–16) was added in v1.3 at an estimated ~0.5 day, because it reuses the placement logic the championship already needs. It is absorbed into Sprint 3 with no further cut; if Sprint 3 slips, the cut list below applies.
-- Player events and stat leaderboards (FR-32, FR-33, FR-41, FR-42, BR-18–22) were added in v1.4 at an estimated **2.5–3.5 days**. This uses up the 3-day lead Sprint 1 built; the schedule now has **no buffer**. Feasible because each sport has 1–2 Sport Admins (one keeps the score, one records stats); when one admin runs a match alone, they record scoring events and skip tackles.
+- Player events and stat leaderboards (FR-32, FR-33, FR-41, FR-42, BR-18–22) were added in v1.4 at an estimated **2.5–3.5 days**, plus ~0.5 day for per-batter runs and the cricket leaderboards (BR-23). This uses up the 3-day lead Sprint 1 built; the schedule now has **no buffer**. Feasible because each sport has 1–2 Sport Admins (one keeps the score, one records stats); when one admin runs a match alone, they record scoring events and skip tackles.
 - Cut order if the schedule slips: visual polish → remaining filters → stat leaderboards (FR-42; events and timelines stay) → non-scoring events (assists, saves, tackles, volleyball/throwball stats).
 - Business rules, permissions and tests are never cut.
 
@@ -205,6 +206,6 @@ All open questions are answered.
 1. A College Admin can set up departments, events and sport admins from scratch.
 2. A Sport Admin can run one event end to end — teams, rosters, groups, fixtures, results, knockouts — and is **rejected** (HTTP 403) when touching another event.
 3. Group tables, the championship leaderboard and the Mr./Ms. Sportec medal tables update correctly after every result, including corrections.
-4. Every business rule BR-01 … BR-22 has passing automated tests.
+4. Every business rule BR-01 … BR-23 has passing automated tests.
 6. During a live football match, recording a goal for a player updates the team score and the match timeline together, and undoing it reverts both.
 5. A visitor on a phone can find any match result within three taps from the home page.

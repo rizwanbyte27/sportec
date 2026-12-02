@@ -86,6 +86,7 @@ erDiagram
         varchar label
         bool is_scoring
         bool credits_opponent "own goal"
+        bool takes_value "Runs: admin types a number"
         smallint display_order
     }
     PLAYER_EVENT {
@@ -94,6 +95,7 @@ erDiagram
         bigint stat_type_id FK
         bigint team_id FK "player's team"
         bigint player_id FK "nullable for scoring events"
+        smallint value "1, or a batter's runs"
         smallint minute "nullable"
         smallint over_number "nullable, cricket"
         bigint created_by_id FK "nullable"
@@ -310,9 +312,9 @@ Single row (enforced with a `CHECK (id = 1)`), edited by the College Admin. Plac
 |---|---|
 | sport_id | FK → sport, ON DELETE PROTECT |
 | code | varchar(20); **UNIQUE (sport_id, code)** |
-| is_scoring, credits_opponent | NOT NULL; CHECK (NOT credits_opponent OR is_scoring) |
+| is_scoring, credits_opponent, takes_value | NOT NULL; CHECK (NOT credits_opponent OR is_scoring); CHECK (NOT (takes_value AND is_scoring)) |
 
-Seeded by the same data migration as the sports (BR-18): Football GOAL\*, OWN_GOAL\* (credits opponent), ASSIST, SAVE, TACKLE · Cricket FOUR, SIX, WICKET · Kabaddi RAID_POINT\*, BONUS_POINT\*, TACKLE_POINT\* · Volleyball SPIKE, ACE, BLOCK · Throwball POINT. (\* scoring)
+Seeded by the same data migration as the sports (BR-18): Football GOAL\*, OWN_GOAL\* (credits opponent), ASSIST, SAVE, TACKLE · Cricket FOUR, SIX, WICKET (bowler), RUNS (takes a value) · Kabaddi RAID_POINT\*, BONUS_POINT\*, TACKLE_POINT\* · Volleyball SPIKE, ACE, BLOCK · Throwball POINT. (\* scoring)
 
 ### competition_playerevent
 | Column | Constraints |
@@ -321,10 +323,14 @@ Seeded by the same data migration as the sports (BR-18): Football GOAL\*, OWN_GO
 | stat_type_id | FK → stattype, ON DELETE PROTECT |
 | team_id | FK → team, ON DELETE PROTECT; must be the match's home or away team (service) |
 | player_id | FK → player, nullable, ON DELETE PROTECT; on `team`'s roster (service, BR-19) |
+| value | NOT NULL default 1, CHECK 0–999; must be 1 unless the type `takes_value` (service) |
 | minute | nullable, CHECK 0–200 |
 | over_number | nullable, CHECK 0–50 |
+| is_runs | NOT NULL default false; copy of `stat_type.code = 'RUNS'`, written only by the service (BR-23 index) |
 | created_by_id | FK → user, nullable, ON DELETE SET NULL |
 | created_at | NOT NULL |
+
+BR-23 ("one Runs entry per batter per match") is a **partial unique index**: `UNIQUE (match_id, player_id) WHERE stat_type is RUNS`. Because a partial index can't reference another table, the RUNS rows are marked with a denormalised boolean `is_runs` on `playerevent` (copied from the stat type by the service), and the index is `UNIQUE (match_id, player_id) WHERE is_runs`.
 
 Rules the database can't see (one row only) live in `competition.services.record_player_event()`: stat type belongs to the match's sport; team is in the match; player on that team's roster; player required unless the type is scoring; match LIVE, or a correction by an admin of that event (BR-21).
 
@@ -353,7 +359,8 @@ Rules the database can't see (one row only) live in `competition.services.record
 | BR-19 player on a roster in the match | ✔ | — (cross-table) |
 | BR-20 score = sum of scoring events | ✔ one transaction + recount test | score CHECK ≥ 0 |
 | BR-21 events while LIVE / corrections | ✔ | — |
-| BR-22 stat leaderboards | `stats.py` (computed) | — |
+| BR-22 stat leaderboards (sum of `value`) | `stats.py` (computed) | value CHECK 0–999 |
+| BR-23 one Runs entry per batter per match | ✔ friendly error | partial UNIQUE (match, player) WHERE is_runs |
 | FR-12 Sport Admin scope | `can_manage_event()` | — |
 
 **Two layers on purpose:** the service gives a clear message ("Mechanical can't field two teams in Cricket (Women)"); the constraint guarantees the rule even if a service has a bug or two requests race.
@@ -416,6 +423,8 @@ The `Sport.score_label` drives the UI wording ("Goals", "Sets", "Runs").
 Rules: migrations are committed to Git, never edited after they're applied to a shared database, and run as an explicit deploy step (ADR 0008).
 
 ## 9. Normalisation summary
+
+(Third exception added in v1.4: `playerevent.is_runs`, a copy of the stat type's code, so PostgreSQL can enforce BR-23 with a partial unique index.)
 
 The schema is in **third normal form**, with two deliberate exceptions:
 
