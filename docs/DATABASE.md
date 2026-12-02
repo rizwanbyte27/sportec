@@ -31,7 +31,17 @@
 
 ### Score vs player events (BR-20)
 
-For Football and Kabaddi, `match.home_score` / `away_score` are a **deliberately cached total** of the match's scoring `PlayerEvent` rows: every insert or delete of a scoring event updates the cached score in the same transaction (`F()` expression, row lock on the match). The cache exists so the live poll reads two integers instead of counting events on every request. A test (and a management command for production checks) asserts cache = recount. For other sports the score columns are still edited directly (runs, wickets, sets).
+For **Football, Kabaddi and Cricket**, `match.home_score` / `away_score` (and cricket's `*_wickets`) are a **deliberately cached total** of the match's `PlayerEvent` effects. Each stat type declares its effect (field, amount, which side); an event's effect is `effect_amount × value` on that field. Every insert or delete of an event with an effect updates the cached columns in the same transaction (`F()` expression, row lock on the match). The cache exists so the live poll reads a few integers instead of summing events on every request. A test (and a management command for production checks) asserts cache = recount. Volleyball sets and Chess/Carrom/Tug of War results are still edited directly.
+
+| Example event | Type's effect | value | Change |
+|---|---|---|---|
+| Goal for COMP | SCORE +1, own side | 1 | COMP score +1 |
+| Own goal by a MECH player | SCORE +1, **opponent** side | 1 | COMP score +1 |
+| Six by Zaid (AIDS) | SCORE +6, own side | 1 | AIDS runs +6 |
+| Wicket by Karan (CIVIL, bowling) | WICKETS +1, **opponent** side | 1 | AIDS wickets +1 |
+| Team runs, AIDS | SCORE +1, own side | 2 | AIDS runs +2 |
+| Raid ×3 by Priya (COMP) | SCORE +1, own side | 3 | COMP score +3 |
+| Tackle (football), Runs entry 38 | none | 1 / 38 | no change |
 
 ### How medals are derived (BR-14, BR-15)
 
@@ -84,9 +94,12 @@ erDiagram
         bigint sport_id FK
         varchar code "GOAL, OWN_GOAL, SAVE, SIX, RAID_POINT..."
         varchar label
-        bool is_scoring
-        bool credits_opponent "own goal"
-        bool takes_value "Runs: admin types a number"
+        varchar effect_field "NONE | SCORE | WICKETS"
+        smallint effect_amount "0, 1, 4, 6"
+        varchar effect_side "OWN | OPPONENT"
+        varchar player_rule "REQUIRED | OPTIONAL | NONE"
+        smallint value_min
+        smallint value_max
         smallint display_order
     }
     PLAYER_EVENT {
@@ -94,8 +107,8 @@ erDiagram
         bigint match_id FK
         bigint stat_type_id FK
         bigint team_id FK "player's team"
-        bigint player_id FK "nullable for scoring events"
-        smallint value "1, or a batter's runs"
+        bigint player_id FK "nullable (see player_rule)"
+        smallint value "1; kabaddi 1-4; team runs 1-3; batter runs"
         smallint minute "nullable"
         smallint over_number "nullable, cricket"
         bigint created_by_id FK "nullable"
@@ -312,9 +325,28 @@ Single row (enforced with a `CHECK (id = 1)`), edited by the College Admin. Plac
 |---|---|
 | sport_id | FK → sport, ON DELETE PROTECT |
 | code | varchar(20); **UNIQUE (sport_id, code)** |
-| is_scoring, credits_opponent, takes_value | NOT NULL; CHECK (NOT credits_opponent OR is_scoring); CHECK (NOT (takes_value AND is_scoring)) |
+| effect_field | CHECK in (`NONE`, `SCORE`, `WICKETS`) |
+| effect_amount | CHECK 0–6; CHECK ((effect_field = 'NONE') = (effect_amount = 0)) |
+| effect_side | CHECK in (`OWN`, `OPPONENT`) |
+| player_rule | CHECK in (`REQUIRED`, `OPTIONAL`, `NONE`) |
+| value_min, value_max | CHECK (0 ≤ value_min ≤ value_max ≤ 999) |
 
-Seeded by the same data migration as the sports (BR-18): Football GOAL\*, OWN_GOAL\* (credits opponent), ASSIST, SAVE, TACKLE · Cricket FOUR, SIX, WICKET (bowler), RUNS (takes a value) · Kabaddi RAID_POINT\*, BONUS_POINT\*, TACKLE_POINT\* · Volleyball SPIKE, ACE, BLOCK · Throwball POINT. (\* scoring)
+Seeded by the same data migration as the sports (BR-18):
+
+| Sport | Code | Effect | Player | Value |
+|---|---|---|---|---|
+| Football | GOAL | SCORE +1, own | optional | 1 |
+| | OWN_GOAL | SCORE +1, **opponent** | optional | 1 |
+| | ASSIST, SAVE, TACKLE | none | required | 1 |
+| Cricket | FOUR | SCORE +4, own | optional | 1 |
+| | SIX | SCORE +6, own | optional | 1 |
+| | WICKET (bowler) | WICKETS +1, **opponent** | optional | 1 |
+| | TEAM_RUNS | SCORE +1, own | none | 1–3 |
+| | EXTRA | SCORE +1, own | none | 1 |
+| | RUNS (batter's innings) | none | required | 0–999 |
+| Kabaddi | RAID_POINT, BONUS_POINT, TACKLE_POINT | SCORE +1, own | optional | 1–4 (multiplier) |
+| Volleyball | SPIKE, ACE, BLOCK | none | required | 1 |
+| Throwball | POINT | none | required | 1 |
 
 ### competition_playerevent
 | Column | Constraints |
@@ -323,7 +355,7 @@ Seeded by the same data migration as the sports (BR-18): Football GOAL\*, OWN_GO
 | stat_type_id | FK → stattype, ON DELETE PROTECT |
 | team_id | FK → team, ON DELETE PROTECT; must be the match's home or away team (service) |
 | player_id | FK → player, nullable, ON DELETE PROTECT; on `team`'s roster (service, BR-19) |
-| value | NOT NULL default 1, CHECK 0–999; must be 1 unless the type `takes_value` (service) |
+| value | NOT NULL default 1, CHECK 0–999; within the type's `value_min`–`value_max` (service) |
 | minute | nullable, CHECK 0–200 |
 | over_number | nullable, CHECK 0–50 |
 | is_runs | NOT NULL default false; copy of `stat_type.code = 'RUNS'`, written only by the service (BR-23 index) |
@@ -332,7 +364,7 @@ Seeded by the same data migration as the sports (BR-18): Football GOAL\*, OWN_GO
 
 BR-23 ("one Runs entry per batter per match") is a **partial unique index**: `UNIQUE (match_id, player_id) WHERE stat_type is RUNS`. Because a partial index can't reference another table, the RUNS rows are marked with a denormalised boolean `is_runs` on `playerevent` (copied from the stat type by the service), and the index is `UNIQUE (match_id, player_id) WHERE is_runs`.
 
-Rules the database can't see (one row only) live in `competition.services.record_player_event()`: stat type belongs to the match's sport; team is in the match; player on that team's roster; player required unless the type is scoring; match LIVE, or a correction by an admin of that event (BR-21).
+Rules the database can't see (one row only) live in `competition.services.record_player_event()`: stat type belongs to the match's sport; team is in the match; player present/absent as the type's `player_rule` says, and on that team's roster; value within the type's range; match LIVE, or a correction by an admin of that event (BR-21); then apply `effect_amount × value` to `effect_field` on the own or opposing side, in the same transaction (BR-20).
 
 ## 4. Where each business rule is enforced
 
@@ -357,7 +389,7 @@ Rules the database can't see (one row only) live in `competition.services.record
 | BR-17 player created once, reused | Player pool + roster picker | UNIQUE (roll_number); UNIQUE (event, player) |
 | BR-18 event types per sport | seeded list; type's sport = match's sport (service) | UNIQUE (sport, code) |
 | BR-19 player on a roster in the match | ✔ | — (cross-table) |
-| BR-20 score = sum of scoring events | ✔ one transaction + recount test | score CHECK ≥ 0 |
+| BR-20 score/wickets = sum of event effects (Football, Kabaddi, Cricket) | ✔ one transaction + recount test | score CHECK ≥ 0; stat type effect CHECKs |
 | BR-21 events while LIVE / corrections | ✔ | — |
 | BR-22 stat leaderboards (sum of `value`) | `stats.py` (computed) | value CHECK 0–999 |
 | BR-23 one Runs entry per batter per match | ✔ friendly error | partial UNIQUE (match, player) WHERE is_runs |

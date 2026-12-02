@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sportec 2027 — Admin input: Volleyball</title>
+<link rel="stylesheet" href="sportec.css">
+<script>if (location.hash === "#dark") document.documentElement.classList.add("dark");</script>
+</head>
+<body class="phone">
+<div class="ph-top"><button class="iconbtn" aria-label="Back"><svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+  <div class="stack" style="gap:0;flex:1"><span class="d" style="font-size:20px">Volleyball (Men) · Semi-final</span><span class="muted small">Court 1 · best of 3 sets</span></div>
+  <span class="badge live">Set 3</span></div>
+
+<div class="ph">
+  <div class="ph-score">
+    <div class="t"><span class="dept">COMP</span>Computer</div>
+    <div class="n">1 – 1</div>
+    <div class="t r"><span class="dept">IT</span>Info. Tech.</div>
+  </div>
+  <div class="stack" style="gap:6px"><span class="lbl">Sets won · match score</span>
+    <div class="grid g2" style="gap:8px">
+      <button class="btn btn-ghost" style="justify-content:center;height:48px">+1 set COMP</button>
+      <button class="btn btn-ghost" style="justify-content:center;height:48px">+1 set IT</button>
+    </div><span class="muted small">Player stats below don't change sets. Sets are entered when each set ends.</span></div>
+
+  <div class="stack" style="gap:6px"><span class="lbl">Player stats · team</span>
+    <div class="seg"><button class="on">COMP · Computer</button><button>IT · Info. Tech.</button></div></div>
+
+  <div class="ev" style="grid-template-columns:repeat(3,1fr)">
+    <button>Spike</button><button style="outline:3px solid var(--accent)" aria-pressed="true">Ace</button><button>Block</button>
+  </div>
+
+  <div class="card stack" style="gap:8px;padding:12px">
+    <span class="small"><b>Ace</b> by… <span class="muted">(Computer)</span></span>
+    <div class="pick">
+      <button><b>2</b>Dev M.</button><button class="on"><b>7</b>Varun N.</button><button><b>9</b>Om K.</button>
+      <button><b>11</b>Rahul S.</button><button><b>12</b>Ishaan P.</button><button><b>15</b>Neel T.</button>
+    </div>
+    <button class="btn btn-primary" style="justify-content:center">Save ace · Varun Nair (#7)</button>
+  </div>
+
+  <div class="tl">
+    <div class="tl-row"><span class="m">S3</span><span><b>Block</b> · Rizwan Sheikh <span class="muted small">IT</span></span><button class="undo">Undo</button></div>
+    <div class="tl-row"><span class="m">S3</span><span><b>Spike</b> · Varun Nair <span class="muted small">COMP</span></span><button class="undo">Undo</button></div>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sportec 2027 — Admin input: pick the scorer</title>
+<link rel="stylesheet" href="sportec.css">
+<script>if (location.hash === "#dark") document.documentElement.classList.add("dark");</script>
+</head>
+<body class="phone">
+<div class="ph-top"><button class="iconbtn" aria-label="Back"><svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+  <div class="stack" style="gap:0;flex:1"><span class="d" style="font-size:20px">Football (Men) · Group A</span><span class="muted small">Ground 1 · you: score + stats</span></div>
+  <span class="badge live">64'</span></div>
+<div class="ph">
+  <div class="ph-score"><div class="t"><span class="dept">COMP</span>Computer</div><div class="n">2 – 1</div><div class="t r"><span class="dept">MECH</span>Mechanical</div></div>
+</div>
+
+<div class="sheet-bg"></div>
+<div class="sheet" role="dialog" aria-label="Who scored the goal for Computer?">
+  <div class="grab"></div>
+  <div class="row between"><div class="stack" style="gap:0"><span class="d" style="font-size:24px">Goal for COMP — who scored?</span><span class="muted small">Only Computer's Football (Men) roster is shown</span></div>
+    <button class="iconbtn" aria-label="Cancel"><svg class="i" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+  <div class="pick">
+    <button><b>1</b>Kunal M.</button><button><b>4</b>Arjun R.</button><button><b>5</b>Nikhil J.</button>
+    <button><b>7</b>Faizan S.</button><button><b>8</b>Varun N.</button><button class="on"><b>10</b>Rohan V.</button>
+    <button><b>11</b>Siddharth P.</button><button><b>14</b>Aman G.</button><button><b>17</b>Harsh S.</button>
+  </div>
+  <button class="btn btn-ghost" style="justify-content:center;height:44px">Scorer not seen: record goal without a name</button>
+  <div class="row" style="gap:10px"><label for="min" class="small" style="white-space:nowrap">Minute</label><input id="min" class="fld" type="number" value="64" style="width:96px"><span class="muted small">Filled in from the match clock; edit if late.</span></div>
+  <button class="btn btn-primary" style="justify-content:center;height:56px;font-size:17px">Save goal · Rohan Verma (#10) · score becomes 3 – 1</button>
+</div>
+</body>
+</html>

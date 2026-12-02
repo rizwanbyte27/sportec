@@ -100,7 +100,7 @@ One branded portal for the whole meet: **every sport, both genders, groups → k
 | FR-29 | Configure championship placement points | ✔ | ✘ |
 | FR-30 | Configure each sport's win/draw/loss points and whether draws are allowed | ✔ | ✘ |
 | FR-31 | Edit the meet info shown publicly (dates, venue, rules, prizes, contacts) | ✔ | ✘ |
-| FR-32 | Record a player event during a live match from a phone (choose event type, then the player), and undo the last event | ✔ all | ✔ own events |
+| FR-32 | Record an event during a live match from a phone (choose team and event type, then the player; kabaddi points can carry a ×2–×4 multiplier; cricket team runs and extras need no player), and undo any recent event | ✔ all | ✔ own events |
 | FR-33 | Add, edit or delete player events of a completed match (correction) | ✔ all | ✔ own events |
 
 ### 7.4 Business rules (backend-enforced)
@@ -124,12 +124,12 @@ One branded portal for the whole meet: **every sport, both genders, groups → k
 | BR-15 | **Mr./Ms. Sportec ranking** (separately for men and women): most **total medals**, then most golds, then most silvers, then most **events played**. Players still tied share the rank. |
 | BR-16 | **Roster lock:** a team's roster cannot be changed once its event is completed. Only a College Admin can change a locked roster; the change records who made it and when. |
 | BR-17 | A player is created once and can be added to the rosters of several events of their gender category; their details are never re-entered per event. |
-| BR-18 | **Event types per sport** (fixed list, seeded with the sports). Football: Goal\*, Own goal\*, Assist, Save, Tackle. Cricket: Four, Six, Wicket (credited to the bowler), **Runs** (a batter's innings total, entered once when they are out or the innings ends, e.g. 34). Kabaddi: Raid point\*, Bonus point\*, Tackle point\*. Volleyball: Spike, Ace, Block. Throwball: Point. Chess, Carrom, Tug of War: none. \* = a **scoring** event that changes the team score. |
-| BR-19 | A player event's player must be on the roster of one of the two teams in that match. An own goal is credited to the player's team's **opponent's** score. A **scoring** event may leave the player blank ("scorer not recorded") so the score is never blocked by a missed name; non-scoring events always need a player. |
-| BR-20 | In sports with scoring event types (Football, Kabaddi), the team score changes **only** through scoring events: recording or undoing one updates the stored score **in the same database transaction**, so the score always equals the sum of its scoring events. Non-scoring events never change the score. Other sports keep the manual score controls (runs, wickets, sets). |
+| BR-18 | **Event types per sport** (fixed list, seeded with the sports). Each type says whether it changes the score, by how much, on which team, and whether the admin enters a value. Football: Goal (+1 own score), Own goal (+1 **opponent's** score), Assist, Save, Tackle. Cricket: **Four** (batter; +4 runs), **Six** (batter; +6 runs), **Wicket** (bowler; +1 wicket to the **batting** team, i.e. the bowler's opponent), **Team runs** (no player; +1/+2/+3 runs), **Extra** (no player; +1 run), **Runs** (a batter's innings total, entered once; stat only, since those runs were already counted). Kabaddi: Raid point, Bonus point, Tackle point (each +1 × multiplier, own score). Volleyball: Spike, Ace, Block (stats only; sets entered separately). Throwball: Point (stat only). Chess, Carrom, Tug of War: none. |
+| BR-19 | A player event's player must be on the roster of the team it is recorded for. A scoring event may leave the player blank ("not recorded") so the score is never blocked by a missed name; team-only types (Team runs, Extra) never have a player; stat-only types always need one. |
+| BR-20 | In **Football, Kabaddi and Cricket** the score (and cricket wickets) change **only** through events: recording or undoing an event updates the stored score **in the same database transaction**, so the score always equals the sum of its events' effects. Volleyball sets and Chess/Carrom/Tug of War results keep manual controls. |
 | BR-21 | Player events can be added while a match is LIVE; after it is COMPLETED only through a correction (FR-33). Each event records who entered it and when. |
-| BR-22 | Stat leaderboards (FR-42) are calculated from events, not stored. Each event has a **value** (1 for a goal, six or tackle; the run total for a Runs entry), and leaderboards sum values. Ties are broken by the rule named in FR-42 where there is one, then fewer matches played, then shared rank. |
-| BR-23 | A batter has at most **one Runs entry per match**; correcting it replaces it. Team runs and wickets stay team-level (entered by the admin) and are not checked against batters' totals, because extras and unrecorded batters make them differ legitimately. |
+| BR-22 | Stat leaderboards (FR-42) are calculated from events, not stored. Each event has a **value**: 1 by default; **1–4 for kabaddi points** (the ×2/×3/×4 multiplier records a multi-point raid as one event); 1–3 for Team runs; **0–999 for a batter's Runs entry**. An event's effect on the score = the type's amount × value (a Six adds 6 × 1; a Raid ×3 adds 1 × 3). Leaderboards sum values (a Raid ×3 counts as 3 raid points). Ties are broken by the rule named in FR-42 where there is one, then fewer matches played, then shared rank. |
+| BR-23 | A batter has at most **one Runs entry per match**; correcting it replaces it. Batters' Runs entries are not checked against the team total, because extras, team-run taps and batters nobody entered make them differ legitimately. |
 
 ### 7.5 Result formats (MVP)
 
@@ -207,5 +207,5 @@ All open questions are answered.
 2. A Sport Admin can run one event end to end — teams, rosters, groups, fixtures, results, knockouts — and is **rejected** (HTTP 403) when touching another event.
 3. Group tables, the championship leaderboard and the Mr./Ms. Sportec medal tables update correctly after every result, including corrections.
 4. Every business rule BR-01 … BR-23 has passing automated tests.
-6. During a live football match, recording a goal for a player updates the team score and the match timeline together, and undoing it reverts both.
+6. During a live football match, recording a goal for a player updates the team score and the match timeline together, and undoing it reverts both. The same holds for a cricket Six (+6 runs) and a kabaddi Raid ×3 (+3 points).
 5. A visitor on a phone can find any match result within three taps from the home page.

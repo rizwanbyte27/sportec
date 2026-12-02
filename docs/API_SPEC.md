@@ -154,8 +154,8 @@ Roster add/remove on a **locked** roster (event completed, BR-16): Sport Admin g
 |---|---|---|---|---|
 | GET | `/console/matches/<id>/score/` | — | Live scoring screen with big +/- buttons | FR-28a |
 | POST | `/console/matches/<id>/start/` | — | `SCHEDULED → LIVE` | FR-08 |
-| POST | `/console/matches/<id>/score/` | `side=home\|away`, `field=score\|wickets\|penalties`, `delta=+1\|-1` | Atomic `F()` update; returns score fragment. **Not used for score in Football/Kabaddi**, whose score changes only through scoring events (BR-20); still used there for penalties | FR-28a |
-| POST | `/console/matches/<id>/events/` | `stat_type`, `team`, `player` (optional for scoring types), `minute` / `over_number`, `value` (Runs only, e.g. 34) | Records a player event; a scoring event also updates the score in the same transaction. Returns the score + timeline fragment | FR-32, BR-18–21 |
+| POST | `/console/matches/<id>/score/` | `side=home\|away`, `field=score\|wickets\|penalties`, `delta=+1\|-1` | Atomic `F()` update; returns score fragment. **Not used for score or wickets in Football, Kabaddi or Cricket**, which change only through events (BR-20); used for volleyball sets, chess/carrom/tug-of-war results and football penalty shoot-outs | FR-28a |
+| POST | `/console/matches/<id>/events/` | `stat_type`, `team`, `player` (per the type's player rule), `minute` / `over_number`, `value` (kabaddi multiplier 1–4, team runs 1–3, a batter's Runs 0–999; otherwise 1) | Records a player event; a scoring event also updates the score in the same transaction. Returns the score + timeline fragment | FR-32, BR-18–21 |
 | POST | `/console/player-events/<id>/undo/` | — | Deletes the player event (and reverts the score if it was scoring). Used for "undo last" and for corrections | FR-32, FR-33, BR-20 |
 | POST | `/console/matches/<id>/finish/` | `winner` (required unless draw allowed) | `LIVE → COMPLETED`; validates BR-07 | FR-28 |
 | GET, POST | `/console/matches/<id>/result/` | full scores, winner, penalties | Correct a completed result | FR-28, BR-10 |

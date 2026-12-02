@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sportec 2027 — Admin input: Cricket</title>
+<link rel="stylesheet" href="sportec.css">
+<script>if (location.hash === "#dark") document.documentElement.classList.add("dark");</script>
+</head>
+<body class="phone">
+<div class="ph-top"><button class="iconbtn" aria-label="Back"><svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+  <div class="stack" style="gap:0;flex:1"><span class="d" style="font-size:20px">Cricket (Men) · Quarter-final</span><span class="muted small">Main ground · 2nd innings</span></div>
+  <span class="badge live">LIVE</span></div>
+
+<div class="ph" style="gap:10px">
+  <div class="ph-score">
+    <div class="t"><span class="dept">CIVIL</span>142/6<br><span style="opacity:.7">1st inn.</span></div>
+    <div class="n" style="font-size:36px">98/4</div>
+    <div class="t r"><span class="dept">AIDS</span>batting<br><span style="opacity:.7">need 45</span></div>
+  </div>
+
+  <div class="stack" style="gap:6px"><span class="lbl">Team runs · AIDS</span>
+    <div class="ev" style="grid-template-columns:repeat(5,1fr)">
+      <button style="min-height:50px">+1</button><button style="min-height:50px">+2</button><button style="min-height:50px">+3</button><button style="min-height:50px">Extra<small>+1</small></button><button style="min-height:50px;color:var(--muted)">Undo</button>
+    </div></div>
+
+  <div class="stack" style="gap:6px"><span class="lbl">Player events · then pick the player</span>
+    <div class="ev" style="grid-template-columns:repeat(3,1fr)">
+      <button class="sc">Four<small>batter · +4 runs</small></button>
+      <button class="sc">Six<small>batter · +6 runs</small></button>
+      <button class="sc" style="background:var(--error-cont);color:var(--on-error-cont);border-color:var(--error-cont)">Wicket<small>bowler · +1 wkt</small></button>
+    </div></div>
+
+  <form class="card stack" style="gap:8px;padding:14px">
+    <div class="row between"><span class="d" style="font-size:19px">Batter out — enter their runs</span><span class="badge q">once per batter</span></div>
+    <div class="grid" style="grid-template-columns:1.6fr 1fr;gap:8px">
+      <div class="stack" style="gap:4px"><label for="bat" class="small">Batter (AIDS)</label><select id="bat" class="fld"><option>Zaid Ansari</option></select></div>
+      <div class="stack" style="gap:4px"><label for="runs" class="small">Runs</label><input id="runs" class="fld mono" type="number" value="38"></div>
+    </div>
+    <button class="btn btn-primary" type="submit" style="justify-content:center">Save Zaid Ansari — 38 runs</button>
+  </form>
+
+  <div class="tl">
+    <div class="tl-row"><span class="m">13.2</span><span><b>Wicket</b> · bowler Karan Bhosale <span class="muted small">CIVIL</span></span><button class="undo">Undo</button></div>
+    <div class="tl-row"><span class="m">13.1</span><span><b>Six</b> · Zaid Ansari <span class="muted small">AIDS</span></span><button class="undo">Undo</button></div>
+    <div class="tl-row"><span class="m">11.4</span><span><b>Runs 21</b> · Imran Patel <span class="muted small">out</span></span><button class="undo">Edit</button></div>
+  </div>
+</div>
+</body>
+</html>

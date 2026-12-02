@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sportec 2027 — Correct a completed match</title>
+<link rel="stylesheet" href="sportec.css">
+<script>if (location.hash === "#dark") document.documentElement.classList.add("dark");</script>
+<style>
+  .side { width: 248px; background: var(--surface); border-right: 1px solid var(--outline); padding: 20px 14px; display: flex; flex-direction: column; gap: 4px; }
+  .side a { display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 12px; border-radius: 10px; color: var(--muted); }
+  .side a.on { background: var(--sec-cont); color: var(--on-sec-cont); }
+  .side .grp { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 14px 12px 6px; }
+  label { font-size: 14px; }
+  select, input { height: 44px; border-radius: 10px; border: 1px solid var(--outline-strong); background: var(--surface); color: var(--text); padding: 0 12px; font-family: "Alatsi"; font-size: 15px; width: 100%; }
+</style>
+</head>
+<body>
+<div style="display:flex;min-height:1000px">
+  <aside class="side">
+    <a class="brand" href="#" style="height:auto;margin-bottom:12px;color:var(--text)"><span class="brand-mark">S</span>SPORTEC</a>
+    <a href="#">Dashboard</a><a href="#">Live scoring</a>
+    <div class="grp">My events</div>
+    <a class="on" href="#">Football (Men)</a><a href="#">Football (Women)</a><a href="#">Kabaddi (Men)</a>
+    <div style="flex:1"></div><a href="#">View public site ↗</a><a href="#" style="color:var(--error)">Log out</a>
+  </aside>
+  <main style="flex:1;min-width:0;padding:28px 36px" class="stack">
+    <div class="muted small">Football (Men) › Fixtures › Group A · COMP vs MECH</div>
+    <div class="row between">
+      <div class="stack" style="gap:2px"><h1 style="font-size:38px">Correct match: <span class="dept" style="height:30px;font-size:15px">COMP</span> 3 – 1 <span class="dept" style="height:30px;font-size:15px">MECH</span></h1>
+        <span class="muted">Completed 15:31 · last changed by Ravi Patil at 15:44 · changes update standings, stats and medals automatically</span></div>
+      <span class="badge done">Completed</span>
+    </div>
+
+    <div class="grid" style="grid-template-columns:1.55fr 1fr;align-items:start;margin-top:8px">
+      <div class="card card-tight"><div class="card-head"><h3>Player events</h3><span class="muted small">Score is the sum of goals + own goals</span></div>
+        <table>
+          <tr><th>Min</th><th>Event</th><th>Player</th><th>Team</th><th>Entered by</th><th></th></tr>
+          <tr><td class="mono">12'</td><td><b>Goal</b></td><td>Rohan Verma</td><td><span class="dept">COMP</span></td><td class="muted small">Ravi P.</td><td><a class="small" href="#">Edit</a> · <a class="small" style="color:var(--error)" href="#">Delete</a></td></tr>
+          <tr><td class="mono">12'</td><td>Assist</td><td>Siddharth Pawar</td><td><span class="dept">COMP</span></td><td class="muted small">Neha S.</td><td><a class="small" href="#">Edit</a> · <a class="small" style="color:var(--error)" href="#">Delete</a></td></tr>
+          <tr><td class="mono">31'</td><td><b>Goal</b></td><td><i class="muted">not recorded</i> <span class="badge q">add name</span></td><td><span class="dept">MECH</span></td><td class="muted small">Ravi P.</td><td><a class="small" href="#">Edit</a> · <a class="small" style="color:var(--error)" href="#">Delete</a></td></tr>
+          <tr><td class="mono">44'</td><td>Save</td><td>Rahul Kamble</td><td><span class="dept">MECH</span></td><td class="muted small">Neha S.</td><td><a class="small" href="#">Edit</a> · <a class="small" style="color:var(--error)" href="#">Delete</a></td></tr>
+          <tr><td class="mono">58'</td><td><b>Goal</b></td><td>Rohan Verma</td><td><span class="dept">COMP</span></td><td class="muted small">Ravi P.</td><td><a class="small" href="#">Edit</a> · <a class="small" style="color:var(--error)" href="#">Delete</a></td></tr>
+          <tr><td class="mono">61'</td><td>Tackle</td><td>Arjun Rao</td><td><span class="dept">COMP</span></td><td class="muted small">Neha S.</td><td><a class="small" href="#">Edit</a> · <a class="small" style="color:var(--error)" href="#">Delete</a></td></tr>
+          <tr><td class="mono">77'</td><td><b>Own goal</b></td><td>Pranav Desai</td><td><span class="dept">MECH</span> → <span class="dept">COMP</span></td><td class="muted small">Ravi P.</td><td><a class="small" href="#">Edit</a> · <a class="small" style="color:var(--error)" href="#">Delete</a></td></tr>
+        </table>
+        <div class="lb-foot">Deleting a goal lowers the score by one in the same step; you'll be asked to confirm.</div></div>
+
+      <form class="card stack" style="gap:14px">
+        <h3>Add a missed event</h3>
+        <div class="grid g2" style="gap:12px">
+          <div class="stack" style="gap:6px"><label for="t">Team</label><select id="t"><option>COMP · Computer</option></select></div>
+          <div class="stack" style="gap:6px"><label for="e">Event</label><select id="e"><option>Tackle</option></select></div>
+          <div class="stack" style="gap:6px"><label for="p">Player</label><select id="p"><option>Nikhil Joshi (#5)</option></select></div>
+          <div class="stack" style="gap:6px"><label for="m">Minute</label><input id="m" type="number" value="70"></div>
+        </div>
+        <div class="card" style="padding:12px;background:var(--surface-2)"><span class="small">Preview: <b>70' Tackle · Nikhil Joshi (COMP)</b>. Score stays 3 – 1 (tackles don't score).</span></div>
+        <div class="row"><button class="btn btn-primary" type="submit">Add event</button><a class="btn btn-ghost" href="#">Cancel</a></div>
+        <span class="muted small">Sport Admins can correct only their own events. Every change records who made it and when.</span>
+      </form>
+    </div>
+  </main>
+</div>
+</body>
+</html>
