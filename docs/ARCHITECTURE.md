@@ -212,10 +212,10 @@ sportec/                         ← Git repository root
 ├── pytest.ini                   ← pytest config
 │                                  (no pyproject.toml: Vercel would install deps from it
 │                                   instead of requirements.txt — found in P4-04)
+├── requirements.txt             ← production deps (Django, psycopg, dj-database-url), listed
+│                                  directly: Vercel doesn't support "-r" includes
 ├── requirements/
-│   ├── base.txt                 ← Django, psycopg, dj-database-url
-│   └── dev.txt                  ← pytest, pytest-django, factory_boy, ruff
-├── requirements.txt             ← points Vercel's build at requirements/base.txt
+│   └── dev.txt                  ← -r ../requirements.txt + pytest, factory_boy, ruff, dotenv
 ├── .env.example                 ← documented env vars, no real secrets
 ├── .gitignore
 ├── vercel.json                  ← only if Vercel's Django defaults need overriding

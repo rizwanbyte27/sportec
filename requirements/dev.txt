@@ -1,5 +1,5 @@
 # Development and CI dependencies. Never installed on Vercel.
--r base.txt
+-r ../requirements.txt
 
 # Test runner + Django integration. See ADR 0007.
 pytest==9.2.0
