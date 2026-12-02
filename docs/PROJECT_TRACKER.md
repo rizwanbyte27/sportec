@@ -38,7 +38,7 @@ Statuses: Not Started / In Progress / Blocked / Completed
 | P4-02 | Python venv, pinned requirements, Ruff, pytest config | High | Completed | P4-01 | `ruff check` passes; `pytest` runs (0 tests yet, exit 5); `pip check` clean |
 | P4-03 | Django project skeleton with split settings + custom User | High | Completed | P4-02 | `migrate` ran on local PostgreSQL 18.7; 13 User tests pass |
 | P4-04 | Neon project + Vercel deploy spike | High | Completed | P4-03 | https://sportec-mauve.vercel.app/health/ returns `{"status": "ok", "database": "ok"}`; admin page + CSS served |
-| P4-05 | GitHub Actions CI on PostgreSQL | High | Not Started | P4-02 | CI green on `main` |
+| P4-05 | GitHub Actions CI on PostgreSQL | High | Completed | P4-02 | CI green on PR rizwanbyte27/sportec#1 and on `main` after merge |
 
 ## Roadmap (MVP complete by 2026-12-20)
 
@@ -77,4 +77,5 @@ Statuses: Not Started / In Progress / Blocked / Completed
 | 2026-12-02 | Neon project `sportec`: Postgres 18, AWS Singapore, default branch `production`. Migrations run from the laptop over the direct (non-pooler) URL; Vercel uses the pooled URL. |
 | 2026-12-02 | Deploy spike finding: when `pyproject.toml` exists, Vercel installs deps from it and ignores `requirements.txt` (first build failed: no module named django). Tool config moved to `ruff.toml` + `pytest.ini`; `pyproject.toml` removed. Second finding: Vercel's requirements parser doesn't support `-r` includes, so production deps now live directly in `requirements.txt`; `requirements/dev.txt` includes it. `requirements/base.txt` removed. |
 | 2026-12-02 | Spike passed on Vercel (production URL sportec-mauve.vercel.app). Vercel function region moved from iad1 (Washington) to **sin1 (Singapore)**, next to Neon. Measured `/health/` from the developer's network in India, 8 requests each: before median ≈ 2,093 ms; after median ≈ 411 ms (min 156 ms, first request 1,244 ms = cold start). Small sample, one network; proper load test in Phase 8. |
+| 2026-12-02 | Sprint 1 complete (planned Dec 5–6). `main` protected by ruleset `protect-main`: no deletion, no force push, PR required (0 approvals, squash only), required check `Lint and test`, branches must be up to date. |
 | 2026-12-02 | Design base: the dark-mode Stitch export; its "no fixtures/records" rule is overridden. |
