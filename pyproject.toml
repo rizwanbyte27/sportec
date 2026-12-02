@@ -25,6 +25,6 @@ quote-style = "double"
 
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.settings.dev"
-testpaths = ["apps"]
+testpaths = ["apps", "config"]
 python_files = ["tests.py", "test_*.py"]
 addopts = "-ra --strict-markers"

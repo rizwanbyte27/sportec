@@ -17,6 +17,9 @@ CSRF_TRUSTED_ORIGINS = [
 
 # Neon requires TLS for every connection.
 DATABASES["default"].setdefault("OPTIONS", {})["sslmode"] = "require"  # noqa: F405
+# Neon's pooled URL goes through PgBouncer in *transaction* mode, where a
+# server-side cursor can't survive between transactions (Neon Django guide).
+DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = True  # noqa: F405
 
 # ── HTTPS hardening ────────────────────────────────────
 # Vercel terminates HTTPS and forwards the original scheme in this header.
@@ -27,3 +30,7 @@ CSRF_COOKIE_SECURE = True
 SECURE_HSTS_SECONDS = 60 * 60 * 24 * 30  # 30 days; browsers refuse plain HTTP afterwards
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "same-origin"
+
+# Deliberately not enabled: HSTS includeSubdomains / preload only make sense for a
+# domain we own. On *.vercel.app we don't; revisit if a custom domain is added.
+SILENCED_SYSTEM_CHECKS = ["security.W005", "security.W021"]
