@@ -73,6 +73,8 @@ Filters are query parameters so filtered views can be bookmarked and shared (e.g
 | GET | `/live/` | All live matches | FR-08 |
 | GET | `/championship/` | Full department championship leaderboard | FR-01 |
 | GET | `/awards/` | Mr. Sportec and Ms. Sportec medal tables (rank, player, department, gold, silver, bronze, total, events played) | FR-40, BR-14, BR-15 |
+| GET | `/matches/<match_id>/` | Match page: score, status and **timeline** of player events | FR-41 |
+| GET | `/events/<sport_code>/<men\|women>/stats/` | Player stat leaderboards for that event (top scorer, best goalkeeper, most sixes, top raider…) | FR-42, BR-22 |
 | GET | `/live/fragment/?since=<iso-timestamp>&event=<id?>` | **HTMX:** live score cards changed since `since`, or `204` | FR-09 |
 
 ### Live fragment contract (the one endpoint called repeatedly)
@@ -152,11 +154,15 @@ Roster add/remove on a **locked** roster (event completed, BR-16): Sport Admin g
 |---|---|---|---|---|
 | GET | `/console/matches/<id>/score/` | — | Live scoring screen with big +/- buttons | FR-28a |
 | POST | `/console/matches/<id>/start/` | — | `SCHEDULED → LIVE` | FR-08 |
-| POST | `/console/matches/<id>/score/` | `side=home\|away`, `field=score\|wickets\|penalties`, `delta=+1\|-1` | Atomic `F()` update; returns score fragment | FR-28a |
+| POST | `/console/matches/<id>/score/` | `side=home\|away`, `field=score\|wickets\|penalties`, `delta=+1\|-1` | Atomic `F()` update; returns score fragment. **Not used for score in Football/Kabaddi**, whose score changes only through scoring events (BR-20); still used there for penalties | FR-28a |
+| POST | `/console/matches/<id>/events/` | `stat_type`, `team`, `player` (optional for scoring types), `minute` / `over_number` | Records a player event; a scoring event also updates the score in the same transaction. Returns the score + timeline fragment | FR-32, BR-18–21 |
+| POST | `/console/player-events/<id>/undo/` | — | Deletes the player event (and reverts the score if it was scoring). Used for "undo last" and for corrections | FR-32, FR-33, BR-20 |
 | POST | `/console/matches/<id>/finish/` | `winner` (required unless draw allowed) | `LIVE → COMPLETED`; validates BR-07 | FR-28 |
 | GET, POST | `/console/matches/<id>/result/` | full scores, winner, penalties | Correct a completed result | FR-28, BR-10 |
 
 `delta=-1` exists to undo a mis-tap; scores never go below 0 (DB `CHECK`).
+
+Naming: `/console/events/<id>/…` always means a **competition event** (e.g. Cricket (Women)). A goal, six or tackle is a **player event**, under `/console/player-events/…`, so the two never share a URL.
 
 Every write sets `updated_by` and `updated_at` (NFR-07).
 

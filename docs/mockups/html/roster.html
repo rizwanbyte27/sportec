@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sportec 2027 — Roster editor</title>
+<link rel="stylesheet" href="sportec.css">
+<script>if (location.hash === "#dark") document.documentElement.classList.add("dark");</script>
+<style>
+  .side { width: 248px; background: var(--surface); border-right: 1px solid var(--outline); padding: 20px 14px; display: flex; flex-direction: column; gap: 4px; }
+  .side a { display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 12px; border-radius: 10px; color: var(--muted); }
+  .side a.on { background: var(--sec-cont); color: var(--on-sec-cont); }
+  .side .grp { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 14px 12px 6px; }
+  label { font-size: 14px; }
+  input, select { width: 100%; height: 44px; border-radius: 10px; border: 1px solid var(--outline-strong); background: var(--surface); color: var(--text); padding: 0 12px; font-family: "Alatsi"; font-size: 15px; }
+</style>
+</head>
+<body>
+<div style="display:flex;min-height:1050px">
+  <aside class="side">
+    <a class="brand" href="#" style="height:auto;margin-bottom:12px;color:var(--text)"><span class="brand-mark">S</span>SPORTEC</a>
+    <a href="#">Dashboard</a><a href="#">Live scoring</a>
+    <div class="grp">My events</div>
+    <a class="on" href="#">Football (Men)</a><a href="#">Football (Women)</a><a href="#">Kabaddi (Men)</a>
+    <div style="flex:1"></div><a href="#">View public site ↗</a><a href="#" style="color:var(--error)">Log out</a>
+  </aside>
+  <main style="flex:1;min-width:0;padding:28px 36px" class="stack">
+    <div class="muted small">Football (Men) › Teams › Computer</div>
+    <div class="row between">
+      <div class="stack" style="gap:2px"><h1 style="font-size:38px">Roster · <span class="dept" style="font-size:16px;height:32px">COMP</span> Computer</h1><span class="muted">Football (Men) · Group A · 9 players</span></div>
+      <button class="iconbtn" aria-label="Switch theme"><svg class="i" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+    </div>
+
+    <div class="grid" style="grid-template-columns:1.5fr 1fr;align-items:start;margin-top:8px">
+      <div class="card card-tight"><div class="card-head"><h3>Players</h3><span class="muted small">Only Computer students, men's category</span></div>
+        <table>
+          <tr><th>Jersey</th><th>Player</th><th>Roll no.</th><th>Year</th><th>Captain</th><th></th></tr>
+          <tr><td class="mono">1</td><td>Kunal Mehta</td><td class="mono muted">22CE1043</td><td>SE</td><td></td><td><a class="small" style="color:var(--error)" href="#">Remove</a></td></tr>
+          <tr><td class="mono">4</td><td>Arjun Rao</td><td class="mono muted">21CE1007</td><td>TE</td><td></td><td><a class="small" style="color:var(--error)" href="#">Remove</a></td></tr>
+          <tr><td class="mono">5</td><td>Nikhil Joshi</td><td class="mono muted">20CE1121</td><td>BE</td><td></td><td><a class="small" style="color:var(--error)" href="#">Remove</a></td></tr>
+          <tr><td class="mono">7</td><td>Faizan Sayyed</td><td class="mono muted">23CE1088</td><td>FE</td><td></td><td><a class="small" style="color:var(--error)" href="#">Remove</a></td></tr>
+          <tr><td class="mono">10</td><td>Rohan Verma</td><td class="mono muted">21CE1015</td><td>TE</td><td><span class="badge q">Captain</span></td><td><a class="small" style="color:var(--error)" href="#">Remove</a></td></tr>
+          <tr><td class="mono">11</td><td>Siddharth Pawar</td><td class="mono muted">21CE1062</td><td>TE</td><td></td><td><a class="small" style="color:var(--error)" href="#">Remove</a></td></tr>
+          <tr><td class="mono">14</td><td>Aman Gupta</td><td class="mono muted">23CE1031</td><td>FE</td><td></td><td><a class="small" style="color:var(--error)" href="#">Remove</a></td></tr>
+        </table></div>
+
+      <form class="card stack" style="gap:14px">
+        <h3>Add player</h3>
+        <div class="stack" style="gap:6px"><label for="find">Search existing players</label><input id="find" type="search" value="Sahil" aria-describedby="find-help"><span id="find-help" class="muted small">Search by name or roll number. Players are created once and reused across events.</span></div>
+        <div class="card" style="padding:0;overflow:hidden">
+          <div class="row between" style="padding:10px 14px;border-bottom:1px solid var(--outline)"><span>Sahil Kadam <span class="muted small">· COMP · SE · 22CE1077</span></span><span class="badge done">Eligible</span></div>
+          <div class="row between" style="padding:10px 14px;border-bottom:1px solid var(--outline);color:var(--muted)"><span>Sahil Shaikh <span class="small">· IT · SE</span></span><span class="badge q">Other department</span></div>
+          <div class="row between" style="padding:10px 14px;color:var(--muted)"><span>Sahiba Ansari <span class="small">· COMP · TE</span></span><span class="badge q">Women's category</span></div>
+        </div>
+        <div class="grid g2" style="gap:12px">
+          <div class="stack" style="gap:6px"><label for="jersey">Jersey number</label><input id="jersey" type="number" value="10" aria-describedby="jersey-err" style="border-color:var(--error)"></div>
+          <div class="stack" style="gap:6px"><label for="role">Captain</label><select id="role"><option>No</option><option>Yes</option></select></div>
+        </div>
+        <span id="jersey-err" class="small" role="alert" style="color:var(--error)">Jersey 10 is already used in this team (Rohan Verma). Pick another number.</span>
+        <div class="row"><button class="btn btn-primary" type="submit">Add to roster</button><a class="btn btn-ghost" href="#">Create new player</a></div>
+      </form>
+    </div>
+  </main>
+</div>
+</body>
+</html>
