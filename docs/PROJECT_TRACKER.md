@@ -37,7 +37,7 @@ Statuses: Not Started / In Progress / Blocked / Completed
 | P4-01 | Git repo, branching strategy, `.gitignore`, GitHub remote | High | Completed | P3-03 | First commit pushed |
 | P4-02 | Python venv, pinned requirements, Ruff, pytest config | High | Completed | P4-01 | `ruff check` passes; `pytest` runs (0 tests yet, exit 5); `pip check` clean |
 | P4-03 | Django project skeleton with split settings + custom User | High | Completed | P4-02 | `migrate` ran on local PostgreSQL 18.7; 13 User tests pass |
-| P4-04 | Neon project + Vercel deploy spike | High | Not Started | P4-03 | Deployed page reads a row from Neon |
+| P4-04 | Neon project + Vercel deploy spike | High | Completed | P4-03 | https://sportec-mauve.vercel.app/health/ returns `{"status": "ok", "database": "ok"}`; admin page + CSS served |
 | P4-05 | GitHub Actions CI on PostgreSQL | High | Not Started | P4-02 | CI green on `main` |
 
 ## Roadmap (MVP complete by 2026-12-20)
@@ -76,4 +76,5 @@ Statuses: Not Started / In Progress / Blocked / Completed
 | 2026-12-02 | Custom User (email login, COLLEGE_ADMIN / SPORT_ADMIN role) created before the first migrate. Case-insensitive unique email enforced in manager, login and DB. Code relies on Python 3.14 lazy annotations, so 3.14 must stay pinned everywhere. |
 | 2026-12-02 | Neon project `sportec`: Postgres 18, AWS Singapore, default branch `production`. Migrations run from the laptop over the direct (non-pooler) URL; Vercel uses the pooled URL. |
 | 2026-12-02 | Deploy spike finding: when `pyproject.toml` exists, Vercel installs deps from it and ignores `requirements.txt` (first build failed: no module named django). Tool config moved to `ruff.toml` + `pytest.ini`; `pyproject.toml` removed. Second finding: Vercel's requirements parser doesn't support `-r` includes, so production deps now live directly in `requirements.txt`; `requirements/dev.txt` includes it. `requirements/base.txt` removed. |
+| 2026-12-02 | Spike passed on Vercel (production URL sportec-mauve.vercel.app). Vercel function region moved from iad1 (Washington) to **sin1 (Singapore)**, next to Neon. Measured `/health/` from the developer's network in India, 8 requests each: before median ≈ 2,093 ms; after median ≈ 411 ms (min 156 ms, first request 1,244 ms = cold start). Small sample, one network; proper load test in Phase 8. |
 | 2026-12-02 | Design base: the dark-mode Stitch export; its "no fixtures/records" rule is overridden. |
