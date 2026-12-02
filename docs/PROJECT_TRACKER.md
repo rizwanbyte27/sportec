@@ -1,0 +1,73 @@
+# Sportec — Project Tracker
+
+Statuses: Not Started / In Progress / Blocked / Completed
+
+## Phase 1 — Requirements
+
+| ID | Task | Priority | Status | Depends on | Validation criteria |
+|---|---|---|---|---|---|
+| P1-01 | Review provided Stitch designs (light + dark) | High | Completed | — | Pages, roles and design tokens identified |
+| P1-02 | Review tasa.app reference | Low | Completed | — | Reusable patterns noted (layout only; not a sports product) |
+| P1-03 | Clarify scope: results, format, team identity, championship | High | Completed | — | Decisions recorded below |
+| P1-04 | Draft PRD (`docs/PRD.md`) | High | Completed | P1-03 | All Phase 1 deliverables present |
+| P1-05 | Answer PRD open questions Q1–Q5 | High | Completed | P1-04 | Answers recorded in PRD |
+| P1-06 | User approves PRD | High | Completed | P1-05 | Explicit approval from user (2026-12-02) |
+
+## Phase 2 — System design & architecture
+
+| ID | Task | Priority | Status | Depends on | Validation criteria |
+|---|---|---|---|---|---|
+| P2-01 | Tech stack with justification + ADRs | High | Completed | P1-06 | `docs/adr/0001–0007` |
+| P2-02 | Architecture, component and data-flow diagrams | High | Completed | P2-01 | Mermaid diagrams in `docs/ARCHITECTURE.md` |
+| P2-03 | Initial folder structure | Medium | Completed | P2-01 | `docs/ARCHITECTURE.md` §10 |
+| P2-04 | User approves architecture | High | Completed | P2-01..03 | Explicit approval from user (2026-12-02) |
+
+## Phase 3 — Database & API design
+
+| ID | Task | Priority | Status | Depends on | Validation criteria |
+|---|---|---|---|---|---|
+| P3-01 | ER diagram + table/constraint design | High | Completed | P2-04 | `docs/DATABASE.md`; every BR mapped (§4) |
+| P3-02 | URL/endpoint specification (pages, forms, HTMX fragments) | High | Completed | P3-01 | `docs/API_SPEC.md`; each Must FR has a route + auth level |
+| P3-03 | User approves database + URL design | High | Completed | P3-01, P3-02 | Explicit approval from user |
+
+## Phase 4 — Environment & project setup (Sprint 1, Dec 5–6)
+
+| ID | Task | Priority | Status | Depends on | Validation criteria |
+|---|---|---|---|---|---|
+| P4-01 | Git repo, branching strategy, `.gitignore`, GitHub remote | High | In Progress | P3-03 | First commit pushed |
+| P4-02 | Python venv, pinned requirements, Ruff, pytest config | High | Not Started | P4-01 | `ruff check` and `pytest` run clean |
+| P4-03 | Django project skeleton with split settings + custom User | High | Not Started | P4-02 | `migrate` runs on local PostgreSQL |
+| P4-04 | Neon project + Vercel deploy spike | High | Not Started | P4-03 | Deployed page reads a row from Neon |
+| P4-05 | GitHub Actions CI on PostgreSQL | High | Not Started | P4-02 | CI green on `main` |
+
+## Roadmap (MVP complete by 2026-12-20)
+
+18 days. The phases are shortened, not skipped. Tests are written alongside each milestone rather than saved for the end. There is **no buffer**, so any slip triggers the cut list in PRD §10.
+
+| Sprint | Dates | Goal | Done when |
+|---|---|---|---|
+| 0 | Dec 2 – Dec 4 | Approve PRD; tech stack + ADRs; DB schema and API spec | Design docs approved |
+| 1 | Dec 5 – Dec 6 | Repo, tooling, CI, **Vercel deploy spike** | Empty Django app on Vercel reads from Neon; CI runs tests |
+| 2 | Dec 7 – Dec 11 | Auth + roles; departments, events, teams, players, rosters (with business-rule tests) | Admin can set up a full event's teams; Sport Admin blocked from other events |
+| 3 | Dec 12 – Dec 16 | Groups, fixtures, results, live scoring + auto-refresh, group tables, knockouts, 3rd-place, championship, Mr./Ms. Sportec medals + roster lock; public pages | One event run end to end in staging |
+| 4 | Dec 17 – Dec 19 | Security review, mobile/dark-mode QA, bug fixes, README | Acceptance criteria 1–5 pass |
+| — | Dec 20 | **MVP complete and deployed** (build only) | Handed to admins, who then enter real data |
+
+## Decision log
+
+| Date | Decision |
+|---|---|
+| 2026-12-02 | MVP includes match fixtures and results, not just rosters. |
+| 2026-12-02 | Event format: group stage, then knockouts. |
+| 2026-12-02 | Teams are departments within one college. |
+| 2026-12-02 | Overall department championship is in the MVP. |
+| 2026-12-02 | Assumed: 8th sport is Tug of War; an event is a sport × gender pair. |
+| 2026-12-02 | Meet is within one month; ~3 weeks of build time. *Should* items deferred; knockouts shown as a list. |
+| 2026-12-02 | 9–15 departments; players store roll number (unique) and year; qualifiers per group set per event; 3rd-place match played. |
+| 2026-12-02 | Deadline moved to 2026-12-20. Filters cut to sport + gender; audit trail cut to updated_by/updated_at; no buffer. |
+| 2026-12-02 | PRD v1.1 after reviewing a friend's football site: points per sport (football 3/1/0), football knockout penalties, editable meet info. Individual awards race deferred to first post-MVP feature. |
+| 2026-12-02 | PRD v1.2: live match status + live scores via ~15 s auto-refresh (polling, no WebSockets). Player profile page (FR-05) deferred to pay for it. |
+| 2026-12-02 | Stack: Django monolith + PostgreSQL (Neon) + HTMX/Alpine + Tailwind CLI, Gunicorn on Render. Render free Postgres rejected (expires after 30 days). Paid Render instance for the meet month to avoid cold starts. |
+| 2026-12-02 | Hosting switched from Render to **Vercel** (ADR 0008 supersedes 0006): free, short cold starts, auto-scaling. Neon pooled connection + `CONN_MAX_AGE=0`; backups via GitHub Actions. Sprint 1 spike on Vercel; fall back to Render the same day if it fails. |
+| 2026-12-02 | PRD v1.3: Mr./Ms. Sportec medal leaderboards. Medals derived from event placements × rosters; ranked by total medals, then gold, silver, events played. Rosters lock when the event completes (College Admin override, logged). Players created once, reused across events. ~0.5 day, absorbed in Sprint 3. |
+| 2026-12-02 | Design base: the dark-mode Stitch export; its "no fixtures/records" rule is overridden. |

@@ -1,0 +1,360 @@
+# Sportec — Database Design
+
+| | |
+|---|---|
+| **Status** | **Approved** (2026-12-02) |
+| **Phase** | 3 — Database & API design |
+| **Based on** | [PRD v1.3](PRD.md), [Architecture](ARCHITECTURE.md) |
+| **DBMS** | PostgreSQL (Neon) |
+
+---
+
+## 1. Entities
+
+| Entity | Django app | What one row means |
+|---|---|---|
+| `User` | accounts | An admin login (College Admin or Sport Admin) |
+| `EventAssignment` | accounts | "This Sport Admin manages this event" |
+| `Sport` | meet | One of the 8 sports, with its scoring rules |
+| `Department` | meet | A college department, e.g. Computer |
+| `Event` | meet | A sport × gender competition, e.g. Cricket (Women) |
+| `Team` | meet | One department's entry in one event |
+| `Player` | meet | A student |
+| `RosterEntry` | meet | "This player plays for this team" |
+| `MeetInfo` | meet | Single row: public meet details + championship placement points |
+| `Group` | competition | A pool in an event's group stage, e.g. Group A |
+| `Match` | competition | A fixture between two teams, with live/final score |
+
+**Not stored (computed — [ADR 0005](adr/0005-derived-standings.md)):** group tables, event placements, championship leaderboard, **player medals and the Mr./Ms. Sportec leaderboards**.
+
+### How medals are derived (BR-14, BR-15)
+
+```text
+completed event ──► placements (1st/2nd/3rd team)        [championship.py, already needed]
+                      │
+                      ▼
+roster entries of those teams ──► one medal per player per event
+                      │
+                      ▼
+group by player, split by gender ──► count gold/silver/bronze/total + events played
+                      │
+                      ▼
+sort: total ↓, gold ↓, silver ↓, events played ↓  ──► Mr. Sportec / Ms. Sportec
+```
+
+`events played` = number of roster entries the player has. No new table is needed; the only cost is one query over `rosterentry` joined to the placed teams.
+
+## 2. ER diagram
+
+```mermaid
+erDiagram
+    USER ||--o{ EVENT_ASSIGNMENT : "is assigned"
+    EVENT ||--o{ EVENT_ASSIGNMENT : "managed via"
+    SPORT ||--|{ EVENT : "has (men/women)"
+    EVENT ||--o{ TEAM : "has entries"
+    DEPARTMENT ||--o{ TEAM : "fields"
+    DEPARTMENT ||--o{ PLAYER : "enrols"
+    TEAM ||--o{ ROSTER_ENTRY : "lists"
+    PLAYER ||--o{ ROSTER_ENTRY : "plays in"
+    EVENT ||--o{ ROSTER_ENTRY : "scopes (denormalised)"
+    EVENT ||--o{ GROUP : "has pools"
+    GROUP |o--o{ TEAM : "contains"
+    EVENT ||--o{ MATCH : "has fixtures"
+    GROUP |o--o{ MATCH : "group-stage matches"
+    TEAM ||--o{ MATCH : "home team"
+    TEAM ||--o{ MATCH : "away team"
+    TEAM |o--o{ MATCH : "winner"
+    USER |o--o{ MATCH : "last updated by"
+    USER |o--o{ ROSTER_ENTRY : "added by"
+
+    USER {
+        bigint id PK
+        varchar email UK
+        varchar full_name
+        varchar role "COLLEGE_ADMIN | SPORT_ADMIN"
+        varchar password "hashed"
+        bool is_active
+        bool is_staff
+    }
+    EVENT_ASSIGNMENT {
+        bigint id PK
+        bigint user_id FK
+        bigint event_id FK
+    }
+    SPORT {
+        bigint id PK
+        varchar code UK "football, cricket, ..."
+        varchar name
+        varchar score_label "Goals, Points, Sets, Runs"
+        bool allows_draw
+        smallint win_points
+        smallint draw_points
+        smallint loss_points
+        bool uses_wickets
+        bool has_penalty_shootout
+        smallint display_order
+    }
+    DEPARTMENT {
+        bigint id PK
+        varchar name UK
+        varchar short_code UK "COMP, MECH"
+    }
+    EVENT {
+        bigint id PK
+        bigint sport_id FK
+        varchar gender "M | F"
+        bool is_active
+        smallint qualifiers_per_group "1 | 2"
+    }
+    TEAM {
+        bigint id PK
+        bigint event_id FK
+        bigint department_id FK
+        bigint group_id FK "nullable"
+    }
+    PLAYER {
+        bigint id PK
+        varchar roll_number UK
+        varchar full_name
+        bigint department_id FK
+        varchar gender "M | F"
+        varchar year "FE | SE | TE | BE"
+    }
+    ROSTER_ENTRY {
+        bigint id PK
+        bigint team_id FK
+        bigint player_id FK
+        bigint event_id FK "copy of team.event_id"
+        smallint jersey_number "nullable"
+        bool is_captain
+        bigint added_by_id FK "nullable"
+        timestamptz added_at
+    }
+    GROUP {
+        bigint id PK
+        bigint event_id FK
+        varchar name "A, B, C"
+    }
+    MATCH {
+        bigint id PK
+        bigint event_id FK
+        varchar stage "GROUP | R16 | QF | SF | THIRD | FINAL"
+        bigint group_id FK "nullable"
+        bigint home_team_id FK
+        bigint away_team_id FK
+        timestamptz scheduled_at "nullable"
+        varchar venue
+        varchar status "SCHEDULED | LIVE | COMPLETED"
+        smallint home_score
+        smallint away_score
+        smallint home_wickets "nullable, cricket"
+        smallint away_wickets "nullable, cricket"
+        smallint home_penalties "nullable, football KO"
+        smallint away_penalties "nullable, football KO"
+        bigint winner_id FK "nullable"
+        bigint updated_by_id FK "nullable"
+        timestamptz updated_at
+        timestamptz created_at
+    }
+    MEET_INFO {
+        bigint id PK
+        varchar name
+        date start_date
+        date end_date
+        varchar venue
+        text rules
+        text prizes
+        text contacts
+        smallint points_first
+        smallint points_second
+        smallint points_third
+        smallint points_fourth
+    }
+```
+
+## 3. Tables, keys and constraints
+
+Every table has a surrogate `id BIGINT` primary key (Django default). Natural keys (roll number, email, sport code) are enforced as `UNIQUE` instead of being primary keys, because they can change (a typo in a roll number must be fixable without rewriting foreign keys).
+
+### accounts_user
+| Column | Type | Constraints |
+|---|---|---|
+| email | varchar(254) | NOT NULL, UNIQUE (case-insensitive: unique index on `LOWER(email)`) |
+| full_name | varchar(120) | NOT NULL |
+| role | varchar(20) | NOT NULL, CHECK in (`COLLEGE_ADMIN`, `SPORT_ADMIN`) |
+| password, last_login, is_active, is_staff, is_superuser | Django defaults | |
+
+### accounts_eventassignment
+| Column | Constraints |
+|---|---|
+| user_id | FK → user, ON DELETE CASCADE |
+| event_id | FK → event, ON DELETE CASCADE |
+| — | UNIQUE (user_id, event_id) |
+
+### meet_sport
+| Column | Constraints |
+|---|---|
+| code | UNIQUE |
+| win_points, draw_points, loss_points | NOT NULL, CHECK ≥ 0 |
+| — | CHECK (allows_draw OR draw_points = 0) |
+
+Seeded by a **data migration** with the 8 sports and PRD BR-08 defaults; there is no "add sport" screen (the sport list is fixed by the PRD).
+
+### meet_department
+`name` UNIQUE, `short_code` UNIQUE.
+
+### meet_event
+| Column | Constraints |
+|---|---|
+| sport_id | FK → sport, ON DELETE PROTECT |
+| gender | CHECK in (`M`, `F`) |
+| qualifiers_per_group | CHECK in (1, 2), default 2 |
+| — | **UNIQUE (sport_id, gender)** → at most 16 events |
+
+Seeded by a data migration (16 rows, `is_active = true`); the College Admin can deactivate events not being held.
+
+### meet_team
+| Column | Constraints |
+|---|---|
+| event_id | FK → event, ON DELETE PROTECT |
+| department_id | FK → department, ON DELETE PROTECT |
+| group_id | FK → group, nullable, ON DELETE SET NULL |
+| — | **UNIQUE (event_id, department_id)** → BR-01 |
+
+Display name is derived (`"COMP – Cricket (Women)"`), not stored.
+
+### meet_player
+| Column | Constraints |
+|---|---|
+| roll_number | **UNIQUE** → BR-13 |
+| department_id | FK → department, ON DELETE PROTECT |
+| gender | CHECK in (`M`, `F`) |
+| year | CHECK in (`FE`, `SE`, `TE`, `BE`) |
+
+### meet_rosterentry
+| Column | Constraints |
+|---|---|
+| team_id | FK → team, ON DELETE CASCADE |
+| player_id | FK → player, ON DELETE PROTECT |
+| event_id | FK → event; must equal `team.event_id` (set by the service, never by user input) |
+| jersey_number | nullable, CHECK 0–999 |
+| added_by_id | FK → user, nullable, ON DELETE SET NULL (who added the player) |
+| added_at | timestamptz, NOT NULL |
+| — | **UNIQUE (event_id, player_id)** → BR-04 |
+| — | **UNIQUE (team_id, jersey_number)** → BR-05 (NULLs allowed to repeat) |
+| — | **Partial UNIQUE (team_id) WHERE is_captain** → one captain per team |
+
+**Roster lock (BR-16):** "locked" is not a stored flag. A roster is locked when its event is completed, which is derived from the event's `FINAL` and `THIRD` matches. The roster service refuses changes on a locked roster unless the user is a College Admin, and logs any such override (user, team, player, action, time) to the application log. Additions after the lock also carry `added_by` / `added_at`.
+
+> **Deliberate denormalisation.** `event_id` is a copy of `team.event_id`, which breaks third normal form. We accept it because it lets PostgreSQL enforce BR-04 ("one team per player per event") with a plain `UNIQUE` constraint. Without the copy, the rule could only be checked in Python, where two simultaneous requests could both pass the check (a race condition).
+
+### competition_group
+`event_id` FK → event (CASCADE); `name` varchar(10); **UNIQUE (event_id, name)**.
+
+### competition_match
+| Column | Constraints |
+|---|---|
+| event_id | FK → event, ON DELETE PROTECT |
+| group_id | FK → group, nullable, ON DELETE PROTECT |
+| home_team_id, away_team_id | FK → team, ON DELETE PROTECT |
+| winner_id | FK → team, nullable, ON DELETE PROTECT |
+| updated_by_id | FK → user, nullable, ON DELETE SET NULL |
+| stage | CHECK in (`GROUP`, `R16`, `QF`, `SF`, `THIRD`, `FINAL`) |
+| status | CHECK in (`SCHEDULED`, `LIVE`, `COMPLETED`), default `SCHEDULED` |
+| scores | NOT NULL default 0, CHECK ≥ 0; wickets 0–10 when not null; penalties ≥ 0 when not null |
+| — | CHECK (home_team_id <> away_team_id) → BR-06 |
+| — | CHECK ((stage = 'GROUP') = (group_id IS NOT NULL)) → group matches belong to a group, knockouts don't |
+| — | CHECK (status <> 'COMPLETED' OR stage = 'GROUP' OR winner_id IS NOT NULL) → BR-07 knockout needs a winner |
+| — | CHECK (winner_id IS NULL OR winner_id IN (home_team_id, away_team_id)) |
+
+Rules that span several rows (both teams in the same event and same group; draw allowed for this sport; winner consistent with the score) are enforced in `competition.services` — PostgreSQL `CHECK` constraints can only see one row.
+
+### meet_meetinfo
+Single row (enforced with a `CHECK (id = 1)`), edited by the College Admin. Placement points default to 10 / 7 / 5 / 3 (BR-09), CHECK ≥ 0.
+
+## 4. Where each business rule is enforced
+
+| Rule | Service check | Database constraint |
+|---|---|---|
+| BR-01 one team per department per event | ✔ friendly error | UNIQUE (event, department) |
+| BR-02 player's own department | ✔ | — (cross-table) |
+| BR-03 gender matches event | ✔ | — (cross-table) |
+| BR-04 one team per player per event | ✔ friendly error | UNIQUE (event, player) on roster |
+| BR-05 unique jersey in team | ✔ friendly error | UNIQUE (team, jersey) |
+| BR-06 two different teams, same event | ✔ | CHECK home ≠ away |
+| BR-07 draws / knockout winner / penalties | ✔ (needs sport rules) | CHECK knockout completed ⇒ winner |
+| BR-08 per-sport points & tie-breakers | `standings.py` | sport points CHECK ≥ 0 |
+| BR-09 placement points | `championship.py` | CHECK ≥ 0 |
+| BR-10 corrections recompute | by design (ADR 0005) | — |
+| BR-11 only top N per group advance | ✔ when creating first knockout round | CHECK qualifiers in (1, 2) |
+| BR-12 3rd-place match | stage `THIRD` | CHECK stage values |
+| BR-13 unique roll number | ✔ friendly error | UNIQUE (roll_number) |
+| BR-14 medals from placements | `awards.py` (computed) | — |
+| BR-15 Mr./Ms. Sportec ranking | `awards.py` (computed) | — |
+| BR-16 roster lock | ✔ roster service (College Admin override, logged) | — (depends on other tables) |
+| BR-17 player created once, reused | Player pool + roster picker | UNIQUE (roll_number); UNIQUE (event, player) |
+| FR-12 Sport Admin scope | `can_manage_event()` | — |
+
+**Two layers on purpose:** the service gives a clear message ("Mechanical can't field two teams in Cricket (Women)"); the constraint guarantees the rule even if a service has a bug or two requests race.
+
+## 5. Delete behaviour
+
+| Deleting… | Effect | Why |
+|---|---|---|
+| A department with teams/players | **Blocked** (PROTECT) | Would silently erase results |
+| A team with matches | **Blocked** | Results are history |
+| A team without matches | Its roster entries go too (CASCADE) | Roster has no meaning without the team |
+| A player on a roster | **Blocked**; remove from rosters first | Prevents accidental data loss |
+| An admin user | Assignments go; matches keep `updated_by = NULL` | Results must survive staff changes |
+
+## 6. Indexes
+
+PostgreSQL indexes primary keys and `UNIQUE` constraints automatically. Django adds an index on every foreign key. Additional indexes, each tied to a real query:
+
+| Index | Serves |
+|---|---|
+| `match (status, updated_at)` | Live poll: "live matches changed since T" (FR-09) |
+| `match (event_id, stage)` | Event page: group fixtures vs knockout rounds |
+| `match (scheduled_at)` | Home page: upcoming matches |
+| `player (full_name)` with `varchar_pattern_ops` | Admin player search by name prefix |
+
+The medal query uses `rosterentry (team_id)` and `rosterentry (player_id)`, which already exist as foreign-key indexes.
+
+No other indexes until a measured slow query justifies one (Phase 8).
+
+## 7. Scoring model (per sport)
+
+One generic score pair covers most sports; nullable columns handle the exceptions.
+
+| Sport | `home_score` / `away_score` mean | Extra columns |
+|---|---|---|
+| Football | Goals | `*_penalties` for knockout draws |
+| Kabaddi, Throwball | Points | — |
+| Volleyball | Sets won | — |
+| Cricket | Runs | `*_wickets` |
+| Chess, Carrom, Tug of War | Points / games won (or 1–0 for a win) | — |
+
+The `Sport.score_label` drives the UI wording ("Goals", "Sets", "Runs").
+
+**Known MVP limitations:** volleyball shows sets won live, not the points inside the current set; cricket doesn't store overs. Both can be added later as nullable columns without breaking existing data.
+
+## 8. Migrations plan
+
+| # | Migration | Type |
+|---|---|---|
+| 1 | `accounts.0001_initial` — custom User (must exist before the first `migrate`) | Schema |
+| 2 | `meet.0001_initial` — sport, department, event, team, player, roster, meet info | Schema |
+| 3 | `meet.0002_seed_sports_events` — 8 sports with default rules, 16 events, the MeetInfo row | Data |
+| 4 | `accounts.0002_eventassignment` — after `meet` exists | Schema |
+| 5 | `competition.0001_initial` — group, match | Schema |
+
+Rules: migrations are committed to Git, never edited after they're applied to a shared database, and run as an explicit deploy step (ADR 0008).
+
+## 9. Normalisation summary
+
+The schema is in **third normal form**, with two deliberate exceptions:
+
+1. `rosterentry.event_id` — duplicated so the database can enforce BR-04 (§3).
+2. `match.event_id` — derivable from the teams, but stored so that the event page and the permission check (`can_manage_event(user, match.event)`) need no join, and so the database can index `(event_id, stage)`.
+
+Both copies are written only by services, never from user input, and are covered by tests that assert they match.

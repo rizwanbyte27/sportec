@@ -1,0 +1,198 @@
+# Sportec — Product Requirements Document (PRD)
+
+| | |
+|---|---|
+| **Status** | **Approved v1.2** (2026-12-02) — v1.1 adds per-sport points, penalties and meet info; v1.2 adds live scores (polling) and defers the player page; v1.3 adds Mr./Ms. Sportec medal leaderboards and roster lock |
+| **Phase** | 1 — Idea validation & requirements |
+| **Last updated** | 2026-12-02 |
+
+---
+
+## 1. Project overview
+
+Sportec is a web portal for a college's **annual sports meet**. Departments field men's and women's teams across 8 sports. The portal publishes teams, rosters, fixtures, results, group tables, knockout brackets and an **overall department championship**, and gives admins a controlled way to manage all of it.
+
+## 2. Problem statement
+
+Annual meets are usually run on spreadsheets, paper draw sheets and WhatsApp groups. As a result:
+
+- Students don't know when their match is, who qualified, or the current standings.
+- Results live in one coordinator's head or file; corrections don't propagate.
+- There's no single source of truth for which student plays for which department in which event.
+- Overall championship points are tallied by hand at the end and are easy to dispute.
+- Every sport coordinator needs edit access, but nobody should be able to change another sport's data.
+
+## 3. Target users
+
+| User | Needs | Logs in? |
+|---|---|---|
+| **Visitor** (students, players, faculty, fans) | See fixtures, results, tables, rosters and the department leaderboard, on a phone | No |
+| **Sport Admin** (coordinator of one or more sports) | Manage teams, rosters, groups, fixtures and results **only for assigned events** | Yes |
+| **College Admin** (sports committee head) | Manage everything: departments, events, sport admins, points rules, and correct any data | Yes |
+
+## 4. Existing alternatives
+
+| Alternative | Strength | Gap for this use case |
+|---|---|---|
+| Google Sheets + WhatsApp | Free, familiar | No access control per sport, no public view, manual tallies |
+| Challonge / generic bracket tools | Good brackets | No department championship, no rosters, no gender split, no college branding |
+| CricHeroes / sport-specific apps | Deep stats for one sport | One sport only; overkill for chess or tug of war |
+| tasa.app (visual reference only) | Friendly, clean layout | A task app, not a sports product |
+
+## 5. Unique value proposition
+
+One branded portal for the whole meet: **every sport, both genders, groups → knockouts, and a live department championship**, with permissions scoped per sport so coordinators work independently without stepping on each other.
+
+## 6. Domain model (conceptual)
+
+- **Sport** — 8 fixed sports: Football, Cricket, Kabaddi, Volleyball, Throwball, Carrom, Chess, Tug of War.
+- **Department** — e.g. Computer, Mechanical. Managed by College Admin.
+- **Event** — a Sport × Gender category, e.g. *Cricket (Women)*. Up to 16.
+- **Team** — one department's entry in one event, e.g. *Computer – Cricket (Women)*.
+- **Player** — a student belonging to exactly one department, with a gender category, unique roll number and year of study.
+- **Roster entry** — a player on a team, with jersey number and optional role (captain).
+- **Group** — a pool of teams within an event's group stage.
+- **Match** — two teams, a stage (group / QF / SF / final), schedule, score and winner.
+- **Placement points** — points awarded to departments by final event placement.
+
+## 7. Functional requirements
+
+### 7.1 Public portal
+
+| ID | Requirement |
+|---|---|
+| FR-01 | Home page shows meet overview and info (dates, venue, rules, prizes, contacts), sport list, upcoming/recent matches and the department championship leaderboard. |
+| FR-02 | Sport page lists its events (men's/women's) with teams, groups and status. |
+| FR-03 | Event page shows group tables, fixtures, results and the knockout bracket. |
+| FR-04 | Team page shows department, event and roster. |
+| ~~FR-05~~ | ~~Player page shows department and every event/team the player is in.~~ **Deferred to post-MVP (v1.2) to make room for live scores.** |
+| FR-06 | Filter fixtures/results by sport, gender, department and date. |
+| FR-07 | Light and dark mode, following the provided Sportec 2027 design system. |
+| FR-08 | Every match has a status: **Scheduled → Live → Completed**. Home and event pages show live matches first, marked "LIVE" (text + icon, not colour alone). |
+| FR-40 | **Mr. Sportec and Ms. Sportec leaderboards**: men's and women's individual medal tables (gold / silver / bronze / total / events played), ranked by BR-15. The current leaders are spotlighted on the home page. |
+| FR-09 | Pages showing live matches **auto-refresh scores every ~15 seconds** without a full page reload (polling a lightweight, cacheable endpoint). No WebSockets in the MVP. |
+
+### 7.2 Authentication & authorization
+
+| ID | Requirement |
+|---|---|
+| FR-10 | Admins log in with email + password. Visitors never need an account. |
+| FR-11 | Two roles: **College Admin** and **Sport Admin**. |
+| FR-12 | A Sport Admin is assigned one or more **events** and can only modify data in those events. Enforced by the backend, not just hidden in the UI. |
+| FR-13 | Only College Admin can create/disable admin accounts and assign events. |
+
+### 7.3 Management (admin console)
+
+| ID | Requirement | College Admin | Sport Admin |
+|---|---|---|---|
+| FR-20 | Manage departments | ✔ | ✘ |
+| FR-21 | Enable/disable events (sport × gender) | ✔ | ✘ |
+| FR-22 | Create/edit/delete teams | ✔ all | ✔ own events |
+| FR-23 | Create players | ✔ | ✔ |
+| FR-24 | Edit/delete any player's core details | ✔ | ✘ |
+| FR-25 | Add/remove players on a team roster | ✔ all | ✔ own events |
+| FR-26 | Create groups and assign teams to them | ✔ all | ✔ own events |
+| FR-27 | Create fixtures (group and knockout), set date/time/venue | ✔ all | ✔ own events |
+| FR-28 | Enter and correct match results | ✔ all | ✔ own events |
+| FR-28a | Start/end a match and update the live score from a phone using large one-tap increment controls (+1 goal/point/set, runs/wickets) | ✔ all | ✔ own events |
+| FR-29 | Configure championship placement points | ✔ | ✘ |
+| FR-30 | Configure each sport's win/draw/loss points and whether draws are allowed | ✔ | ✘ |
+| FR-31 | Edit the meet info shown publicly (dates, venue, rules, prizes, contacts) | ✔ | ✘ |
+
+### 7.4 Business rules (backend-enforced)
+
+| ID | Rule |
+|---|---|
+| BR-01 | A department has at most one team per event. |
+| BR-02 | A player can only join a team of **their own department**. |
+| BR-03 | A player can only join a team whose event gender matches theirs. |
+| BR-04 | A player can be on at most one team per event; they may play several events. |
+| BR-05 | Jersey numbers are unique within a team. |
+| BR-06 | A match is between two different teams of the **same event**. |
+| BR-07 | Group matches may end in a draw only if the sport allows it; knockout matches must have a winner. A drawn football knockout is decided by a penalty shootout, whose score is recorded separately. |
+| BR-08 | Group table points are set **per sport** (win / draw / loss) along with whether draws are allowed. Defaults: Football 3/1/0; Kabaddi 2/1/0; Cricket 2/1/0 (tie); Volleyball and Throwball 2/–/0; Chess, Carrom, Tug of War 2/1/0. Tie-breakers: points, then score difference, then score for, then head-to-head. |
+| BR-09 | Championship points by final placement (default 1st 10, 2nd 7, 3rd 5, 4th 3; configurable by College Admin). |
+| BR-10 | Correcting a result recalculates group tables and championship standings automatically. |
+| BR-11 | Each event's group stage has a qualifier count (1 or 2 per group) set by an admin; only that many teams per group advance. |
+| BR-12 | The losing semi-finalists play a 3rd-place match. |
+| BR-13 | A player's roll number is unique across the college. |
+| BR-14 | **Medals:** when an event is completed (its final and 3rd-place match are completed), every player on the roster of the 1st-, 2nd- and 3rd-placed teams receives gold, silver or bronze respectively. Medals are calculated, not entered by hand. |
+| BR-15 | **Mr./Ms. Sportec ranking** (separately for men and women): most **total medals**, then most golds, then most silvers, then most **events played**. Players still tied share the rank. |
+| BR-16 | **Roster lock:** a team's roster cannot be changed once its event is completed. Only a College Admin can change a locked roster; the change records who made it and when. |
+| BR-17 | A player is created once and can be added to the rosters of several events of their gender category; their details are never re-entered per event. |
+
+### 7.5 Result formats (MVP)
+
+| Sport | Recorded |
+|---|---|
+| Football, Kabaddi, Throwball | Score per team + winner |
+| Volleyball | Sets won per team + winner |
+| Cricket | Runs/wickets per team + winner |
+| Chess, Carrom, Tug of War | Winner (+ score where applicable) |
+
+## 8. Non-functional requirements
+
+| ID | Category | Requirement |
+|---|---|---|
+| NFR-01 | Usability | Mobile-first; public pages usable at 375 px width. |
+| NFR-02 | Accessibility | WCAG 2.1 AA contrast in both themes; keyboard navigable. |
+| NFR-03 | Security | Passwords hashed; role checks on every write endpoint; no admin data on public endpoints. |
+| NFR-04 | Performance | Public pages load in under 2 s on a 4G phone (to be measured, not assumed). |
+| NFR-05 | Load | Sized for one college: ~hundreds of concurrent viewers on match days. Estimate: 300 viewers polling every 15 s ≈ 20 requests/s to the live endpoint — to be load-tested in Phase 8, not assumed. |
+| NFR-09 | Freshness | A live score change is visible to viewers within ~15 s. |
+| NFR-06 | Reliability | Daily database backup during the meet. |
+| NFR-07 | Auditability | Result changes record who changed them and when. |
+| NFR-08 | Maintainability | Automated tests for all business rules (BR-01 … BR-17). |
+
+## 9. Feature prioritization (MoSCoW)
+
+| Priority | Features |
+|---|---|
+| **Must** (MVP) | Public portal (FR-01–09, except FR-05), live match status and auto-refreshing scores, Mr./Ms. Sportec leaderboards (FR-40), admin auth & roles (FR-10–13), management (FR-20–31), business rules, group tables, knockout rounds (list view), department championship |
+| **Should** | Result audit log view, search players, CSV import of players |
+| **Could** | **Individual awards race** (e.g. top scorer, best defender, best GK, from per-player match stats) — first feature after the MVP; player profile page (FR-05); real-time WebSocket push; automatic group draw, auto-generated round-robin fixtures, photo uploads |
+| **Won't (this version)** | Ball-by-ball cricket, player self-registration, inter-college mode, mobile app, notifications |
+
+## 10. MVP scope
+
+**In:** everything marked *Must* above.
+**Out:** everything marked *Should*, *Could* and *Won't*. Moving any item in requires an explicit scope change.
+
+**Deadline:** the MVP must be **complete and deployed by 2026-12-20** (build only; admins enter the real meet data after handover), which leaves **18 days** from approval through design, build, testing and deployment. To fit that:
+
+- *Should* items are deferred until after the meet.
+- The knockout stage is shown as a **round-by-round list**; a drawn visual bracket is out of scope.
+- FR-06 filters are reduced to **sport and gender** only (no department/date filters).
+- NFR-07 auditability is reduced to `updated_by` / `updated_at` on each match; no audit-history screen.
+- Live scores (FR-08/09) were added in v1.2 at a cost of ~1.5 days, paid for by deferring the player profile page (FR-05).
+- Mr./Ms. Sportec (FR-40, BR-14–16) was added in v1.3 at an estimated ~0.5 day, because it reuses the placement logic the championship already needs. It is absorbed into Sprint 3 with no further cut; if Sprint 3 slips, the cut list below applies.
+- If the schedule still slips, the fallback order for cutting is: visual polish → remaining filters. Business rules, permissions and tests are never cut.
+
+## 11. Constraints & assumptions
+
+- Single college, single meet per year; data from past years can be archived but isn't a feature.
+- 8 sports × 2 genders = up to 16 events. The 8th sport is **Tug of War** (from the provided designs).
+- Groups, brackets and fixtures are created **manually** by admins in the MVP.
+- Visual design follows `sportec_2027_design_system.md` (dark-mode version), **except** its rule forbidding fixtures and win/loss records, which this PRD overrides.
+- The made-up "Season Index" in the designs is dropped; the spotlight becomes the department championship.
+- Built and maintained by one student developer; hosting should be free or very low cost.
+
+## 12. Open questions
+
+| # | Question | Needed by |
+|---|---|---|
+| ~~Q1~~ | ~~When is the meet?~~ **Answered: within one month; MVP complete by 2026-12-20.** | Roadmap |
+| ~~Q2~~ | **Answered:** 9–15 departments (so up to ~240 teams across 16 events). | DB / load sizing |
+| ~~Q3~~ | **Answered:** name, department, gender, **roll number** (unique), **year of study**. No contact details. | DB design |
+| ~~Q4~~ | **Answered:** qualifiers per group (top 1 or 2) are set by the admin per event. | Phase 3 |
+| ~~Q5~~ | **Answered:** yes, there is a 3rd-place match. | Phase 3 |
+
+All open questions are answered.
+
+## 13. Acceptance criteria for the MVP
+
+1. A College Admin can set up departments, events and sport admins from scratch.
+2. A Sport Admin can run one event end to end — teams, rosters, groups, fixtures, results, knockouts — and is **rejected** (HTTP 403) when touching another event.
+3. Group tables, the championship leaderboard and the Mr./Ms. Sportec medal tables update correctly after every result, including corrections.
+4. Every business rule BR-01 … BR-17 has passing automated tests.
+5. A visitor on a phone can find any match result within three taps from the home page.

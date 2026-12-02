@@ -1,0 +1,49 @@
+# ── Secrets & local config ─────────────────────────────
+# Real environment variables (DB password, SECRET_KEY). Never commit.
+.env
+.env.*
+# ...but DO commit the template that documents which variables exist.
+!.env.example
+
+# ── Python ────────────────────────────────────────────
+# Virtual environment: recreated from requirements, machine-specific.
+.venv/
+venv/
+# Compiled bytecode Python generates automatically.
+__pycache__/
+*.py[cod]
+
+# ── Django ────────────────────────────────────────────
+# collectstatic output; Vercel rebuilds it on every deploy.
+staticfiles/
+# Local SQLite file, if one is ever created by mistake.
+db.sqlite3
+# Uploaded media (out of scope, but never commit user uploads).
+media/
+
+# ── Front-end build output ────────────────────────────
+# Compiled Tailwind CSS; built from static/src on deploy.
+static/dist/
+# Standalone Tailwind CLI binary (downloaded, ~40 MB).
+tailwindcss*.exe
+tailwindcss-*
+
+# ── Testing & tooling caches ──────────────────────────
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ── Deployment ────────────────────────────────────────
+# Vercel CLI link to your account/project.
+.vercel/
+
+# ── Editors & operating system ────────────────────────
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# ── Claude Code local settings (personal, may hold allow-lists) ──
+.claude/settings.local.json

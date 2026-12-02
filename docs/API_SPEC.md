@@ -1,0 +1,207 @@
+# Sportec — URL & Endpoint Specification
+
+| | |
+|---|---|
+| **Status** | **Approved** (2026-12-02) |
+| **Phase** | 3 — Database & API design |
+| **Based on** | [PRD v1.3](PRD.md), [Database design](DATABASE.md) |
+
+---
+
+## 1. What "API" means in this project
+
+Sportec is a server-rendered Django app ([ADR 0001](adr/0001-django-monolith.md)), so its interface is a set of **URLs that return HTML**, not a JSON API. There are three kinds of response:
+
+| Kind | Returned to | Example |
+|---|---|---|
+| **Full page** | Normal browser navigation | `GET /events/cricket/women/` |
+| **HTMX fragment** | A part of the page that HTMX swaps in | `GET /live/fragment/` returns just the live-score cards |
+| **Redirect after POST** | Form submissions (Post/Redirect/Get) | `POST /console/teams/new/` → `302` to the team list |
+
+**Versioning:** not needed. Only our own pages call these URLs, and they are deployed together. If a JSON API is added later (e.g. for a mobile app), it would live under `/api/v1/` and reuse the same services.
+
+## 2. Conventions
+
+### Authentication levels
+| Label | Meaning |
+|---|---|
+| **Public** | No login |
+| **Admin** | Logged-in user with either role |
+| **College** | Logged-in College Admin only |
+| **Event** | College Admin, or Sport Admin assigned to the object's event (`can_manage_event`) |
+
+### Status codes
+| Code | When |
+|---|---|
+| `200` | Page or fragment rendered (including a form re-rendered with errors on a normal POST) |
+| `204` | Live poll: nothing changed since `since` |
+| `302` | Successful POST (redirect), or not logged in (→ login page with `?next=`) |
+| `403` | Logged in but not allowed (wrong role or not your event) |
+| `404` | Object doesn't exist, or is an inactive event on a public page |
+| `405` | Wrong HTTP method (e.g. GET on a delete URL) |
+| `422` | HTMX POST failed validation — body is the fragment with inline errors |
+| `500` | Unexpected error — friendly page, error logged |
+
+### Error responses
+- **Forms:** errors are shown next to the field (`aria-describedby`), plus a summary at the top when there are several.
+- **Business rules:** the service raises a domain `ValidationError` with a plain-language message, shown like a field error.
+- **Permissions:** a `403` page that says what happened ("You don't manage Cricket (Women)") and links back to the console.
+
+### Security on every write
+- `POST` only (never `GET`) for anything that changes data.
+- CSRF token required; HTMX sends it in the `X-CSRFToken` header.
+- Permission is checked **in the service**, even if the view already hid the button.
+
+### Pagination & filtering
+| List | Pagination | Filters |
+|---|---|---|
+| Public fixtures | 50 per page, by date | `sport`, `gender`, `status` |
+| Console player list | 25 per page | `q` (name or roll number), `department` |
+| Everything else | None (small lists: ≤ 16 events, ≤ 15 departments, ≤ ~25 roster rows) | — |
+
+Filters are query parameters so filtered views can be bookmarked and shared (e.g. `/fixtures/?sport=football&gender=F`).
+
+## 3. Public routes (no login)
+
+| Method | Path | Returns | PRD |
+|---|---|---|---|
+| GET | `/` | Home: meet info, live now, upcoming, recent results, championship top 5, current Mr./Ms. Sportec leaders, sport list | FR-01, FR-08, FR-40 |
+| GET | `/sports/<sport_code>/` | Sport page: men's and women's events with status | FR-02 |
+| GET | `/events/<sport_code>/<men\|women>/` | Event page: group tables, fixtures, results, knockout rounds | FR-03 |
+| GET | `/teams/<team_id>/` | Team page: department, event, roster (no roll numbers) | FR-04 |
+| GET | `/fixtures/` | All fixtures/results; filters `sport`, `gender`, `status`; paginated | FR-06 |
+| GET | `/live/` | All live matches | FR-08 |
+| GET | `/championship/` | Full department championship leaderboard | FR-01 |
+| GET | `/awards/` | Mr. Sportec and Ms. Sportec medal tables (rank, player, department, gold, silver, bronze, total, events played) | FR-40, BR-14, BR-15 |
+| GET | `/live/fragment/?since=<iso-timestamp>&event=<id?>` | **HTMX:** live score cards changed since `since`, or `204` | FR-09 |
+
+### Live fragment contract (the one endpoint called repeatedly)
+
+```http
+GET /live/fragment/?since=2026-12-14T10:15:30Z HTTP/1.1
+HX-Request: true
+```
+
+| Case | Response |
+|---|---|
+| Nothing changed since `since` | `204 No Content` (HTMX leaves the page as it is) |
+| Something changed | `200` + HTML of the live cards + header `X-Live-Updated-At: <newest updated_at>` (the page sends it as the next `since`) |
+| `since` missing or invalid | `200` + all live cards (first load) |
+
+Response header: `Cache-Control: public, s-maxage=5` so Vercel's edge can answer identical polls for 5 s without running Django ([ARCHITECTURE §9](ARCHITECTURE.md)).
+
+## 4. Authentication routes
+
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| GET, POST | `/accounts/login/` | Public | Email + password; rate-limited (Phase 7); `?next=` redirect |
+| POST | `/accounts/logout/` | Admin | POST only, so a link can't log you out |
+| GET, POST | `/accounts/password/change/` | Admin | Django built-in view |
+
+There is no sign-up and no public password reset in the MVP; a College Admin resets passwords for other admins (FR-13).
+
+## 5. Console routes (logged in)
+
+### 5.1 Dashboard
+| Method | Path | Auth | Returns |
+|---|---|---|---|
+| GET | `/console/` | Admin | College Admin: all events. Sport Admin: only assigned events, with quick links to today's matches |
+
+### 5.2 College-only setup
+| Method | Path | Auth | Purpose | PRD |
+|---|---|---|---|---|
+| GET, POST | `/console/departments/` | College | List + add department | FR-20 |
+| GET, POST | `/console/departments/<id>/edit/` | College | Rename | FR-20 |
+| POST | `/console/departments/<id>/delete/` | College | Delete (blocked if it has teams/players) | FR-20 |
+| GET | `/console/events/` | College | All 16 events | FR-21 |
+| GET, POST | `/console/events/<id>/settings/` | College | Active on/off, qualifiers per group | FR-21, BR-11 |
+| GET, POST | `/console/sports/<sport_code>/rules/` | College | Win/draw/loss points, draws allowed | FR-30 |
+| GET, POST | `/console/admins/` | College | List + create admin | FR-13 |
+| GET, POST | `/console/admins/<id>/edit/` | College | Role, active, event assignments, reset password | FR-13 |
+| GET, POST | `/console/meet/` | College | Meet info + placement points | FR-29, FR-31 |
+
+### 5.3 Players (shared pool)
+| Method | Path | Auth | Purpose | PRD |
+|---|---|---|---|---|
+| GET | `/console/players/?q=&department=` | Admin | Search/list | — |
+| GET, POST | `/console/players/new/` | Admin | Create player | FR-23 |
+| GET, POST | `/console/players/<id>/edit/` | College | Edit core details | FR-24 |
+| POST | `/console/players/<id>/delete/` | College | Delete (blocked if on a roster) | FR-24 |
+
+### 5.4 Event-scoped management
+All routes below check `can_manage_event(user, <the event>)` → `403` if false.
+
+| Method | Path | Purpose | PRD |
+|---|---|---|---|
+| GET | `/console/events/<id>/` | Event workspace: teams, groups, fixtures, results | — |
+| POST | `/console/events/<id>/teams/new/` | Add a department's team | FR-22, BR-01 |
+| POST | `/console/teams/<id>/delete/` | Remove team (blocked if it has matches) | FR-22 |
+| GET | `/console/teams/<id>/roster/` | Roster editor: search the existing player pool, or create a new player inline if not found | FR-25, BR-17 |
+| POST | `/console/teams/<id>/roster/add/` | Add an existing player (+ jersey, captain) | FR-25, BR-02–05, BR-16 |
+| POST | `/console/roster/<entry_id>/remove/` | Remove player from roster | FR-25, BR-16 |
+
+Roster add/remove on a **locked** roster (event completed, BR-16): Sport Admin gets a `403` "This event is completed; its rosters are locked."; College Admin is allowed and the override is logged.
+| POST | `/console/events/<id>/groups/new/` | Create group | FR-26 |
+| POST | `/console/groups/<id>/teams/` | Set which teams are in the group | FR-26 |
+| POST | `/console/events/<id>/matches/new/` | Create fixture (group or knockout stage) | FR-27, BR-06, BR-11 |
+| GET, POST | `/console/matches/<id>/edit/` | Change time/venue/teams (only while `SCHEDULED`) | FR-27 |
+| POST | `/console/matches/<id>/delete/` | Delete (only while `SCHEDULED`) | FR-27 |
+
+### 5.5 Live scoring & results (HTMX, phone-first)
+| Method | Path | Body | Effect | PRD |
+|---|---|---|---|---|
+| GET | `/console/matches/<id>/score/` | — | Live scoring screen with big +/- buttons | FR-28a |
+| POST | `/console/matches/<id>/start/` | — | `SCHEDULED → LIVE` | FR-08 |
+| POST | `/console/matches/<id>/score/` | `side=home\|away`, `field=score\|wickets\|penalties`, `delta=+1\|-1` | Atomic `F()` update; returns score fragment | FR-28a |
+| POST | `/console/matches/<id>/finish/` | `winner` (required unless draw allowed) | `LIVE → COMPLETED`; validates BR-07 | FR-28 |
+| GET, POST | `/console/matches/<id>/result/` | full scores, winner, penalties | Correct a completed result | FR-28, BR-10 |
+
+`delta=-1` exists to undo a mis-tap; scores never go below 0 (DB `CHECK`).
+
+Every write sets `updated_by` and `updated_at` (NFR-07).
+
+### 5.6 Django admin site
+| Path | Auth | Purpose |
+|---|---|---|
+| `/django-admin/` | College (`is_staff`) | Emergency data fixes. Not linked from the public site; path is not the default `/admin/`. |
+
+## 6. Sample request/response
+
+### Record a goal (Sport Admin, HTMX)
+```http
+POST /console/matches/42/score/ HTTP/1.1
+HX-Request: true
+X-CSRFToken: <token>
+Content-Type: application/x-www-form-urlencoded
+
+side=home&field=score&delta=1
+```
+
+| Case | Status | Body |
+|---|---|---|
+| Allowed, match is live | `200` | Score fragment: `COMP 2 – 1 MECH` |
+| Match not live | `422` | Score fragment + "Start the match before scoring." |
+| Not assigned to this event | `403` | "You don't manage Football (Men)." |
+| Not logged in | `302` | → `/accounts/login/?next=/console/matches/42/score/` |
+| Missing/invalid CSRF token | `403` | Django CSRF failure page |
+
+### Add a player to a roster
+```http
+POST /console/teams/7/roster/add/ HTTP/1.1
+Content-Type: application/x-www-form-urlencoded
+
+player=118&jersey_number=10&is_captain=on
+```
+
+| Case | Status | Result |
+|---|---|---|
+| Valid | `302` | → `/console/teams/7/roster/` with "Rohan Verma added." |
+| Player from another department | `200` | Form re-rendered: "Rohan Verma is in Mechanical; this is Computer's team." (BR-02) |
+| Gender doesn't match event | `200` | "This is a women's event." (BR-03) |
+| Already on another team in this event | `200` | "Rohan Verma already plays for MECH in this event." (BR-04) |
+| Jersey taken | `200` | "Jersey 10 is already used in this team." (BR-05) |
+| Event completed, Sport Admin | `403` | "This event is completed; its rosters are locked." (BR-16) |
+
+## 7. Route → requirement coverage
+
+Every *Must* requirement in PRD §9 maps to at least one route above. FR-05 (player page) is intentionally absent: it was deferred in PRD v1.2.
