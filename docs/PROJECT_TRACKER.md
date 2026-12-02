@@ -34,8 +34,8 @@ Statuses: Not Started / In Progress / Blocked / Completed
 
 | ID | Task | Priority | Status | Depends on | Validation criteria |
 |---|---|---|---|---|---|
-| P4-01 | Git repo, branching strategy, `.gitignore`, GitHub remote | High | In Progress | P3-03 | First commit pushed |
-| P4-02 | Python venv, pinned requirements, Ruff, pytest config | High | Not Started | P4-01 | `ruff check` and `pytest` run clean |
+| P4-01 | Git repo, branching strategy, `.gitignore`, GitHub remote | High | Completed | P3-03 | First commit pushed |
+| P4-02 | Python venv, pinned requirements, Ruff, pytest config | High | Completed | P4-01 | `ruff check` passes; `pytest` runs (0 tests yet, exit 5); `pip check` clean |
 | P4-03 | Django project skeleton with split settings + custom User | High | Not Started | P4-02 | `migrate` runs on local PostgreSQL |
 | P4-04 | Neon project + Vercel deploy spike | High | Not Started | P4-03 | Deployed page reads a row from Neon |
 | P4-05 | GitHub Actions CI on PostgreSQL | High | Not Started | P4-02 | CI green on `main` |
@@ -70,4 +70,6 @@ Statuses: Not Started / In Progress / Blocked / Completed
 | 2026-12-02 | Stack: Django monolith + PostgreSQL (Neon) + HTMX/Alpine + Tailwind CLI, Gunicorn on Render. Render free Postgres rejected (expires after 30 days). Paid Render instance for the meet month to avoid cold starts. |
 | 2026-12-02 | Hosting switched from Render to **Vercel** (ADR 0008 supersedes 0006): free, short cold starts, auto-scaling. Neon pooled connection + `CONN_MAX_AGE=0`; backups via GitHub Actions. Sprint 1 spike on Vercel; fall back to Render the same day if it fails. |
 | 2026-12-02 | PRD v1.3: Mr./Ms. Sportec medal leaderboards. Medals derived from event placements × rosters; ranked by total medals, then gold, silver, events played. Rosters lock when the event completes (College Admin override, logged). Players created once, reused across events. ~0.5 day, absorbed in Sprint 3. |
+| 2026-12-02 | Project moved out of OneDrive to `C:\dev\sportec`. Git repo on `main`, pushed to github.com/rizwanbyte27/sportec. Branching: GitHub Flow (short-lived `feature/*` branches, PRs into `main`), Conventional Commits. |
+| 2026-12-02 | Dependencies pinned: Django 5.2.19 (LTS), psycopg 3.3.9, dj-database-url 3.1.2; dev: pytest 9.2.0, pytest-django 4.14.0, factory-boy 3.3.3, ruff 0.17.6. Tool config in pyproject.toml with no [project] table so Vercel installs from requirements.txt (verify in P4-04). |
 | 2026-12-02 | Design base: the dark-mode Stitch export; its "no fixtures/records" rule is overridden. |

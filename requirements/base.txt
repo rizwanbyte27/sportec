@@ -1,0 +1,12 @@
+# Runtime dependencies: installed in every environment, including production (Vercel).
+# Exact versions (==) so every machine installs the same code. Upgrade deliberately.
+
+# Web framework — 5.2 is the current LTS line (security fixes until April 2028). See ADR 0001.
+Django==5.2.19
+
+# PostgreSQL driver (psycopg 3). [binary] bundles libpq, so nothing extra to install on
+# Windows or on Vercel. See ADR 0002.
+psycopg[binary]==3.3.9
+
+# Parses DATABASE_URL (e.g. Neon's connection string) into Django's DATABASES setting.
+dj-database-url==3.1.2

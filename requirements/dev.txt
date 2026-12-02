@@ -1,0 +1,12 @@
+# Development and CI dependencies. Never installed on Vercel.
+-r base.txt
+
+# Test runner + Django integration. See ADR 0007.
+pytest==9.2.0
+pytest-django==4.14.0
+
+# Builds test data (departments, teams, matches) in one line.
+factory-boy==3.3.3
+
+# Linter + formatter (replaces flake8, isort and black).
+ruff==0.17.6
