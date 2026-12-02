@@ -1,0 +1,79 @@
+# Continuous integration: lint + migrations check + tests on every push and pull request.
+# Runs against a real PostgreSQL 18 (same major version as Neon), not SQLite (ADR 0007).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A newer push to the same branch cancels the older, now-pointless run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Least privilege: this workflow only needs to read the code.
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Lint and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          # Throwaway credentials for a database that exists only during this run.
+          POSTGRES_USER: sportec
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: sportec
+        ports:
+          - 5432:5432
+        # Wait until Postgres accepts connections before the steps start.
+        options: >-
+          --health-cmd "pg_isready -U sportec"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DJANGO_SETTINGS_MODULE: config.settings.dev
+      DJANGO_SECRET_KEY: ci-only-not-secret
+      DATABASE_URL: postgres://sportec:ci-only-password@localhost:5432/sportec
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+
+      - name: Set up Python (version from .python-version)
+        uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements/dev.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements/dev.txt
+          pip check
+
+      - name: Lint (Ruff)
+        run: ruff check .
+
+      - name: Check formatting (Ruff)
+        run: ruff format --check .
+
+      - name: Django system checks
+        run: python manage.py check
+
+      - name: Migrations match models
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: Tests
+        run: pytest
