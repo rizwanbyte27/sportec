@@ -1,0 +1,105 @@
+"""
+Settings shared by every environment (dev, CI, production).
+
+Environment-specific files (dev.py, prod.py) import everything from here and
+override only what differs. Secrets and per-environment values come from
+environment variables, never from this file.
+"""
+
+import os
+from pathlib import Path
+
+import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
+
+# C:\dev\sportec — settings live in config/settings/, so go up three levels.
+BASE_DIR = Path(__file__).resolve().parent.parent.parent
+
+
+def env_required(name: str) -> str:
+    """Return an environment variable, or stop startup with a clear message."""
+    value = os.environ.get(name)
+    if not value:
+        raise ImproperlyConfigured(
+            f"Environment variable {name} is not set. "
+            "Copy .env.example to .env and fill it in (local), "
+            "or set it in the Vercel project settings (production)."
+        )
+    return value
+
+
+# ── Security ───────────────────────────────────────────
+SECRET_KEY = env_required("DJANGO_SECRET_KEY")
+DEBUG = False  # dev.py turns it on; production never does.
+ALLOWED_HOSTS: list[str] = []
+
+# ── Applications ───────────────────────────────────────
+DJANGO_APPS = [
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+]
+LOCAL_APPS: list[str] = []  # apps.accounts etc. are added as they are created
+INSTALLED_APPS = DJANGO_APPS + LOCAL_APPS
+
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+]
+
+ROOT_URLCONF = "config.urls"
+WSGI_APPLICATION = "config.wsgi.application"
+
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [BASE_DIR / "templates"],  # project-wide: base.html, error pages
+        "APP_DIRS": True,  # plus each app's own templates/ folder
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+            ],
+        },
+    },
+]
+
+# ── Database ───────────────────────────────────────────
+# One URL holds engine, user, password, host, port and name, e.g.
+#   postgres://sportec:<password>@localhost:5432/sportec
+# Production uses Neon's *pooled* URL. CONN_MAX_AGE=0 closes the connection
+# after each request, which suits serverless (ADR 0008).
+DATABASES = {
+    "default": dj_database_url.parse(env_required("DATABASE_URL"), conn_max_age=0),
+}
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# ── Authentication ─────────────────────────────────────
+# AUTH_USER_MODEL is set in the next step, together with the custom User model,
+# and MUST exist before the first `migrate` (ADR 0004).
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+]
+
+# ── Internationalisation ───────────────────────────────
+LANGUAGE_CODE = "en-in"
+TIME_ZONE = "Asia/Kolkata"  # how times are shown; the database stores UTC
+USE_I18N = True
+USE_TZ = True
+
+# ── Static files (CSS, JS) ─────────────────────────────
+STATIC_URL = "static/"
+STATICFILES_DIRS = [BASE_DIR / "static"]  # our sources (compiled Tailwind lands in static/dist)
+STATIC_ROOT = BASE_DIR / "staticfiles"  # `collectstatic` output; Vercel serves it from its CDN

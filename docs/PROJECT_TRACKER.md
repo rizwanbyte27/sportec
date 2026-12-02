@@ -36,7 +36,7 @@ Statuses: Not Started / In Progress / Blocked / Completed
 |---|---|---|---|---|---|
 | P4-01 | Git repo, branching strategy, `.gitignore`, GitHub remote | High | Completed | P3-03 | First commit pushed |
 | P4-02 | Python venv, pinned requirements, Ruff, pytest config | High | Completed | P4-01 | `ruff check` passes; `pytest` runs (0 tests yet, exit 5); `pip check` clean |
-| P4-03 | Django project skeleton with split settings + custom User | High | Not Started | P4-02 | `migrate` runs on local PostgreSQL |
+| P4-03 | Django project skeleton with split settings + custom User | High | In Progress | P4-02 | `migrate` runs on local PostgreSQL |
 | P4-04 | Neon project + Vercel deploy spike | High | Not Started | P4-03 | Deployed page reads a row from Neon |
 | P4-05 | GitHub Actions CI on PostgreSQL | High | Not Started | P4-02 | CI green on `main` |
 

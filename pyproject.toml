@@ -24,7 +24,7 @@ known-first-party = ["apps", "config"]
 quote-style = "double"
 
 [tool.pytest.ini_options]
-# DJANGO_SETTINGS_MODULE is added in P4-03, once the settings package exists.
+DJANGO_SETTINGS_MODULE = "config.settings.dev"
 testpaths = ["apps"]
 python_files = ["tests.py", "test_*.py"]
 addopts = "-ra --strict-markers"

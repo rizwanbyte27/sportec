@@ -8,5 +8,9 @@ pytest-django==4.14.0
 # Builds test data (departments, teams, matches) in one line.
 factory-boy==3.3.3
 
+# Reads the local .env file into environment variables (config/settings/dev.py only;
+# production gets real environment variables from Vercel).
+python-dotenv==1.2.4
+
 # Linter + formatter (replaces flake8, isort and black).
 ruff==0.17.6
