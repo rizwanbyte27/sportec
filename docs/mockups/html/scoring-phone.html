@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sportec 2027 — Live scoring (admin phone)</title>
+<link rel="stylesheet" href="sportec.css">
+<script>if (location.hash === "#dark") document.documentElement.classList.add("dark");</script>
+<style>
+  .top { display:flex; align-items:center; gap:12px; height:60px; padding:0 16px; background:var(--surface); border-bottom:1px solid var(--outline); }
+  .side { background:var(--surface); border:1px solid var(--outline); border-radius:18px; padding:16px; display:flex; flex-direction:column; gap:12px; align-items:center; }
+  .val { font-family:"Source Code Pro"; font-weight:600; font-size:64px; line-height:1; }
+  .plus { width:100%; height:64px; border-radius:14px; border:0; background:var(--primary); color:var(--on-primary); font-family:"Sofia Sans Condensed"; font-weight:800; font-size:26px; }
+  .minus { width:100%; height:44px; border-radius:12px; border:1px solid var(--outline); background:transparent; color:var(--muted); font-family:"Alatsi"; font-size:14px; }
+</style>
+</head>
+<body class="phone">
+<div class="top"><button class="iconbtn" aria-label="Back"><svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+  <div class="stack" style="gap:0;flex:1"><span class="d" style="font-size:20px">Football (Men) · Group B</span><span class="muted small">Ground 1 · Sport Admin: Ravi Patil</span></div></div>
+
+<div style="padding:16px" class="stack">
+  <div class="row between"><span class="badge live">LIVE · started 14:04</span><span class="muted small">Saved 14:42:05 ✓</span></div>
+  <div class="grid g2" style="gap:12px">
+    <div class="side"><span class="dept">IT</span><span class="small">Information Tech.</span><span class="val">1</span>
+      <button class="plus" aria-label="Add a goal for IT">+1 Goal</button><button class="minus" aria-label="Undo a goal for IT">− Undo</button></div>
+    <div class="side"><span class="dept">AIDS</span><span class="small">AI &amp; DS</span><span class="val">0</span>
+      <button class="plus" aria-label="Add a goal for AI and DS">+1 Goal</button><button class="minus" aria-label="Undo a goal for AI and DS">− Undo</button></div>
+  </div>
+  <div class="card stack" style="gap:6px;padding:14px"><span class="small muted">Group match: draws allowed (Win 3 · Draw 1)</span><span class="small muted">Every tap is saved instantly and reaches viewers within ~15 s.</span></div>
+  <button class="btn btn-accent" style="width:100%;height:56px;justify-content:center;font-size:17px">End match…</button>
+  <span class="muted small" style="text-align:center">You'll confirm the final score and winner before it is published.</span>
+</div>
+</body>
+</html>

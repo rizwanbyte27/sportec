@@ -24,8 +24,24 @@
 | `MeetInfo` | meet | Single row: public meet details + championship placement points |
 | `Group` | competition | A pool in an event's group stage, e.g. Group A |
 | `Match` | competition | A fixture between two teams, with live/final score |
+| `StatType` | meet | A kind of player event for one sport, e.g. Football "Goal" (scoring) or "Tackle" (not scoring) |
+| `PlayerEvent` | competition | "This player did this, in this match, at this minute/over", e.g. a goal or a six |
 
-**Not stored (computed — [ADR 0005](adr/0005-derived-standings.md)):** group tables, event placements, championship leaderboard, **player medals and the Mr./Ms. Sportec leaderboards**.
+**Not stored (computed — [ADR 0005](adr/0005-derived-standings.md)):** group tables, event placements, championship leaderboard, **player medals and the Mr./Ms. Sportec leaderboards**, **player stat leaderboards** (top scorer etc.).
+
+### Score vs player events (BR-20)
+
+For **Football, Kabaddi and Cricket**, `match.home_score` / `away_score` (and cricket's `*_wickets`) are a **deliberately cached total** of the match's `PlayerEvent` effects. Each stat type declares its effect (field, amount, which side); an event's effect is `effect_amount × value` on that field. Every insert or delete of an event with an effect updates the cached columns in the same transaction (`F()` expression, row lock on the match). The cache exists so the live poll reads a few integers instead of summing events on every request. A test (and a management command for production checks) asserts cache = recount. Volleyball sets and Chess/Carrom/Tug of War results are still edited directly.
+
+| Example event | Type's effect | value | Change |
+|---|---|---|---|
+| Goal for COMP | SCORE +1, own side | 1 | COMP score +1 |
+| Own goal by a MECH player | SCORE +1, **opponent** side | 1 | COMP score +1 |
+| Six by Zaid (AIDS) | SCORE +6, own side | 1 | AIDS runs +6 |
+| Wicket by Karan (CIVIL, bowling) | WICKETS +1, **opponent** side | 1 | AIDS wickets +1 |
+| Team runs, AIDS | SCORE +1, own side | 2 | AIDS runs +2 |
+| Raid ×3 by Priya (COMP) | SCORE +1, own side | 3 | COMP score +3 |
+| Tackle (football), Runs entry 38 | none | 1 / 38 | no change |
 
 ### How medals are derived (BR-14, BR-15)
 
@@ -66,6 +82,38 @@ erDiagram
     TEAM |o--o{ MATCH : "winner"
     USER |o--o{ MATCH : "last updated by"
     USER |o--o{ ROSTER_ENTRY : "added by"
+    SPORT ||--o{ STAT_TYPE : "defines"
+    MATCH ||--o{ PLAYER_EVENT : "has"
+    STAT_TYPE ||--o{ PLAYER_EVENT : "kind"
+    PLAYER |o--o{ PLAYER_EVENT : "did"
+    TEAM ||--o{ PLAYER_EVENT : "for team"
+    USER |o--o{ PLAYER_EVENT : "entered by"
+
+    STAT_TYPE {
+        bigint id PK
+        bigint sport_id FK
+        varchar code "GOAL, OWN_GOAL, SAVE, SIX, RAID_POINT..."
+        varchar label
+        varchar effect_field "NONE | SCORE | WICKETS"
+        smallint effect_amount "0, 1, 4, 6"
+        varchar effect_side "OWN | OPPONENT"
+        varchar player_rule "REQUIRED | OPTIONAL | NONE"
+        smallint value_min
+        smallint value_max
+        smallint display_order
+    }
+    PLAYER_EVENT {
+        bigint id PK
+        bigint match_id FK
+        bigint stat_type_id FK
+        bigint team_id FK "player's team"
+        bigint player_id FK "nullable (see player_rule)"
+        smallint value "1; kabaddi 1-4; team runs 1-3; batter runs"
+        smallint minute "nullable"
+        smallint over_number "nullable, cricket"
+        bigint created_by_id FK "nullable"
+        timestamptz created_at
+    }
 
     USER {
         bigint id PK
@@ -272,6 +320,52 @@ Rules that span several rows (both teams in the same event and same group; draw 
 ### meet_meetinfo
 Single row (enforced with a `CHECK (id = 1)`), edited by the College Admin. Placement points default to 10 / 7 / 5 / 3 (BR-09), CHECK ≥ 0.
 
+### meet_stattype
+| Column | Constraints |
+|---|---|
+| sport_id | FK → sport, ON DELETE PROTECT |
+| code | varchar(20); **UNIQUE (sport_id, code)** |
+| effect_field | CHECK in (`NONE`, `SCORE`, `WICKETS`) |
+| effect_amount | CHECK 0–6; CHECK ((effect_field = 'NONE') = (effect_amount = 0)) |
+| effect_side | CHECK in (`OWN`, `OPPONENT`) |
+| player_rule | CHECK in (`REQUIRED`, `OPTIONAL`, `NONE`) |
+| value_min, value_max | CHECK (0 ≤ value_min ≤ value_max ≤ 999) |
+
+Seeded by the same data migration as the sports (BR-18):
+
+| Sport | Code | Effect | Player | Value |
+|---|---|---|---|---|
+| Football | GOAL | SCORE +1, own | optional | 1 |
+| | OWN_GOAL | SCORE +1, **opponent** | optional | 1 |
+| | ASSIST, SAVE, TACKLE | none | required | 1 |
+| Cricket | FOUR | SCORE +4, own | optional | 1 |
+| | SIX | SCORE +6, own | optional | 1 |
+| | WICKET (bowler) | WICKETS +1, **opponent** | optional | 1 |
+| | TEAM_RUNS | SCORE +1, own | none | 1–3 |
+| | EXTRA | SCORE +1, own | none | 1 |
+| | RUNS (batter's innings) | none | required | 0–999 |
+| Kabaddi | RAID_POINT, BONUS_POINT, TACKLE_POINT | SCORE +1, own | optional | 1–4 (multiplier) |
+| Volleyball | SPIKE, ACE, BLOCK | none | required | 1 |
+| Throwball | POINT | none | required | 1 |
+
+### competition_playerevent
+| Column | Constraints |
+|---|---|
+| match_id | FK → match, ON DELETE CASCADE (a match can only be deleted while SCHEDULED, when it has no events) |
+| stat_type_id | FK → stattype, ON DELETE PROTECT |
+| team_id | FK → team, ON DELETE PROTECT; must be the match's home or away team (service) |
+| player_id | FK → player, nullable, ON DELETE PROTECT; on `team`'s roster (service, BR-19) |
+| value | NOT NULL default 1, CHECK 0–999; within the type's `value_min`–`value_max` (service) |
+| minute | nullable, CHECK 0–200 |
+| over_number | nullable, CHECK 0–50 |
+| is_runs | NOT NULL default false; copy of `stat_type.code = 'RUNS'`, written only by the service (BR-23 index) |
+| created_by_id | FK → user, nullable, ON DELETE SET NULL |
+| created_at | NOT NULL |
+
+BR-23 ("one Runs entry per batter per match") is a **partial unique index**: `UNIQUE (match_id, player_id) WHERE stat_type is RUNS`. Because a partial index can't reference another table, the RUNS rows are marked with a denormalised boolean `is_runs` on `playerevent` (copied from the stat type by the service), and the index is `UNIQUE (match_id, player_id) WHERE is_runs`.
+
+Rules the database can't see (one row only) live in `competition.services.record_player_event()`: stat type belongs to the match's sport; team is in the match; player present/absent as the type's `player_rule` says, and on that team's roster; value within the type's range; match LIVE, or a correction by an admin of that event (BR-21); then apply `effect_amount × value` to `effect_field` on the own or opposing side, in the same transaction (BR-20).
+
 ## 4. Where each business rule is enforced
 
 | Rule | Service check | Database constraint |
@@ -293,6 +387,12 @@ Single row (enforced with a `CHECK (id = 1)`), edited by the College Admin. Plac
 | BR-15 Mr./Ms. Sportec ranking | `awards.py` (computed) | — |
 | BR-16 roster lock | ✔ roster service (College Admin override, logged) | — (depends on other tables) |
 | BR-17 player created once, reused | Player pool + roster picker | UNIQUE (roll_number); UNIQUE (event, player) |
+| BR-18 event types per sport | seeded list; type's sport = match's sport (service) | UNIQUE (sport, code) |
+| BR-19 player on a roster in the match | ✔ | — (cross-table) |
+| BR-20 score/wickets = sum of event effects (Football, Kabaddi, Cricket) | ✔ one transaction + recount test | score CHECK ≥ 0; stat type effect CHECKs |
+| BR-21 events while LIVE / corrections | ✔ | — |
+| BR-22 stat leaderboards (sum of `value`) | `stats.py` (computed) | value CHECK 0–999 |
+| BR-23 one Runs entry per batter per match | ✔ friendly error | partial UNIQUE (match, player) WHERE is_runs |
 | FR-12 Sport Admin scope | `can_manage_event()` | — |
 
 **Two layers on purpose:** the service gives a clear message ("Mechanical can't field two teams in Cricket (Women)"); the constraint guarantees the rule even if a service has a bug or two requests race.
@@ -305,7 +405,8 @@ Single row (enforced with a `CHECK (id = 1)`), edited by the College Admin. Plac
 | A team with matches | **Blocked** | Results are history |
 | A team without matches | Its roster entries go too (CASCADE) | Roster has no meaning without the team |
 | A player on a roster | **Blocked**; remove from rosters first | Prevents accidental data loss |
-| An admin user | Assignments go; matches keep `updated_by = NULL` | Results must survive staff changes |
+| An admin user | Assignments go; matches and player events keep `updated_by` / `created_by = NULL` | Results must survive staff changes |
+| A player with player events | **Blocked** | Their goals and sixes are part of match history |
 
 ## 6. Indexes
 
@@ -317,6 +418,8 @@ PostgreSQL indexes primary keys and `UNIQUE` constraints automatically. Django a
 | `match (event_id, stage)` | Event page: group fixtures vs knockout rounds |
 | `match (scheduled_at)` | Home page: upcoming matches |
 | `player (full_name)` with `varchar_pattern_ops` | Admin player search by name prefix |
+| `playerevent (match_id, created_at)` | Match timeline, newest first, and the live poll |
+| `playerevent (stat_type_id, player_id)` | Stat leaderboards: count events of a type per player |
 
 The medal query uses `rosterentry (team_id)` and `rosterentry (player_id)`, which already exist as foreign-key indexes.
 
@@ -344,13 +447,16 @@ The `Sport.score_label` drives the UI wording ("Goals", "Sets", "Runs").
 |---|---|---|
 | 1 | `accounts.0001_initial` — custom User (must exist before the first `migrate`) | Schema |
 | 2 | `meet.0001_initial` — sport, department, event, team, player, roster, meet info | Schema |
-| 3 | `meet.0002_seed_sports_events` — 8 sports with default rules, 16 events, the MeetInfo row | Data |
+| 3 | `meet.0002_seed_sports_events` — 8 sports with default rules, their stat types (BR-18), 16 events, the MeetInfo row | Data |
 | 4 | `accounts.0002_eventassignment` — after `meet` exists | Schema |
 | 5 | `competition.0001_initial` — group, match | Schema |
+| 6 | `competition.0002_playerevent` — player events (stat types are in `meet.0001` / seeded in `meet.0002`) | Schema |
 
 Rules: migrations are committed to Git, never edited after they're applied to a shared database, and run as an explicit deploy step (ADR 0008).
 
 ## 9. Normalisation summary
+
+(Third exception added in v1.4: `playerevent.is_runs`, a copy of the stat type's code, so PostgreSQL can enforce BR-23 with a partial unique index.)
 
 The schema is in **third normal form**, with two deliberate exceptions:
 

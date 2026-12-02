@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sportec 2027 — Admin login</title>
+<link rel="stylesheet" href="sportec.css">
+<script>if (location.hash === "#dark") document.documentElement.classList.add("dark");</script>
+<style>
+  label { font-size: 14px; }
+  input { width: 100%; height: 48px; border-radius: 12px; border: 1px solid var(--outline-strong); background: var(--surface); color: var(--text); padding: 0 14px; font-family: "Alatsi"; font-size: 15px; }
+  input:focus { outline: 3px solid var(--primary); outline-offset: 1px; }
+</style>
+</head>
+<body>
+<div style="display:grid;grid-template-columns:1fr 1fr;min-height:820px">
+  <div class="hero" style="padding:56px;display:flex;flex-direction:column;justify-content:space-between">
+    <a class="brand" href="#" style="color:#fff"><span class="brand-mark">S</span>SPORTEC 2027</a>
+    <div class="stack" style="gap:16px"><h1 style="font-size:52px">Run the meet.<br><span style="color:#FDBA74">Every score, live.</span></h1>
+      <p class="muted" style="font-size:17px;max-width:440px;margin:0">Admin console for the College Admin and Sport Admins. Visitors don't need an account; the public site is open to everyone.</p></div>
+    <span class="small muted">Terna Engineering College · Annual Sports Meet</span>
+  </div>
+  <div style="display:grid;place-items:center;padding:56px;background:var(--bg)">
+    <form class="card stack" style="width:420px;gap:18px;padding:32px">
+      <div class="stack" style="gap:4px"><h2 style="font-size:30px">Admin login</h2><span class="muted small">Use the email your College Admin registered for you.</span></div>
+      <div class="stack" style="gap:6px"><label for="email">Email</label><input id="email" type="email" autocomplete="username" value="ravi.patil@terna.ac.in"></div>
+      <div class="stack" style="gap:6px"><label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" value="secretpass" aria-describedby="pw-err" style="border-color:var(--error)">
+        <span id="pw-err" class="small" style="color:var(--error)">Email or password is incorrect. Check both and try again.</span></div>
+      <button class="btn btn-primary" type="submit" style="justify-content:center;height:48px">Log in</button>
+      <span class="muted small" style="text-align:center">Forgot your password? Ask the College Admin to reset it.</span>
+    </form>
+  </div>
+</div>
+</body>
+</html>

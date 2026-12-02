@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sportec 2027 — Admin console</title>
+<link rel="stylesheet" href="sportec.css">
+<script>if (location.hash === "#dark") document.documentElement.classList.add("dark");</script>
+<style>
+  .side { width: 248px; background: var(--surface); border-right: 1px solid var(--outline); padding: 20px 14px; display: flex; flex-direction: column; gap: 4px; }
+  .side a { display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 12px; border-radius: 10px; color: var(--muted); }
+  .side a.on { background: var(--sec-cont); color: var(--on-sec-cont); }
+  .side .grp { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 14px 12px 6px; }
+</style>
+</head>
+<body>
+<div style="display:flex;min-height:1150px">
+  <aside class="side">
+    <a class="brand" href="#" style="height:auto;margin-bottom:12px;color:var(--text)"><span class="brand-mark">S</span>SPORTEC</a>
+    <a class="on" href="#"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Dashboard</a>
+    <a href="#"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M5 12a7 7 0 0 1 14 0"/></svg>Live scoring</a>
+    <div class="grp">My events</div>
+    <a href="#">Football (Men)</a><a href="#">Football (Women)</a><a href="#">Kabaddi (Men)</a>
+    <div class="grp">Shared</div>
+    <a href="#">Players</a>
+    <div style="flex:1"></div>
+    <a href="#">View public site ↗</a><a href="#" style="color:var(--error)">Log out</a>
+  </aside>
+  <main style="flex:1;min-width:0;padding:28px 36px" class="stack">
+    <div class="row between">
+      <div class="stack" style="gap:2px"><h1 style="font-size:38px">Good afternoon, Ravi</h1><span class="muted">Sport Admin · you manage 3 events</span></div>
+      <div class="row"><button class="iconbtn" aria-label="Switch theme"><svg class="i" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button><a class="btn btn-primary" href="#"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New fixture</a></div>
+    </div>
+
+    <div class="grid g4" style="margin-top:8px">
+      <div class="card stack" style="gap:2px"><span class="muted small">Live now</span><span class="mono" style="font-size:34px;color:var(--error)">1</span><span class="small muted">Football (Men) · Grp B</span></div>
+      <div class="card stack" style="gap:2px"><span class="muted small">Today's matches</span><span class="mono" style="font-size:34px">7</span><span class="small muted">4 completed</span></div>
+      <div class="card stack" style="gap:2px"><span class="muted small">Results to confirm</span><span class="mono" style="font-size:34px;color:var(--accent)">1</span><span class="small muted">Kabaddi (Men) · Grp A</span></div>
+      <div class="card stack" style="gap:2px"><span class="muted small">Teams in my events</span><span class="mono" style="font-size:34px">31</span><span class="small muted">3 rosters incomplete</span></div>
+    </div>
+
+    <div class="card card-tight" style="margin-top:8px"><div class="card-head"><h3>Today's matches</h3><div class="row" style="gap:8px"><span class="chip on">All my events</span><span class="chip">Football (Men)</span><span class="chip">Football (Women)</span><span class="chip">Kabaddi (Men)</span></div></div>
+      <table>
+        <tr><th>Time</th><th>Event</th><th>Match</th><th>Stage</th><th>Status</th><th></th></tr>
+        <tr><td class="mono">10:00</td><td>Football (Men)</td><td><span class="dept">COMP</span> 3 – 0 <span class="dept">CHEM</span></td><td>Group A</td><td><span class="badge done">Completed</span></td><td><a class="small" href="#">Correct result</a></td></tr>
+        <tr><td class="mono">11:00</td><td>Kabaddi (Men)</td><td><span class="dept">MECH</span> 31 – 28 <span class="dept">IT</span></td><td>Group A</td><td><span class="badge q">Confirm result</span></td><td><a class="btn btn-accent" style="height:34px" href="#">Confirm</a></td></tr>
+        <tr><td class="mono">14:00</td><td>Football (Men)</td><td><span class="dept">IT</span> 1 – 0 <span class="dept">AIDS</span></td><td>Group B</td><td><span class="badge live">LIVE 38'</span></td><td><a class="btn btn-primary" style="height:34px" href="#">Open scoring</a></td></tr>
+        <tr><td class="mono">15:30</td><td>Football (Women)</td><td><span class="dept">EXTC</span> vs <span class="dept">CIVIL</span></td><td>Group A</td><td><span class="badge soon">Scheduled</span></td><td><a class="btn btn-ghost" style="height:34px" href="#">Start match</a></td></tr>
+        <tr><td class="mono">16:00</td><td>Football (Men)</td><td><span class="dept">EXTC</span> vs <span class="dept">INST</span></td><td>Group C</td><td><span class="badge soon">Scheduled</span></td><td><a class="btn btn-ghost" style="height:34px" href="#">Start match</a></td></tr>
+      </table></div>
+
+    <div class="grid g2" style="margin-top:8px;align-items:start">
+      <div class="card card-tight"><div class="card-head"><h3>Rosters needing attention</h3></div>
+        <table>
+          <tr><td><span class="dept">PROD</span> Football (Men)</td><td class="muted small">5 players · needs at least 7</td><td><a class="small" href="#">Edit roster</a></td></tr>
+          <tr><td><span class="dept">BIOM</span> Football (Women)</td><td class="muted small">No captain set</td><td><a class="small" href="#">Edit roster</a></td></tr>
+          <tr><td><span class="dept">AUTO</span> Kabaddi (Men)</td><td class="muted small">2 jersey numbers missing</td><td><a class="small" href="#">Edit roster</a></td></tr>
+        </table></div>
+      <div class="card stack"><h3>Permissions</h3><span class="muted">You can manage teams, rosters, groups, fixtures and results for <b style="color:var(--text)">Football (Men)</b>, <b style="color:var(--text)">Football (Women)</b> and <b style="color:var(--text)">Kabaddi (Men)</b>.</span><span class="muted small">Other events are read-only for you. Ask the College Admin to change your assignments.</span></div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sportec 2027 — Leaderboards</title>
+<link rel="stylesheet" href="sportec.css">
+<script>if (location.hash === "#dark") document.documentElement.classList.add("dark");</script>
+</head>
+<body>
+<header class="nav"><div class="wrap">
+  <a class="brand" href="#"><span class="brand-mark">S</span>SPORTEC 2027</a>
+  <nav class="links"><a href="#">Home</a><a href="#">Sports</a><a href="#">Fixtures</a><a href="#">Live <span class="badge live" style="margin-left:4px">3</span></a><a class="on" href="#">Leaderboards</a></nav>
+  <button class="iconbtn" aria-label="Switch theme"><svg class="i" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+  <a class="btn btn-ghost" href="#">Admin login</a>
+</div></header>
+
+<section class="section"><div class="wrap stack" style="gap:24px">
+  <div class="stack" style="gap:6px"><h1 style="font-size:48px">Leaderboards</h1><span class="muted">Updated automatically after every final and 3rd-place match.</span></div>
+
+  <div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+    <div class="card stack" style="gap:6px;border-color:var(--gold)"><span class="eyebrow">1st place</span><div class="row between"><span class="d" style="font-size:30px">Computer</span><span class="dept">COMP</span></div><span class="mono" style="font-size:40px">59 <span class="muted small">pts</span></span></div>
+    <div class="card stack" style="gap:6px"><span class="eyebrow">2nd place</span><div class="row between"><span class="d" style="font-size:30px">Mechanical</span><span class="dept">MECH</span></div><span class="mono" style="font-size:40px">54 <span class="muted small">pts</span></span></div>
+    <div class="card stack" style="gap:6px"><span class="eyebrow">3rd place</span><div class="row between"><span class="d" style="font-size:30px">Information Tech.</span><span class="dept">IT</span></div><span class="mono" style="font-size:40px">46 <span class="muted small">pts</span></span></div>
+  </div>
+
+  <div class="card card-tight"><div class="card-head"><h3>Department championship</h3><span class="muted small">1st 10 · 2nd 7 · 3rd 5 · 4th 3 points per event · 9 of 16 events completed</span></div>
+    <table>
+      <tr><th>#</th><th>Department</th><th class="num">1st</th><th class="num">2nd</th><th class="num">3rd</th><th class="num">4th</th><th class="num">Events completed</th><th class="num">Points</th></tr>
+      <tr><td class="mono">1</td><td><span class="dept">COMP</span> Computer</td><td class="num">4</td><td class="num">2</td><td class="num">1</td><td class="num">0</td><td class="num">7</td><td class="num"><b>59</b></td></tr>
+      <tr><td class="mono">2</td><td><span class="dept">MECH</span> Mechanical</td><td class="num">3</td><td class="num">2</td><td class="num">2</td><td class="num">1</td><td class="num">8</td><td class="num"><b>54</b></td></tr>
+      <tr><td class="mono">3</td><td><span class="dept">IT</span> Information Tech.</td><td class="num">2</td><td class="num">3</td><td class="num">1</td><td class="num">0</td><td class="num">6</td><td class="num"><b>46</b></td></tr>
+      <tr><td class="mono">4</td><td><span class="dept">EXTC</span> Electronics &amp; Telecom</td><td class="num">2</td><td class="num">1</td><td class="num">3</td><td class="num">0</td><td class="num">6</td><td class="num"><b>42</b></td></tr>
+      <tr><td class="mono">5</td><td><span class="dept">CIVIL</span> Civil</td><td class="num">1</td><td class="num">2</td><td class="num">2</td><td class="num">1</td><td class="num">6</td><td class="num"><b>37</b></td></tr>
+      <tr><td class="mono">6</td><td><span class="dept">AIDS</span> AI &amp; Data Science</td><td class="num">0</td><td class="num">1</td><td class="num">1</td><td class="num">3</td><td class="num">5</td><td class="num"><b>21</b></td></tr>
+      <tr><td class="mono">7</td><td><span class="dept">ELEC</span> Electrical</td><td class="num">0</td><td class="num">0</td><td class="num">1</td><td class="num">2</td><td class="num">3</td><td class="num"><b>11</b></td></tr>
+    </table></div>
+
+  <div class="grid g2" style="align-items:start">
+    <div class="card card-tight"><div class="card-head"><h3>Mr. Sportec</h3><span class="muted small">Men · ranked by total medals, then gold, silver, events played</span></div>
+      <table>
+        <tr><th>#</th><th>Player</th><th class="num">G</th><th class="num">S</th><th class="num">B</th><th class="num">Total</th><th class="num">Played</th></tr>
+        <tr><td class="mono">1</td><td>Rohan Verma <span class="muted small">· COMP · TE</span></td><td class="num">3</td><td class="num">1</td><td class="num">0</td><td class="num"><b>4</b></td><td class="num">4</td></tr>
+        <tr><td class="mono">2</td><td>Aditya Kulkarni <span class="muted small">· MECH · BE</span></td><td class="num">1</td><td class="num">2</td><td class="num">1</td><td class="num"><b>4</b></td><td class="num">5</td></tr>
+        <tr><td class="mono">3</td><td>Sahil Shaikh <span class="muted small">· IT · SE</span></td><td class="num">2</td><td class="num">1</td><td class="num">0</td><td class="num"><b>3</b></td><td class="num">3</td></tr>
+        <tr><td class="mono">4=</td><td>Yash Patil <span class="muted small">· EXTC · TE</span></td><td class="num">1</td><td class="num">1</td><td class="num">1</td><td class="num"><b>3</b></td><td class="num">4</td></tr>
+        <tr><td class="mono">4=</td><td>Omkar Jadhav <span class="muted small">· CIVIL · BE</span></td><td class="num">1</td><td class="num">1</td><td class="num">1</td><td class="num"><b>3</b></td><td class="num">4</td></tr>
+      </table></div>
+    <div class="card card-tight"><div class="card-head"><h3>Ms. Sportec</h3><span class="muted small">Women · same ranking rule</span></div>
+      <table>
+        <tr><th>#</th><th>Player</th><th class="num">G</th><th class="num">S</th><th class="num">B</th><th class="num">Total</th><th class="num">Played</th></tr>
+        <tr><td class="mono">1</td><td>Ananya Nair <span class="muted small">· IT · SE</span></td><td class="num">2</td><td class="num">2</td><td class="num">1</td><td class="num"><b>5</b></td><td class="num">5</td></tr>
+        <tr><td class="mono">2</td><td>Priya Deshmukh <span class="muted small">· COMP · TE</span></td><td class="num">2</td><td class="num">1</td><td class="num">1</td><td class="num"><b>4</b></td><td class="num">4</td></tr>
+        <tr><td class="mono">3</td><td>Sneha Iyer <span class="muted small">· EXTC · BE</span></td><td class="num">1</td><td class="num">1</td><td class="num">1</td><td class="num"><b>3</b></td><td class="num">3</td></tr>
+        <tr><td class="mono">4</td><td>Fatima Khan <span class="muted small">· MECH · SE</span></td><td class="num">0</td><td class="num">2</td><td class="num">1</td><td class="num"><b>3</b></td><td class="num">4</td></tr>
+        <tr><td class="mono">5</td><td>Riya Gupta <span class="muted small">· CIVIL · FE</span></td><td class="num">1</td><td class="num">0</td><td class="num">1</td><td class="num"><b>2</b></td><td class="num">3</td></tr>
+      </table></div>
+  </div>
+  <p class="muted small" style="margin:0">Medals go to every player on the roster of the 1st, 2nd and 3rd placed team in an event. "4=" means players still tied after all tie-breakers share the rank.</p>
+</div></section>
+
+<footer class="footer"><div class="wrap row between"><span>Sportec 2027 · Terna Engineering College Annual Sports Meet</span><span>Sample data — mockup</span></div></footer>
+</body>
+</html>

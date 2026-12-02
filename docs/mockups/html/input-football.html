@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sportec 2027 — Admin input: Football</title>
+<link rel="stylesheet" href="sportec.css">
+<script>if (location.hash === "#dark") document.documentElement.classList.add("dark");</script>
+</head>
+<body class="phone">
+<div class="ph-top"><button class="iconbtn" aria-label="Back"><svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+  <div class="stack" style="gap:0;flex:1"><span class="d" style="font-size:20px">Football (Men) · Group A</span><span class="muted small">Ground 1 · you: score + stats</span></div>
+  <span class="badge live">63'</span></div>
+
+<div class="ph">
+  <div class="ph-score">
+    <div class="t"><span class="dept">COMP</span>Computer</div>
+    <div class="n">2 – 1</div>
+    <div class="t r"><span class="dept">MECH</span>Mechanical</div>
+  </div>
+
+  <div class="stack" style="gap:6px"><span class="lbl">1 · Which team?</span>
+    <div class="seg"><button class="on">COMP · Computer</button><button>MECH · Mechanical</button></div></div>
+
+  <div class="stack" style="gap:6px"><span class="lbl">2 · What happened?</span>
+    <div class="ev" style="grid-template-columns:1fr 1fr">
+      <button class="sc">Goal<small>+1 to score</small></button>
+      <button class="sc" style="background:transparent;color:var(--primary)">Own goal<small>+1 to the other team</small></button>
+    </div>
+    <div class="ev" style="grid-template-columns:repeat(3,1fr)">
+      <button>Assist<small>stat only</small></button><button>Save<small>stat only</small></button><button>Tackle<small>stat only</small></button>
+    </div>
+    <span class="muted small">Then pick the player. Blue buttons change the score.</span>
+  </div>
+
+  <div class="stack" style="gap:6px"><div class="row between"><span class="lbl">Timeline</span><span class="muted small">Saved 14:42:05 ✓</span></div>
+    <div class="tl">
+      <div class="tl-row"><span class="m">61'</span><span><b>Tackle</b> · Arjun Rao <span class="muted small">COMP</span></span><button class="undo">Undo</button></div>
+      <div class="tl-row"><span class="m">58'</span><span><b>Goal</b> · Rohan Verma <span class="muted small">COMP</span></span><button class="undo">Undo</button></div>
+      <div class="tl-row"><span class="m">58'</span><span><b>Assist</b> · Siddharth Pawar <span class="muted small">COMP</span></span><button class="undo">Undo</button></div>
+      <div class="tl-row"><span class="m">44'</span><span><b>Save</b> · Rahul Kamble <span class="muted small">MECH</span></span><button class="undo">Undo</button></div>
+      <div class="tl-row"><span class="m">31'</span><span><b>Goal</b> · <i class="muted">scorer not recorded</i> <span class="muted small">MECH</span></span><button class="undo">Undo</button></div>
+    </div></div>
+
+  <button class="btn btn-accent" style="width:100%;height:52px;justify-content:center;font-size:17px">End match…</button>
+</div>
+</body>
+</html>

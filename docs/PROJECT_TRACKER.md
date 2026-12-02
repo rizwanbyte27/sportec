@@ -44,13 +44,16 @@ Statuses: Not Started / In Progress / Blocked / Completed
 
 18 days. The phases are shortened, not skipped. Tests are written alongside each milestone rather than saved for the end. There is **no buffer**, so any slip triggers the cut list in PRD §10.
 
+Re-planned 2026-12-02 after PRD v1.4: Sprints 0 and 1 finished on Dec 2 (3 days early), and the 3 days gained pay for player events and stats (~2.5–3.5 days). **No buffer remains.**
+
 | Sprint | Dates | Goal | Done when |
 |---|---|---|---|
-| 0 | Dec 2 – Dec 4 | Approve PRD; tech stack + ADRs; DB schema and API spec | Design docs approved |
-| 1 | Dec 5 – Dec 6 | Repo, tooling, CI, **Vercel deploy spike** | Empty Django app on Vercel reads from Neon; CI runs tests |
-| 2 | Dec 7 – Dec 11 | Auth + roles; departments, events, teams, players, rosters (with business-rule tests) | Admin can set up a full event's teams; Sport Admin blocked from other events |
-| 3 | Dec 12 – Dec 16 | Groups, fixtures, results, live scoring + auto-refresh, group tables, knockouts, 3rd-place, championship, Mr./Ms. Sportec medals + roster lock; public pages | One event run end to end in staging |
-| 4 | Dec 17 – Dec 19 | Security review, mobile/dark-mode QA, bug fixes, README | Acceptance criteria 1–5 pass |
+| 0 | ~~Dec 2 – Dec 4~~ **Done Dec 2** | Approve PRD; tech stack + ADRs; DB schema and API spec | Design docs approved |
+| 1 | ~~Dec 5 – Dec 6~~ **Done Dec 2** | Repo, tooling, CI, **Vercel deploy spike** | Empty Django app on Vercel reads from Neon; CI runs tests |
+| 2 | Dec 3 – Dec 7 | **Frontend foundation** (Tailwind build, tokens, base layout, light/dark, error pages); auth + roles; departments, events, stat types, teams, players, rosters (with business-rule tests) | Admin can set up a full event's teams; Sport Admin blocked from other events |
+| 3 | Dec 8 – Dec 13 | Groups, fixtures, results, live scoring + auto-refresh, group tables, knockouts, 3rd-place, championship, Mr./Ms. Sportec medals + roster lock; public pages | One event run end to end in staging |
+| 3b | Dec 14 – Dec 16 | **Player events** (record/undo, score kept in sync), match timelines, stat leaderboards | A goal recorded for a player updates score + timeline; undo reverts both |
+| 4 | Dec 17 – Dec 19 | Security review, mobile/dark-mode QA, bug fixes, README | Acceptance criteria 1–6 pass |
 | — | Dec 20 | **MVP complete and deployed** (build only) | Handed to admins, who then enter real data |
 
 ## Decision log
@@ -78,4 +81,7 @@ Statuses: Not Started / In Progress / Blocked / Completed
 | 2026-12-02 | Deploy spike finding: when `pyproject.toml` exists, Vercel installs deps from it and ignores `requirements.txt` (first build failed: no module named django). Tool config moved to `ruff.toml` + `pytest.ini`; `pyproject.toml` removed. Second finding: Vercel's requirements parser doesn't support `-r` includes, so production deps now live directly in `requirements.txt`; `requirements/dev.txt` includes it. `requirements/base.txt` removed. |
 | 2026-12-02 | Spike passed on Vercel (production URL sportec-mauve.vercel.app). Vercel function region moved from iad1 (Washington) to **sin1 (Singapore)**, next to Neon. Measured `/health/` from the developer's network in India, 8 requests each: before median ≈ 2,093 ms; after median ≈ 411 ms (min 156 ms, first request 1,244 ms = cold start). Small sample, one network; proper load test in Phase 8. |
 | 2026-12-02 | Sprint 1 complete (planned Dec 5–6). `main` protected by ruleset `protect-main`: no deletion, no force push, PR required (0 approvals, squash only), required check `Lint and test`, branches must be up to date. |
+| 2026-12-02 | Visual mockups: 9 screens × light/dark as PNGs in `docs/mockups/` (HTML sources in `docs/mockups/html/`). Noted: Alatsi's digit "1" reads like "I"; body font to be reviewed before Sprint 2. |
+| 2026-12-02 | **PRD v1.4: per-player match events** (goals, own goals, assists, saves, tackles; fours, sixes, wickets; raid/bonus/tackle points; volleyball spikes/aces/blocks; throwball points), match timelines and stat leaderboards. Football/Kabaddi score changes only via scoring events, in one transaction. Feasible because each sport gets 1–2 Sport Admins. Uses the full 3-day lead; Sprint 3b added; new cut order in PRD §10. |
+| 2026-12-02 | PRD v1.4 refined from the admin-input mockups: cricket Four/Six add runs and Wicket adds a team wicket; cricket team runs/extras become player-less events, so Football, Kabaddi **and** Cricket scores are always the sum of event effects (one rule). Kabaddi points take a ×1–×4 multiplier as the event's value. Stat types now declare effect field/amount/side, player rule and value range. |
 | 2026-12-02 | Design base: the dark-mode Stitch export; its "no fixtures/records" rule is overridden. |
