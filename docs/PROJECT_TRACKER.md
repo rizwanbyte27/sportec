@@ -74,4 +74,6 @@ Statuses: Not Started / In Progress / Blocked / Completed
 | 2026-12-02 | Dependencies pinned: Django 5.2.19 (LTS), psycopg 3.3.9, dj-database-url 3.1.2; dev: pytest 9.2.0, pytest-django 4.14.0, factory-boy 3.3.3, ruff 0.17.6. Tool config in pyproject.toml with no [project] table so Vercel installs from requirements.txt (verify in P4-04). |
 | 2026-12-02 | Local PostgreSQL 18.7 installed via the browser installer (winget download failed with 403 twice). App uses a least-privilege `sportec` role with CREATEDB for pytest. |
 | 2026-12-02 | Custom User (email login, COLLEGE_ADMIN / SPORT_ADMIN role) created before the first migrate. Case-insensitive unique email enforced in manager, login and DB. Code relies on Python 3.14 lazy annotations, so 3.14 must stay pinned everywhere. |
+| 2026-12-02 | Neon project `sportec`: Postgres 18, AWS Singapore, default branch `production`. Migrations run from the laptop over the direct (non-pooler) URL; Vercel uses the pooled URL. |
+| 2026-12-02 | Deploy spike finding: when `pyproject.toml` exists, Vercel installs deps from it and ignores `requirements.txt` (first build failed: no module named django). Tool config moved to `ruff.toml` + `pytest.ini`; `pyproject.toml` removed. |
 | 2026-12-02 | Design base: the dark-mode Stitch export; its "no fixtures/records" rule is overridden. |

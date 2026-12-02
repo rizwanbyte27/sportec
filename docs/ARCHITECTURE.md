@@ -208,7 +208,10 @@ sequenceDiagram
 ```text
 sportec/                         ← Git repository root
 ├── manage.py
-├── pyproject.toml               ← Ruff + pytest config
+├── ruff.toml                    ← Ruff config
+├── pytest.ini                   ← pytest config
+│                                  (no pyproject.toml: Vercel would install deps from it
+│                                   instead of requirements.txt — found in P4-04)
 ├── requirements/
 │   ├── base.txt                 ← Django, psycopg, dj-database-url
 │   └── dev.txt                  ← pytest, pytest-django, factory_boy, ruff
