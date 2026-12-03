@@ -6,9 +6,20 @@
   <a href="{% url 'console:departments' %}" class="nav-link" {% if current|slice:":10" == "department" %}aria-current="page"{% endif %}>Departments</a>
   {% endif %}
   <p class="eyebrow mt-4 px-3">{% if user.is_college_admin %}Events{% else %}My events{% endif %}</p>
-  {# Highlighted on any page of that event (entries, groups, fixtures, a roster). #}
-  {% for item in nav_events %}
-    <a href="{% url 'console:event_workspace' item.pk %}" class="nav-link" {% if event.pk == item.pk %}aria-current="page"{% endif %}>{{ item }}</a>
+  {# Men / Women sections. The one holding the current event opens itself. #}
+  {% for section in nav_sections %}
+  <details class="group/sec" {% if section.open or event in section.events %}open{% endif %}>
+    <summary class="nav-link flex cursor-pointer list-none items-center justify-between [&::-webkit-details-marker]:hidden">
+      {{ section.label }}
+      <span class="flex items-center gap-2 text-sm text-muted">{{ section.events|length }}<span aria-hidden="true" class="transition-transform group-open/sec:rotate-90">›</span></span>
+    </summary>
+    <div class="grid gap-1 pl-3">
+    {% for item in section.events %}
+      {# Highlighted on any page of that event (entries, groups, fixtures, a roster). #}
+      <a href="{% url 'console:event_workspace' item.pk %}" class="nav-link" {% if event.pk == item.pk %}aria-current="page"{% endif %}>{{ item.short_name }}</a>
+    {% endfor %}
+    </div>
+  </details>
   {% empty %}
     <p class="px-3 text-sm text-muted">No events assigned yet.</p>
   {% endfor %}
