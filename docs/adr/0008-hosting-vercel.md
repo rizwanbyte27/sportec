@@ -9,7 +9,7 @@ Free or very low cost; must respond quickly on match days; database on Neon (ADR
 - Deploy the Django app to **Vercel** (Hobby plan) as a serverless function.
 - Static files (compiled Tailwind CSS, HTMX, Alpine) are collected at build time and served by **Vercel's CDN**. No WhiteNoise or Gunicorn needed in production.
 - Connect to Neon through its **pooled connection string** (PgBouncer), with Django `CONN_MAX_AGE = 0`, so many function instances don't exhaust Postgres connections.
-- Run **database migrations explicitly** (a controlled step in the deploy process, decided in Phase 4/9), never implicitly on request.
+- Run **database migrations explicitly** (a controlled step in the deploy process), never implicitly on request. *Update 2026-12-03:* production builds now refuse a database with unapplied migrations, and previews use their own Neon branch: see [ADR 0009](0009-migration-guard.md).
 - Scheduled work (daily `pg_dump` backup for NFR-06) runs in **GitHub Actions**, not inside the app.
 - **Spike first:** in Sprint 1 (Dec 5–6), deploy an empty Django app with a DB query to Vercel. If it can't be made to work that day, fall back to Render (ADR 0006) immediately.
 
