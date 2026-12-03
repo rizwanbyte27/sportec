@@ -48,7 +48,7 @@ Statuses: Not Started / In Progress / Blocked / Completed
 | P5-02 | `meet` app: Sport, StatType (seeded), Event (18 seeded), Department (8 seeded), MeetInfo | High | Completed | P5-01 | Seed matches the 2026 rulebook; 111 tests pass (rizwanbyte27/sportec#5); migrated on Neon (9 sports, 18 events, 8 departments) |
 | P5-03 | `meet` app: Team (entry), Player, RosterEntry + business rules BR-01–05, BR-13, BR-17, BR-24, BR-25 (BR-16 roster lock needs match data: Sprint 3) | High | Completed | P5-02 | Rule tests pass, incl. DB-level constraint tests; 138 tests pass (rizwanbyte27/sportec#6); migrated on Neon |
 | P5-04 | `accounts`: EventAssignment + `can_manage_event()` | High | Completed | P5-02 | Services refuse a Sport Admin outside assigned events (`PermissionDenied` → 403); 161 tests pass (rizwanbyte27/sportec#7); migrated on Neon |
-| P5-05 | Admin login + console: departments, teams, players, roster editor | High | In Progress | P5-03, P5-04 | A College Admin sets up a full event's teams in the browser |
+| P5-05 | Admin login + console: departments, teams, players, roster editor | High | Completed | P5-03, P5-04 | A College Admin sets up a full event's teams in the browser; Sport Admin gets 403 outside own events (tests); 241 tests pass (rizwanbyte27/sportec#8); phone layout fixed in a follow-up |
 
 ## Roadmap (MVP complete by 2026-12-20)
 

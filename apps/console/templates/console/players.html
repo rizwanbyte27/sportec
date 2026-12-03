@@ -3,7 +3,7 @@
 {% block page %}
 <div class="flex flex-wrap items-end justify-between gap-4">
   <div>
-    <h1 class="text-4xl font-extrabold">Players</h1>
+    <h1 class="text-3xl font-extrabold sm:text-4xl">Players</h1>
     <p class="mt-1 text-muted">One shared list: a player is created once and reused across events.</p>
   </div>
   <a href="{% url 'console:player_new' %}" class="btn-primary">Add player</a>
@@ -17,36 +17,36 @@
 <section class="card mt-6 overflow-x-auto">
   <table class="w-full text-left text-sm">
     <thead class="bg-surface-2"><tr>
-      <th scope="col" class="eyebrow px-5 py-3">Player</th>
-      <th scope="col" class="eyebrow px-5 py-3">Roll no.</th>
-      <th scope="col" class="eyebrow px-5 py-3">Dept</th>
-      <th scope="col" class="eyebrow px-5 py-3">Category</th>
-      <th scope="col" class="eyebrow px-5 py-3">Year</th>
-      <th scope="col" class="eyebrow px-5 py-3">Eligibility</th>
-      {% if user.is_college_admin %}<th scope="col" class="px-5 py-3"><span class="sr-only">Actions</span></th>{% endif %}
+      <th scope="col" class="eyebrow cell">Player</th>
+      <th scope="col" class="eyebrow hidden sm:table-cell cell">Roll no.</th>
+      <th scope="col" class="eyebrow hidden sm:table-cell cell">Dept</th>
+      <th scope="col" class="eyebrow hidden sm:table-cell cell">Category</th>
+      <th scope="col" class="eyebrow hidden sm:table-cell cell">Year</th>
+      <th scope="col" class="eyebrow cell">Eligibility</th>
+      {% if user.is_college_admin %}<th scope="col" class="cell"><span class="sr-only">Actions</span></th>{% endif %}
     </tr></thead>
     <tbody>
     {% for player in page %}
       <tr class="border-t border-outline">
-        <th scope="row" class="px-5 py-3 font-medium">{{ player.full_name }}</th>
-        <td class="num px-5 py-3 whitespace-nowrap">{{ player.roll_number }}</td>
-        <td class="px-5 py-3"><span class="dept">{{ player.department.short_code }}</span></td>
-        <td class="px-5 py-3">{{ player.get_gender_display }}</td>
-        <td class="px-5 py-3">{{ player.year }}</td>
-        <td class="px-5 py-3">
+        <th scope="row" class="cell font-medium">{{ player.full_name }}<span class="mt-0.5 block text-xs font-normal text-muted sm:hidden">{{ player.department.short_code }} · <span class="num">{{ player.roll_number }}</span></span></th>
+        <td class="num hidden sm:table-cell cell whitespace-nowrap">{{ player.roll_number }}</td>
+        <td class="hidden sm:table-cell cell"><span class="dept">{{ player.department.short_code }}</span></td>
+        <td class="hidden sm:table-cell cell">{{ player.get_gender_display }}</td>
+        <td class="hidden sm:table-cell cell">{{ player.year }}</td>
+        <td class="cell">
           {% if player.eligibility_confirmed %}<span class="badge bg-success-cont text-on-success-cont">Confirmed</span>
           {% else %}<span class="badge bg-warning-cont text-on-warning-cont">Not confirmed</span>{% endif %}
         </td>
         {% if user.is_college_admin %}
-        <td class="px-5 py-3">
-          <div class="flex justify-end gap-2">
+        <td class="cell">
+          <div class="flex flex-wrap justify-end gap-2">
             {% if not player.eligibility_confirmed %}
             <form method="post" action="{% url 'console:player_confirm' player.pk %}">
               {% csrf_token %}
-              <button type="submit" class="btn-ghost min-h-9 px-3 text-sm">Confirm eligibility</button>
+              <button type="submit" class="btn-ghost min-h-9 px-3 text-sm" aria-label="Confirm eligibility for {{ player.full_name }}">Confirm<span class="hidden sm:inline"> eligibility</span></button>
             </form>
             {% endif %}
-            <a href="{% url 'console:player_edit' player.pk %}" class="btn-ghost min-h-9 px-3 text-sm">Edit</a>
+            <a href="{% url 'console:player_edit' player.pk %}" class="btn-ghost min-h-9 px-3 text-sm" aria-label="Edit {{ player.full_name }}">Edit</a>
           </div>
         </td>
         {% endif %}

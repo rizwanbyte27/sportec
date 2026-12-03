@@ -206,3 +206,15 @@ def test_403_page_shows_the_reason_and_links_to_the_console(sport_admin):
     assert response.status_code == 403
     assert "You don&#x27;t manage Chess (Men)." in html
     assert 'href="/console/"' in html
+
+
+def test_phone_menu_holds_the_navigation(client, college_admin):
+    """Phones get a slim top bar; the nav sits in its Menu, not above the page content."""
+    client.force_login(college_admin)
+
+    html = client.get("/console/").content.decode()
+
+    menu = html.index("<details")
+    assert html.index('aria-label="Console"', menu) < html.index("</details>", menu)
+    assert html.count('aria-label="Console"') == 2  # phone menu + desktop sidebar
+    assert html.index("</details>") < html.index('id="main"')
