@@ -74,11 +74,15 @@ class ResultType(models.TextChoices):
 
 
 class DecidedBy(models.TextChoices):
-    """BR-29: how a drawn knockout produced its winner."""
+    """
+    BR-29: how a level match that needs a winner produced one. Penalties and
+    five raids have their own score (home/away_tiebreak); the others record
+    only the winner. Which sport uses which: competition.results.DECIDERS.
+    """
 
     NONE = "", "Normal time"
     PENALTIES = "PENALTIES", "Penalty shoot-out"
-    EXTRA_TIME = "EXTRA_TIME", "Extra time"
+    FIVE_RAIDS = "FIVE_RAIDS", "Five raids each"
     SUPER_OVER = "SUPER_OVER", "Super over"
     ARMAGEDDON = "ARMAGEDDON", "Armageddon game"
 
@@ -118,8 +122,9 @@ class Match(models.Model):
     away_score = models.PositiveSmallIntegerField(default=0)
     home_wickets = models.PositiveSmallIntegerField(null=True, blank=True)  # cricket only
     away_wickets = models.PositiveSmallIntegerField(null=True, blank=True)
-    home_penalties = models.PositiveSmallIntegerField(null=True, blank=True)  # football KO
-    away_penalties = models.PositiveSmallIntegerField(null=True, blank=True)
+    # The decider's own score: a penalty shoot-out or kabaddi's five raids each.
+    home_tiebreak = models.PositiveSmallIntegerField(null=True, blank=True)
+    away_tiebreak = models.PositiveSmallIntegerField(null=True, blank=True)
     winner = models.ForeignKey(
         Team, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
     )
@@ -183,11 +188,11 @@ class Match(models.Model):
                 & (Q(away_wickets__isnull=True) | Q(away_wickets__lte=10)),
                 name="competition_match_wickets_range",
             ),
-            # Penalties are recorded for both sides or neither.
+            # A decider score is recorded for both sides or neither.
             models.CheckConstraint(
-                condition=Q(home_penalties__isnull=True, away_penalties__isnull=True)
-                | Q(home_penalties__isnull=False, away_penalties__isnull=False),
-                name="competition_match_penalties_pair",
+                condition=Q(home_tiebreak__isnull=True, away_tiebreak__isnull=True)
+                | Q(home_tiebreak__isnull=False, away_tiebreak__isnull=False),
+                name="competition_match_tiebreak_pair",
             ),
         ]
         indexes = [

@@ -67,7 +67,7 @@ def test_completed_group_match_may_be_a_draw(football, teams, group_a):
     make(football, teams, group_a, status=Status.COMPLETED, home_score=1, away_score=1)
 
 
-def test_completed_final_with_winner_and_penalties(football, teams):
+def test_completed_final_with_winner_and_shootout_score(football, teams):
     home, _ = teams
     match = make(
         football,
@@ -75,8 +75,8 @@ def test_completed_final_with_winner_and_penalties(football, teams):
         status=Status.COMPLETED,
         winner=home,
         decided_by=Match.DecidedBy.PENALTIES,
-        home_penalties=4,
-        away_penalties=3,
+        home_tiebreak=4,
+        away_tiebreak=3,
     )
 
     assert match.is_knockout
@@ -106,7 +106,7 @@ BAD_MATCHES = {
     "winner before completion": {"status": Status.LIVE, "winner": "HOME"},
     "walkover without a winner": {"status": Status.COMPLETED, "result_type": ResultType.WALKOVER},
     "eleven wickets": {"home_wickets": 11},
-    "penalties for one side only": {"home_penalties": 4},
+    "decider score for one side only": {"home_tiebreak": 4},
     "negative score": {"home_score": -1},
     "unknown status": {"status": "PAUSED"},
     "unknown stage": {"stage": "XX"},
