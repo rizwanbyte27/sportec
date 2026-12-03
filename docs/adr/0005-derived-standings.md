@@ -22,3 +22,8 @@ Store only **facts** (matches, scores, winners, championship points config). **C
 ## Consequences
 - ✅ BR-10 holds by construction.
 - ❌ If the meet ever grew to thousands of matches per event this would need caching or materialisation — far outside our scope.
+
+## Implementation note (P5-09, 2026-12-03)
+- The maths is `apps/competition/standings.py` (`build_table`, `rank_championship`, placements) and `awards.py` (medals); the championship lives with the tables rather than in its own `championship.py`.
+- Tie-breakers follow the rulebook exactly: points, then score difference, then a recorded decider (`competition_tabledecider`, BR-28). No head-to-head: the rulebook doesn't use it.
+- **No cache yet**, a deliberate change from "cache briefly" above: a group is 3–5 entries and one query, and an unmeasured cache is extra code that can serve a stale table. Public load is handled by P5-12's 5-second cacheable poll; revisit with measurements in the performance phase.

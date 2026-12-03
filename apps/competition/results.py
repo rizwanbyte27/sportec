@@ -27,6 +27,7 @@ from apps.accounts.permissions import require_event_permission
 from apps.meet.models import Sport, StatType, Team
 
 from .models import DecidedBy, Match, ResultType, Stage, Status
+from .services import check_knockouts_still_qualify
 
 # BR-07, BR-29: how each sport settles a level match that needs a winner.
 # Sports missing here are best-of-3 (volleyball, throwball, tug of war, carrom,
@@ -230,6 +231,8 @@ def record_walkover(*, actor, match: Match, winner: Team, result_type: str) -> M
     _refuse_if_winner_plays_on(match, old_winner)
     match.updated_by = actor
     match.save()
+    if match.stage == Stage.GROUP:  # BR-11: the knockouts may already be drawn
+        check_knockouts_still_qualify(match.event)
     return match
 
 
@@ -267,4 +270,6 @@ def correct_result(
     _refuse_if_winner_plays_on(match, old_winner)
     match.updated_by = actor
     match.save()
+    if match.stage == Stage.GROUP:  # BR-11: the knockouts may already be drawn
+        check_knockouts_still_qualify(match.event)
     return match

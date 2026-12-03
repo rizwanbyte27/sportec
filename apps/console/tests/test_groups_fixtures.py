@@ -61,7 +61,16 @@ def messages_of(response) -> list[str]:
 # ── Permissions ────────────────────────────────────────
 
 
-def test_sport_admin_gets_403_in_another_event(client, sport_admin, group_a, final):
+def test_sport_admin_gets_403_in_another_event(client, sport_admin, college_admin, group_a, teams):
+    # A group fixture: BR-11 (P5-09) keeps a final out until Group A is played out.
+    fixture = competition.create_match(
+        actor=college_admin,
+        event=group_a.event,
+        stage=Stage.GROUP,
+        group=group_a,
+        home_team=teams[0],
+        away_team=teams[1],
+    )
     EventAssignment.objects.create(user=sport_admin, event=event("cricket"))
     client.force_login(sport_admin)
     ev = group_a.event_id
@@ -73,8 +82,8 @@ def test_sport_admin_gets_403_in_another_event(client, sport_admin, group_a, fin
         client.post(f"/console/groups/{group_a.pk}/delete/"),
         client.get(f"/console/events/{ev}/fixtures/"),
         client.post(f"/console/events/{ev}/matches/new/", {"stage": Stage.SF}),
-        client.get(f"/console/matches/{final.pk}/edit/"),
-        client.post(f"/console/matches/{final.pk}/delete/"),
+        client.get(f"/console/matches/{fixture.pk}/edit/"),
+        client.post(f"/console/matches/{fixture.pk}/delete/"),
     ]
 
     assert [r.status_code for r in responses] == [403] * 8

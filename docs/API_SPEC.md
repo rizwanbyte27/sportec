@@ -156,7 +156,8 @@ All routes below check `can_manage_event(user, <the event>)` → `403` if false.
 Roster add/remove on a **locked** roster (event completed, BR-16): Sport Admin gets a `403` "This event is completed; its rosters are locked."; College Admin is allowed and the override is logged.
 | POST | `/console/events/<id>/groups/new/` | Create group | FR-26 |
 | POST | `/console/groups/<id>/teams/` | Set which teams are in the group | FR-26 |
-| POST | `/console/events/<id>/matches/new/` | Create fixture (group or knockout stage) | FR-27, BR-06, BR-11 |
+| POST | `/console/events/<id>/matches/new/` | Create fixture (group or knockout stage). A knockout entry must be in its group's top N once the event has groups; one final per event; league entries meet once | FR-27, BR-06, BR-11 |
+| POST | `/console/events/<id>/decider/` | `group` (not for a league), `rank_<team_id>` per level entry: record the decider between entries level on a qualifying line. Group tables show on the Groups tab, a league's on its Fixtures tab | BR-28 |
 | GET, POST | `/console/matches/<id>/edit/` | Change time/venue/teams (only while `SCHEDULED`) | FR-27 |
 | POST | `/console/matches/<id>/delete/` | Delete (only while `SCHEDULED`) | FR-27 |
 

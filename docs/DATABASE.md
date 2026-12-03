@@ -322,6 +322,9 @@ Display label is derived: `COMP` in team events, `COMP 2` when a department has 
 ### competition_groupentry
 `group_id` FK → group (CASCADE); `team_id` FK → team (CASCADE); **UNIQUE (team_id)**: a team is in at most one group. That the team's event equals the group's event is checked in `competition.services` (two tables). A separate table, not `team.group_id`, so the `meet` app never depends on `competition`.
 
+### competition_tabledecider (P5-09)
+`team_id` FK → team (CASCADE), **UNIQUE**; `rank_in_tie` smallint, CHECK ≥ 1 (1 = placed highest among the level entries); `recorded_by_id` FK → user (SET NULL); `recorded_at`. The one standings fact that exists nowhere else: who won a decider between entries level on points and score difference (BR-28). The table uses it only while those entries are still level, so a correction that separates them makes it harmless, with nothing to clean up. A separate table, not a column on `meet_team` (dependency direction) or `competition_groupentry` (a league has no groups).
+
 ### competition_match
 | Column | Constraints |
 |---|---|
@@ -402,10 +405,10 @@ Rules the database can't see (one row only) live in `competition.services.record
 | BR-05 unique jersey in team | ✔ friendly error | UNIQUE (team, jersey) |
 | BR-06 two different teams, same event | ✔ | CHECK home ≠ away |
 | BR-07 draws / knockout winner / penalties | ✔ (needs sport rules) | CHECK knockout completed ⇒ winner |
-| BR-08 per-sport points & tie-breakers | `standings.py` | sport points CHECK ≥ 0 |
-| BR-09 winner/runner-up points by category | `championship.py` | CHECK winner ≥ runner-up |
+| BR-08 per-sport points & tie-breakers | `standings.py` `build_table` (computed) | sport points CHECK ≥ 0 |
+| BR-09 winner/runner-up points by category | `standings.py` `rank_championship` (computed) | CHECK winner ≥ runner-up |
 | BR-10 corrections recompute | by design (ADR 0005) | — |
-| BR-11 only top N per group advance | ✔ when creating first knockout round | CHECK qualifiers in (1, 2) |
+| BR-11 only top N per group advance | ✔ every knockout fixture, once the event has groups; a later correction or decider can't push out an entry already drawn | CHECK qualifiers in (1, 2) |
 | BR-12 (removed: no 3rd place) | — | — |
 | BR-13 unique roll number | ✔ friendly error | UNIQUE (roll_number) |
 | BR-14 medals from placements | `awards.py` (computed) | — |
@@ -419,6 +422,7 @@ Rules the database can't see (one row only) live in `competition.services.record
 | BR-20 score/wickets = sum of event effects (Football, Kabaddi, Cricket) | ✔ one transaction + recount test | score CHECK ≥ 0; stat type effect CHECKs |
 | BR-21 events while LIVE / corrections | ✔ | — |
 | BR-22 stat leaderboards (sum of `value`) | `stats.py` (computed) | value CHECK 0–999 |
+| BR-28 table decider for level entries | ✔ only the entries level on a qualifying line, once the table is played out | `competition_tabledecider` UNIQUE (team), CHECK rank ≥ 1 |
 | BR-23 one Runs entry per batter per match | ✔ friendly error | partial UNIQUE (match, player) WHERE is_runs |
 | FR-12 Sport Admin scope | `can_manage_event()` | — |
 

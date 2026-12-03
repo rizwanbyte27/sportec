@@ -27,6 +27,7 @@ urlpatterns = [
     path("events/<int:pk>/groups/new/", views_competition.group_add, name="group_add"),
     path("groups/<int:pk>/teams/", views_competition.group_entries, name="group_entries"),
     path("groups/<int:pk>/delete/", views_competition.group_delete, name="group_delete"),
+    path("events/<int:pk>/decider/", views_competition.table_decider, name="table_decider"),
     path("events/<int:pk>/fixtures/", views_competition.event_fixtures, name="event_fixtures"),
     path("events/<int:pk>/matches/new/", views_competition.match_add, name="match_add"),
     path("matches/<int:pk>/edit/", views_competition.match_edit, name="match_edit"),

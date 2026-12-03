@@ -256,6 +256,20 @@ def test_stage_must_fit_the_event_format(college_admin, sport, gender, stage, al
 
 
 def test_knockout_match_never_keeps_a_group(college_admin, football, group_a, teams):
+    # BR-11 (P5-09): Group A must be played out before its top two meet in a final.
+    for home, away in ((0, 1), (0, 2), (1, 2)):
+        played = services.create_match(
+            actor=college_admin,
+            event=football,
+            stage=Stage.GROUP,
+            group=group_a,
+            home_team=teams[home],
+            away_team=teams[away],
+        )
+        Match.objects.filter(pk=played.pk).update(
+            status=Match.Status.COMPLETED, home_score=1, winner=teams[home]
+        )
+
     match = services.create_match(
         actor=college_admin,
         event=football,
