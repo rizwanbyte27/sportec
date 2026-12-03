@@ -6,7 +6,9 @@
  * The compiled file (static/css/sportec.css) is committed; CI rebuilds it and
  * fails if it differs, so a forgotten rebuild never reaches production.
  */
-@import "tailwindcss";
+/* source(none): scan only the folders below. Tailwind's automatic scan would also
+ * read untracked local files, so the output would differ from CI's build. */
+@import "tailwindcss" source(none);
 
 /* Where Tailwind looks for class names. */
 @source "../templates";
