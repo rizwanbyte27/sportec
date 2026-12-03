@@ -10,6 +10,7 @@ from apps.accounts.models import EventAssignment
 from apps.competition import services as competition
 from apps.competition.models import Group, GroupEntry, Match
 from apps.meet import services as meet
+from apps.meet.models import Team
 from apps.meet.tests.factories import department, event
 
 pytestmark = pytest.mark.django_db
@@ -222,3 +223,22 @@ def test_live_fixture_cannot_be_deleted(admin_client, final):
 
     assert "is live, so it can't be deleted" in messages_of(response)[0]
     assert Match.objects.exists()
+
+
+# ── Removing an entry (open issue #2) ──────────────────
+
+
+def test_entry_with_fixtures_cannot_be_removed(admin_client, final, teams):
+    response = admin_client.post(f"/console/teams/{teams[0].pk}/delete/", follow=True)
+
+    assert messages_of(response) == [
+        "COMP has fixtures in Football (Men). Delete its fixtures first."
+    ]
+    assert Team.objects.filter(pk=teams[0].pk).exists()
+
+
+def test_entry_only_in_a_group_can_be_removed(admin_client, group_a, teams):
+    admin_client.post(f"/console/teams/{teams[0].pk}/delete/")
+
+    assert not Team.objects.filter(pk=teams[0].pk).exists()
+    assert [e.team.label for e in group_a.entries.all()] == ["MECH"]

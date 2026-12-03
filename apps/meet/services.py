@@ -56,9 +56,14 @@ def create_team(*, actor, event: Event, department: Department) -> Team:
 
 @transaction.atomic
 def delete_team(*, actor, team: Team) -> None:
-    """Withdraw an entry; its roster rows go with it. (Blocked once it has matches: Sprint 3.)"""
+    """Withdraw an entry; its roster rows and group place go with it. Not once it has fixtures."""
     require_event_permission(actor, team.event)
-    team.delete()
+    try:
+        team.delete()
+    except ProtectedError as exc:  # Match.home_team / away_team are PROTECT
+        raise ValidationError(
+            f"{team.label} has fixtures in {team.event}. Delete its fixtures first."
+        ) from exc
 
 
 @transaction.atomic
