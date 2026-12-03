@@ -20,6 +20,11 @@ def football():
 # ── Sport ─────────────────────────────────────────────
 
 
+def test_sport_category_must_be_indoor_or_outdoor():
+    with pytest.raises(IntegrityError):
+        Sport.objects.create(code="hockey", name="Hockey", score_label="Goals", category="BEACH")
+
+
 def test_sport_without_draws_cannot_award_draw_points():
     with pytest.raises(IntegrityError):
         Sport.objects.create(
@@ -42,16 +47,61 @@ def test_sport_win_cannot_be_worth_less_than_a_draw():
 # ── Event ─────────────────────────────────────────────
 
 
-def test_only_one_event_per_sport_and_gender(football):
+def _team_event(**fields):
+    """Fields for a valid team event, so each test breaks exactly one rule."""
+    return {"entry_kind": "TEAM", "squad_min": 9, "squad_max": 13, **fields}
+
+
+def test_only_one_event_per_sport_gender_and_discipline(football):
     # Football (Men) already exists from the seed migration.
     with pytest.raises(IntegrityError):
-        Event.objects.create(sport=football, gender=Gender.MEN)
+        Event.objects.create(sport=football, gender=Gender.MEN, **_team_event())
+
+
+def test_same_sport_and_gender_allowed_with_another_discipline(football):
+    Event.objects.create(sport=football, gender=Gender.MEN, discipline="Futsal", **_team_event())
 
 
 def test_event_gender_must_be_m_or_f(football):
-    Event.objects.filter(sport=football).delete()
     with pytest.raises(IntegrityError):
-        Event.objects.create(sport=football, gender="X")
+        Event.objects.create(sport=football, gender="X", discipline="X", **_team_event())
+
+
+@pytest.mark.parametrize(
+    ("fields", "why"),
+    [
+        ({"entry_kind": "SINGLES", "squad_min": 1, "squad_max": 2}, "singles with 2 players"),
+        ({"entry_kind": "DOUBLES", "squad_min": 1, "squad_max": 2}, "doubles with 1 player"),
+        ({"entry_kind": "TEAM", "squad_min": 1, "squad_max": 5}, "a one-player team"),
+        ({"entry_kind": "TEAM", "squad_min": 9, "squad_max": 7}, "max below min"),
+        (
+            {
+                "entry_kind": "TEAM",
+                "squad_min": 9,
+                "squad_max": 13,
+                "max_entries_per_department": 2,
+            },
+            "two teams from one department",
+        ),
+        (
+            {
+                "entry_kind": "SINGLES",
+                "squad_min": 1,
+                "squad_max": 1,
+                "max_entries_per_department": 0,
+            },
+            "no entries allowed",
+        ),
+        (
+            {"entry_kind": "TEAM", "squad_min": 9, "squad_max": 13, "format": "ROUND_ROBIN"},
+            "unknown format",
+        ),
+        ({"entry_kind": "TRIOS", "squad_min": 3, "squad_max": 3}, "unknown entry kind"),
+    ],
+)
+def test_invalid_event_shapes_are_rejected(football, fields, why):
+    with pytest.raises(IntegrityError):
+        Event.objects.create(sport=football, gender=Gender.WOMEN, discipline=why[:20], **fields)
 
 
 @pytest.mark.parametrize("qualifiers", [0, 3])
@@ -135,9 +185,10 @@ def test_second_meet_info_row_is_impossible():
         MeetInfo.objects.create(id=2)
 
 
-def test_placement_points_must_not_increase_down_the_table():
+@pytest.mark.parametrize("field", ["outdoor_runner_up_points", "indoor_runner_up_points"])
+def test_runner_up_cannot_earn_more_than_the_winner(field):
     info = MeetInfo.load()
-    info.points_third = 8  # more than 2nd place (7)
+    setattr(info, field, 6)  # more than either winner (5 outdoor, 3 indoor)
 
     with pytest.raises(IntegrityError):
         info.save()

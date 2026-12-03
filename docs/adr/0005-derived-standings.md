@@ -6,7 +6,7 @@
 Group tables and the department championship must update after every result **and every correction** (PRD BR-10). At our size, a group has ~3–5 teams and an event at most ~60 matches; the whole meet has a few hundred matches.
 
 ## Decision
-Store only **facts** (matches, scores, winners, placement points config). **Calculate** group tables and championship standings from those facts when a page asks for them, in pure Python functions (`standings.py`, `championship.py`). Cache the result briefly and invalidate on any match change.
+Store only **facts** (matches, scores, winners, championship points config). **Calculate** group tables and championship standings from those facts when a page asks for them, in pure Python functions (`standings.py`, `championship.py`). Cache the result briefly and invalidate on any match change.
 
 ## Why
 - No stale data: a corrected result is automatically reflected — there is nothing to "recalculate" or get out of sync.

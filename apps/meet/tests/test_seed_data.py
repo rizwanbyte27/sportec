@@ -1,6 +1,7 @@
 """
-The seed migration must produce exactly what the PRD specifies.
-pytest-django runs all migrations on the test database, so these rows exist.
+The seed migration must produce exactly what the Sportec rulebook and the
+organiser's list specify (PRD v1.5). pytest-django runs all migrations on the
+test database, so these rows exist.
 """
 
 import pytest
@@ -8,6 +9,9 @@ import pytest
 from apps.meet.models import Department, Event, Gender, MeetInfo, Sport, StatType
 
 pytestmark = pytest.mark.django_db
+
+
+# ── Sports ────────────────────────────────────────────
 
 
 def test_nine_sports_in_display_order():
@@ -24,61 +28,24 @@ def test_nine_sports_in_display_order():
     ]
 
 
-def test_sixteen_events_in_total():
-    assert Event.objects.count() == 16
+def test_chess_carrom_and_table_tennis_are_indoor_the_rest_outdoor():
+    indoor = set(Sport.objects.filter(category="INDOOR").values_list("code", flat=True))
 
-
-@pytest.mark.parametrize(
-    ("sport", "genders"),
-    [
-        ("football", {Gender.MEN}),  # men only (organiser's list, 2026-12-03)
-        ("throwball", {Gender.WOMEN}),  # women only
-        ("cricket", {Gender.MEN, Gender.WOMEN}),
-        ("volleyball", {Gender.MEN, Gender.WOMEN}),
-        ("kabaddi", {Gender.MEN, Gender.WOMEN}),
-        ("tug-of-war", {Gender.MEN, Gender.WOMEN}),
-        ("chess", {Gender.MEN, Gender.WOMEN}),
-        ("carrom", {Gender.MEN, Gender.WOMEN}),
-        ("table-tennis", {Gender.MEN, Gender.WOMEN}),
-    ],
-)
-def test_which_genders_play_each_sport(sport, genders):
-    assert set(Event.objects.filter(sport__code=sport).values_list("gender", flat=True)) == genders
-
-
-def test_eight_departments_with_short_codes():
-    assert dict(Department.objects.values_list("short_code", "name")) == {
-        "COMP": "Computer Engineering",
-        "AIDS": "Artificial Intelligence & Data Science",
-        "EXTC": "Electronics & Telecommunication Engineering",
-        "ELEC": "Electronics Engineering",
-        "MECH": "Mechanical Engineering",
-        "MCT": "Mechatronics Engineering",
-        "IT": "Information Technology",
-        "CIVIL": "Civil Engineering",
-    }
-
-
-def test_table_tennis_has_no_draws_and_counts_games():
-    tt = Sport.objects.get(code="table-tennis")
-
-    assert (tt.score_label, tt.allows_draw, tt.win_points, tt.draw_points) == ("Games", False, 2, 0)
-
-
-def test_events_start_active_with_two_qualifiers_per_group():
-    assert not Event.objects.filter(is_active=False).exists()
-    assert set(Event.objects.values_list("qualifiers_per_group", flat=True)) == {2}
+    assert indoor == {"chess", "carrom", "table-tennis"}
+    assert Sport.objects.filter(category="OUTDOOR").count() == 6
 
 
 @pytest.mark.parametrize(
     ("code", "win", "draw", "loss", "allows_draw"),
     [
-        ("football", 3, 1, 0, True),  # BR-08: football 3/1/0
+        ("football", 3, 1, 0, True),  # rulebook: 3 / 1 / 0
         ("kabaddi", 2, 1, 0, True),
         ("cricket", 2, 1, 0, True),
-        ("volleyball", 2, 0, 0, False),  # no draws
+        ("volleyball", 2, 0, 0, False),  # best of 3 sets: always a winner
         ("throwball", 2, 0, 0, False),
-        ("chess", 2, 1, 0, True),
+        ("tug-of-war", 2, 0, 0, False),  # best of 3 pulls
+        ("chess", 2, 0, 0, False),  # a draw goes to Armageddon, which has a winner
+        ("table-tennis", 2, 0, 0, False),
     ],
 )
 def test_points_rules_per_sport(code, win, draw, loss, allows_draw):
@@ -95,6 +62,107 @@ def test_only_cricket_uses_wickets_and_only_football_has_penalties():
     assert list(Sport.objects.filter(has_penalty_shootout=True).values_list("code", flat=True)) == [
         "football"
     ]
+
+
+# ── Events ────────────────────────────────────────────
+
+
+def test_eighteen_events_in_display_order():
+    assert [str(e) for e in Event.objects.all()] == [
+        "Football (Men)",
+        "Cricket (Men)",
+        "Cricket (Women)",
+        "Kabaddi (Men)",
+        "Kabaddi (Women)",
+        "Volleyball (Men)",
+        "Volleyball (Women)",
+        "Throwball (Women)",
+        "Tug of War (Men)",
+        "Tug of War (Women)",
+        "Chess (Men)",
+        "Chess (Women)",
+        "Carrom Doubles (Men)",
+        "Carrom Doubles (Women)",
+        "Carrom Singles (Men)",
+        "Carrom Singles (Women)",
+        "Table Tennis (Men)",
+        "Table Tennis (Women)",
+    ]
+
+
+def _event(sport, gender, discipline=""):
+    return Event.objects.get(sport__code=sport, gender=gender, discipline=discipline)
+
+
+@pytest.mark.parametrize(
+    ("sport", "gender", "squad_min", "squad_max"),
+    [
+        ("football", Gender.MEN, 9, 13),  # 9 + 4 subs
+        ("cricket", Gender.MEN, 11, 16),  # 11 + 5
+        ("cricket", Gender.WOMEN, 7, 10),  # 7 + 3 (box cricket)
+        ("kabaddi", Gender.MEN, 7, 12),  # 7 + 5
+        ("volleyball", Gender.WOMEN, 6, 10),  # 6 + 4
+        ("throwball", Gender.WOMEN, 7, 11),  # 7 + 4
+        ("tug-of-war", Gender.MEN, 8, 11),  # 8 + 3
+    ],
+)
+def test_team_squad_sizes_follow_the_rulebook(sport, gender, squad_min, squad_max):
+    event = _event(sport, gender)
+
+    assert event.entry_kind == "TEAM"
+    assert (event.squad_min, event.squad_max) == (squad_min, squad_max)
+    assert event.max_entries_per_department == 1  # BR-01: one team per department
+
+
+@pytest.mark.parametrize(
+    ("sport", "discipline", "kind", "players"),
+    [
+        ("chess", "", "SINGLES", 1),
+        ("table-tennis", "", "SINGLES", 1),
+        ("carrom", "Singles", "SINGLES", 1),
+        ("carrom", "Doubles", "DOUBLES", 2),
+    ],
+)
+def test_individual_events_allow_several_entries_per_department(sport, discipline, kind, players):
+    for gender in (Gender.MEN, Gender.WOMEN):
+        event = _event(sport, gender, discipline)
+
+        assert event.entry_kind == kind
+        assert event.squad_min == event.squad_max == players
+        assert event.max_entries_per_department > 1
+
+
+@pytest.mark.parametrize(
+    ("sport", "gender", "fmt"),
+    [
+        ("football", Gender.MEN, "GROUPS_KNOCKOUT"),  # top 2 per group qualify
+        ("cricket", Gender.MEN, "GROUPS_KNOCKOUT"),  # league stage, super over in knockouts
+        ("cricket", Gender.WOMEN, "LEAGUE"),  # "matches will be played in a league format"
+        ("throwball", Gender.WOMEN, "KNOCKOUT"),
+        ("chess", Gender.MEN, "KNOCKOUT"),  # "all the matches will be knockout matches"
+        ("table-tennis", Gender.WOMEN, "KNOCKOUT"),
+    ],
+)
+def test_formats_stated_in_the_rulebook(sport, gender, fmt):
+    assert _event(sport, gender).format == fmt
+
+
+def test_carrom_singles_and_doubles_are_both_knockout():
+    assert set(Event.objects.filter(sport__code="carrom").values_list("format", flat=True)) == {
+        "KNOCKOUT"
+    }
+
+
+def test_events_start_active_with_two_qualifiers_per_group():
+    assert not Event.objects.filter(is_active=False).exists()
+    assert set(Event.objects.values_list("qualifiers_per_group", flat=True)) == {2}
+
+
+def test_event_url_slug():
+    assert _event("cricket", Gender.WOMEN).gender_slug == "women"
+
+
+# ── Stat types ────────────────────────────────────────
 
 
 @pytest.mark.parametrize(
@@ -169,20 +237,24 @@ def test_kabaddi_points_take_a_multiplier_up_to_four():
         assert stat.changes_score
 
 
-def test_meet_info_single_row_with_default_placement_points():
+# ── Departments and meet info ─────────────────────────
+
+
+def test_eight_departments_with_short_codes():
+    assert dict(Department.objects.values_list("short_code", "name")) == {
+        "COMP": "Computer Engineering",
+        "AIDS": "Artificial Intelligence & Data Science",
+        "EXTC": "Electronics & Telecommunication Engineering",
+        "ELEC": "Electronics Engineering",
+        "MECH": "Mechanical Engineering",
+        "MCT": "Mechatronics Engineering",
+        "IT": "Information Technology",
+        "CIVIL": "Civil Engineering",
+    }
+
+
+def test_championship_points_follow_the_rulebook():
     info = MeetInfo.load()
 
-    assert info.pk == 1
-    assert (info.points_first, info.points_second, info.points_third, info.points_fourth) == (
-        10,
-        7,
-        5,
-        3,
-    )
-
-
-def test_event_names_and_url_slugs():
-    women_cricket = Event.objects.get(sport__code="cricket", gender=Gender.WOMEN)
-
-    assert str(women_cricket) == "Cricket (Women)"
-    assert women_cricket.gender_slug == "women"
+    assert info.points_for("OUTDOOR") == (5, 3)  # winner, runner-up
+    assert info.points_for("INDOOR") == (3, 1)

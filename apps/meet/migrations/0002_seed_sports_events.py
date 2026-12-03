@@ -1,50 +1,35 @@
 """
-Seed data (DATABASE.md §8, migration 3): the 9 sports with their points rules
-(PRD BR-08), every sport's stat types (BR-18), the 16 events (sport x gender:
-football is men only, throwball women only), the 8 departments and the single
-MeetInfo row. Source: the meet organiser's list, 2026-12-03.
+Seed data (DATABASE.md §8, migration 3), following the Sportec 2026 rulebook
+and the organiser's list (2026-12-03):
+
+- 9 sports with points rules (PRD BR-08) and category (indoor/outdoor decides
+  championship points, BR-09)
+- every sport's stat types (BR-18)
+- 18 events: Football men only, Throwball women only, Carrom singles AND
+  doubles, the rest men's and women's; each with its entry kind, format,
+  squad size and entries allowed per department (BR-01, BR-24..BR-26)
+- the 8 departments and the single MeetInfo row
 
 Data migrations use apps.get_model(), never a direct import of apps.meet.models:
 the historical model matches the schema *at this point in the migration
 history*, so this file keeps working after the real models change.
 
-update_or_create makes the migration safe to re-run against a database that
-already has some of these rows.
+update_or_create makes the migration safe to re-run.
 """
 
 from django.db import migrations
 
-# code, name, score_label, allows_draw, win, draw, loss, uses_wickets, penalties
+# code, name, category, score_label, allows_draw, win, draw, loss, uses_wickets, penalties
 SPORTS = [
-    ("football", "Football", "Goals", True, 3, 1, 0, False, True),
-    ("cricket", "Cricket", "Runs", True, 2, 1, 0, True, False),
-    ("kabaddi", "Kabaddi", "Points", True, 2, 1, 0, False, False),
-    ("volleyball", "Volleyball", "Sets", False, 2, 0, 0, False, False),
-    ("throwball", "Throwball", "Points", False, 2, 0, 0, False, False),
-    ("tug-of-war", "Tug of War", "Pulls", True, 2, 1, 0, False, False),
-    ("chess", "Chess", "Points", True, 2, 1, 0, False, False),
-    ("carrom", "Carrom", "Points", True, 2, 1, 0, False, False),
-    ("table-tennis", "Table Tennis", "Games", False, 2, 0, 0, False, False),
-]
-
-# Which genders play each sport. "Both" means separate men's and women's
-# events, never mixed teams.
-GENDERS = {
-    "football": ["M"],
-    "throwball": ["F"],
-}
-BOTH = ["M", "F"]
-
-# name, short code
-DEPARTMENTS = [
-    ("Computer Engineering", "COMP"),
-    ("Artificial Intelligence & Data Science", "AIDS"),
-    ("Electronics & Telecommunication Engineering", "EXTC"),
-    ("Electronics Engineering", "ELEC"),
-    ("Mechanical Engineering", "MECH"),
-    ("Mechatronics Engineering", "MCT"),
-    ("Information Technology", "IT"),
-    ("Civil Engineering", "CIVIL"),
+    ("football", "Football", "OUTDOOR", "Goals", True, 3, 1, 0, False, True),
+    ("cricket", "Cricket", "OUTDOOR", "Runs", True, 2, 1, 0, True, False),
+    ("kabaddi", "Kabaddi", "OUTDOOR", "Points", True, 2, 1, 0, False, False),
+    ("volleyball", "Volleyball", "OUTDOOR", "Sets", False, 2, 0, 0, False, False),
+    ("throwball", "Throwball", "OUTDOOR", "Sets", False, 2, 0, 0, False, False),
+    ("tug-of-war", "Tug of War", "OUTDOOR", "Pulls", False, 2, 0, 0, False, False),
+    ("chess", "Chess", "INDOOR", "Points", False, 2, 0, 0, False, False),
+    ("carrom", "Carrom", "INDOOR", "Boards", False, 2, 0, 0, False, False),
+    ("table-tennis", "Table Tennis", "INDOOR", "Games", False, 2, 0, 0, False, False),
 ]
 
 # Per sport: (code, label, effect_field, effect_amount, effect_side, player_rule, value_min, value_max)
@@ -81,18 +66,61 @@ STAT_TYPES = {
     # Tug of War, Chess, Carrom and Table Tennis record the result only: no stat types.
 }
 
+# Rulebook squad sizes are "players + subs": squad_min = players on the field,
+# squad_max = players + subs. Formats marked (assumed) are not stated in the
+# rulebook; the College Admin can change any of these in the admin.
+G, L, K = "GROUPS_KNOCKOUT", "LEAGUE", "KNOCKOUT"
+PER_DEPT_INDIVIDUAL = 4  # (assumed) entries a department may send in singles/doubles
+
+# sport, gender, discipline, entry_kind, format, squad_min, squad_max, max_entries_per_department
+EVENTS = [
+    ("football", "M", "", "TEAM", G, 9, 13, 1),  # 9 + 4; top 2 per group qualify
+    ("cricket", "M", "", "TEAM", G, 11, 16, 1),  # boys overarm: 11 + 5; league stage + knockouts
+    ("cricket", "F", "", "TEAM", L, 7, 10, 1),  # girls box cricket: 7 + 3; league format
+    ("kabaddi", "M", "", "TEAM", G, 7, 12, 1),  # 7 + 5; format (assumed)
+    ("kabaddi", "F", "", "TEAM", G, 7, 12, 1),
+    ("volleyball", "M", "", "TEAM", G, 6, 10, 1),  # 6 + 4; format (assumed)
+    ("volleyball", "F", "", "TEAM", G, 6, 10, 1),
+    ("throwball", "F", "", "TEAM", K, 7, 11, 1),  # 7 + 4; knockouts
+    ("tug-of-war", "M", "", "TEAM", K, 8, 11, 1),  # 8 + 3, 600 kg; format (assumed)
+    ("tug-of-war", "F", "", "TEAM", K, 8, 11, 1),  # 8 + 3, 480 kg
+    ("chess", "M", "", "SINGLES", K, 1, 1, PER_DEPT_INDIVIDUAL),  # all knockout
+    ("chess", "F", "", "SINGLES", K, 1, 1, PER_DEPT_INDIVIDUAL),
+    ("carrom", "M", "Singles", "SINGLES", K, 1, 1, PER_DEPT_INDIVIDUAL),  # all knockout
+    ("carrom", "F", "Singles", "SINGLES", K, 1, 1, PER_DEPT_INDIVIDUAL),
+    ("carrom", "M", "Doubles", "DOUBLES", K, 2, 2, PER_DEPT_INDIVIDUAL),
+    ("carrom", "F", "Doubles", "DOUBLES", K, 2, 2, PER_DEPT_INDIVIDUAL),
+    ("table-tennis", "M", "", "SINGLES", K, 1, 1, PER_DEPT_INDIVIDUAL),  # all knockout
+    ("table-tennis", "F", "", "SINGLES", K, 1, 1, PER_DEPT_INDIVIDUAL),
+]
+
+# name, short code
+DEPARTMENTS = [
+    ("Computer Engineering", "COMP"),
+    ("Artificial Intelligence & Data Science", "AIDS"),
+    ("Electronics & Telecommunication Engineering", "EXTC"),
+    ("Electronics Engineering", "ELEC"),
+    ("Mechanical Engineering", "MECH"),
+    ("Mechatronics Engineering", "MCT"),
+    ("Information Technology", "IT"),
+    ("Civil Engineering", "CIVIL"),
+]
+
 
 def seed(apps, schema_editor):
     Sport = apps.get_model("meet", "Sport")
     StatType = apps.get_model("meet", "StatType")
     Event = apps.get_model("meet", "Event")
+    Department = apps.get_model("meet", "Department")
     MeetInfo = apps.get_model("meet", "MeetInfo")
 
-    for order, (code, name, label, draws, win, draw, loss, wickets, pens) in enumerate(SPORTS):
-        sport, _ = Sport.objects.update_or_create(
+    sports = {}
+    for order, (code, name, cat, label, draws, win, draw, loss, wickets, pens) in enumerate(SPORTS):
+        sports[code], _ = Sport.objects.update_or_create(
             code=code,
             defaults={
                 "name": name,
+                "category": cat,
                 "score_label": label,
                 "allows_draw": draws,
                 "win_points": win,
@@ -107,7 +135,7 @@ def seed(apps, schema_editor):
             STAT_TYPES.get(code, [])
         ):
             StatType.objects.update_or_create(
-                sport=sport,
+                sport=sports[code],
                 code=st_code,
                 defaults={
                     "label": st_label,
@@ -120,10 +148,21 @@ def seed(apps, schema_editor):
                     "display_order": st_order,
                 },
             )
-        for gender in GENDERS.get(code, BOTH):
-            Event.objects.get_or_create(sport=sport, gender=gender)
 
-    Department = apps.get_model("meet", "Department")
+    for sport, gender, discipline, kind, fmt, smin, smax, per_dept in EVENTS:
+        Event.objects.update_or_create(
+            sport=sports[sport],
+            gender=gender,
+            discipline=discipline,
+            defaults={
+                "entry_kind": kind,
+                "format": fmt,
+                "squad_min": smin,
+                "squad_max": smax,
+                "max_entries_per_department": per_dept,
+            },
+        )
+
     for name, short_code in DEPARTMENTS:
         Department.objects.update_or_create(short_code=short_code, defaults={"name": name})
 
@@ -132,11 +171,8 @@ def seed(apps, schema_editor):
 
 def unseed(apps, schema_editor):
     """Reverse: remove the seeded rows (only possible while nothing references them)."""
-    apps.get_model("meet", "Department").objects.all().delete()
-    apps.get_model("meet", "Event").objects.all().delete()
-    apps.get_model("meet", "StatType").objects.all().delete()
-    apps.get_model("meet", "Sport").objects.all().delete()
-    apps.get_model("meet", "MeetInfo").objects.all().delete()
+    for model in ("Department", "Event", "StatType", "Sport", "MeetInfo"):
+        apps.get_model("meet", model).objects.all().delete()
 
 
 class Migration(migrations.Migration):

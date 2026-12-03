@@ -44,12 +44,28 @@ class SportAdmin(admin.ModelAdmin):
 
 @admin.register(Event)
 class EventAdmin(admin.ModelAdmin):
-    list_display = ("__str__", "is_active", "qualifiers_per_group")
-    list_filter = ("gender", "is_active", "sport")
-    list_editable = ("is_active", "qualifiers_per_group")
+    list_display = (
+        "__str__",
+        "entry_kind",
+        "format",
+        "squad_min",
+        "squad_max",
+        "max_entries_per_department",
+        "qualifiers_per_group",
+        "is_active",
+    )
+    list_filter = ("gender", "entry_kind", "format", "is_active", "sport")
+    list_editable = (
+        "format",
+        "squad_min",
+        "squad_max",
+        "max_entries_per_department",
+        "qualifiers_per_group",
+        "is_active",
+    )
 
     def has_add_permission(self, request):
-        return False  # all 16 events are seeded; deactivate instead of adding/deleting
+        return False  # all 18 events are seeded; deactivate instead of adding/deleting
 
     def has_delete_permission(self, request, obj=None):
         return False
@@ -67,8 +83,13 @@ class MeetInfoAdmin(admin.ModelAdmin):
         (None, {"fields": ("name", "start_date", "end_date", "venue")}),
         ("Public text", {"fields": ("rules", "prizes", "contacts")}),
         (
-            "Championship points (BR-09)",
-            {"fields": ("points_first", "points_second", "points_third", "points_fourth")},
+            "Championship points (BR-09): winner / runner-up",
+            {
+                "fields": (
+                    ("outdoor_winner_points", "outdoor_runner_up_points"),
+                    ("indoor_winner_points", "indoor_runner_up_points"),
+                )
+            },
         ),
     )
 
