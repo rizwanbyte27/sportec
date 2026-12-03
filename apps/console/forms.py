@@ -5,7 +5,7 @@ from django.db.models import Q
 
 from apps.competition import results
 from apps.competition.models import Group, Match, Stage
-from apps.competition.services import stages_for
+from apps.competition.services import ordinal, stages_for
 from apps.meet.models import Department, Format, Player, Team
 from apps.meet.services import PLAYER_FIELDS
 
@@ -88,6 +88,32 @@ class GroupEntriesForm(forms.Form):
         self.fields["teams"].label_from_instance = lambda team: team.label
         if not self.is_bound:
             self.initial["teams"] = [e.team_id for e in group.entries.all()]
+
+
+class DeciderForm(forms.Form):
+    """BR-28: the place each level entry took in the decider (1st, 2nd…)."""
+
+    def __init__(self, *args, rows, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.teams = [row.team for row in rows]
+        places = [("", "Pick"), *((n, ordinal(n)) for n in range(1, len(rows) + 1))]
+        settled = all(row.decider_rank for row in rows)
+        for position, row in enumerate(rows, start=1):
+            self.fields[f"rank_{row.team.pk}"] = forms.TypedChoiceField(
+                choices=places,
+                coerce=int,
+                label=row.team.label,
+                initial=position if settled else None,  # rows are already in decider order
+            )
+
+    def clean(self):
+        ranks = [self.cleaned_data.get(f"rank_{team.pk}") for team in self.teams]
+        if None not in ranks and len(set(ranks)) != len(ranks):
+            raise forms.ValidationError("Give each entry a different place.")
+        return self.cleaned_data
+
+    def ordered_teams(self) -> list[Team]:
+        return sorted(self.teams, key=lambda team: self.cleaned_data[f"rank_{team.pk}"])
 
 
 class MatchForm(forms.Form):

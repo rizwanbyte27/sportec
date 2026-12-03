@@ -208,3 +208,30 @@ class Match(models.Model):
     @property
     def is_knockout(self) -> bool:
         return self.stage not in DRAWABLE_STAGES
+
+
+class TableDecider(models.Model):
+    """
+    BR-28: the result of a decider between entries level on points and score
+    difference, e.g. a 5-penalty shoot-out. Rank 1 places highest among them.
+
+    It only matters while those entries are still level: if a corrected result
+    separates them, the table ignores it (apps.competition.standings).
+    """
+
+    team = models.OneToOneField(Team, on_delete=models.CASCADE, related_name="table_decider")
+    rank_in_tie = models.PositiveSmallIntegerField()
+    recorded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    recorded_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(rank_in_tie__gte=1), name="competition_tabledecider_rank"
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.team.label}: {self.rank_in_tie} in a tie – {self.team.event}"

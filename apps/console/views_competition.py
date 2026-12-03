@@ -1,5 +1,5 @@
 """
-Console screens for groups and fixtures (API_SPEC §5.4, P5-07).
+Console screens for groups, tables and fixtures (API_SPEC §5.4, P5-07, P5-09).
 
 Same pattern as views.py: check the event permission so GET pages 403 too,
 validate a form, call a competition service with actor=request.user, redirect.
@@ -12,11 +12,18 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from apps.accounts.permissions import require_event_permission
-from apps.competition import results, services
+from apps.competition import results, services, standings
 from apps.competition.models import Group, Match
-from apps.meet.models import Event
+from apps.meet.models import Event, Format
 
-from .forms import GroupEntriesForm, GroupForm, MatchForm, RescheduleForm, ResultForm
+from .forms import (
+    DeciderForm,
+    GroupEntriesForm,
+    GroupForm,
+    MatchForm,
+    RescheduleForm,
+    ResultForm,
+)
 from .views import _run, _run_or_message
 
 
@@ -38,11 +45,15 @@ def _render_groups(request, event, add_form=None, failed_group=None, failed_form
     cards = []
     for group in event.groups.prefetch_related("entries__team__department"):
         failed_here = failed_group is not None and failed_group.pk == group.pk
+        has_fixtures = group.matches.exists()
         cards.append(
             {
                 "group": group,
                 "form": failed_form if failed_here else GroupEntriesForm(group=group),
-                "has_fixtures": group.matches.exists(),
+                "has_fixtures": has_fixtures,
+                "standings": _standings(standings.group_table(group), (event.qualifiers_per_group,))
+                if has_fixtures
+                else None,
             }
         )
     unplaced = event.teams.filter(group_entry__isnull=True).select_related("department")
@@ -107,6 +118,55 @@ def group_delete(request, pk):
     return redirect("console:event_groups", pk=group.event_id)
 
 
+# ── Tables and deciders (P5-09) ──────────────────────────────────────────────
+
+
+def _standings(table: standings.Table, lines: tuple[int, ...]) -> dict:
+    """What a table card shows: rows, who is through, and a decider form when level."""
+    places = max(lines)
+    settled = table.finished and not any(table.needs_decider(line) for line in lines)
+    level = services.level_on_a_line(table, lines) if table.finished else []
+    return {
+        "table": table,
+        "places": places,
+        "through": {row.team.pk for row in table.rows[:places]} if settled else set(),
+        "settled": settled,
+        "needs_decider": table.finished and not settled,
+        "decider_form": DeciderForm(rows=level) if level else None,
+    }
+
+
+@login_required
+@require_POST
+def table_decider(request, pk):
+    """BR-28: record the decider between entries level on a qualifying line."""
+    event = _event_or_404(request, pk)
+    if event.format == Format.LEAGUE:
+        table, lines = standings.league_table(event), standings.LEAGUE_LINES
+        back = redirect("console:event_fixtures", pk=event.pk)
+    else:
+        group_id = request.POST.get("group", "")
+        group = get_object_or_404(event.groups, pk=group_id if group_id.isdigit() else 0)
+        table, lines = standings.group_table(group), (event.qualifiers_per_group,)
+        back = redirect("console:event_groups", pk=event.pk)
+
+    level = services.level_on_a_line(table, lines)
+    form = DeciderForm(request.POST, rows=level)
+    if not level:
+        messages.error(request, "No entries are level on a qualifying line any more.")
+    elif not form.is_valid():
+        messages.error(request, " ".join(form.non_field_errors()) or "Pick a place for each entry.")
+    else:
+        _run_or_message(
+            request,
+            lambda: services.record_table_decider(actor=request.user, teams=form.ordered_teams()),
+            "Decider recorded: "
+            + ", ".join(f"{n}. {t.label}" for n, t in enumerate(form.ordered_teams(), 1))
+            + ".",
+        )
+    return back
+
+
 # ── Fixtures ─────────────────────────────────────────────────────────────────
 
 
@@ -120,10 +180,15 @@ def _render_fixtures(request, event, form):
     matches = event.matches.select_related(
         "group", "home_team__department", "away_team__department", "winner"
     )
+    league = (
+        _standings(standings.league_table(event), standings.LEAGUE_LINES)
+        if event.format == Format.LEAGUE
+        else None
+    )
     return render(
         request,
         "console/event_fixtures.html",
-        {"event": event, "tab": "fixtures", "matches": matches, "form": form},
+        {"event": event, "tab": "fixtures", "matches": matches, "form": form, "league": league},
     )
 
 

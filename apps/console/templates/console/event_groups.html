@@ -17,10 +17,7 @@
         {% endif %}
       </div>
       {% if card.has_fixtures %}
-        <ul class="mt-3 flex flex-wrap gap-2">
-          {% for entry in card.group.entries.all %}<li class="dept">{{ entry.team.label }}</li>{% endfor %}
-        </ul>
-        <p class="mt-3 text-sm text-muted">Fixtures are drawn, so these entries are fixed.</p>
+        {% with s=card.standings group=card.group %}{% include "console/_standings.html" %}{% endwith %}
       {% else %}
         {% with form=card.form %}
         <form method="post" action="{% url 'console:group_entries' card.group.pk %}" class="mt-3 grid gap-3" novalidate>

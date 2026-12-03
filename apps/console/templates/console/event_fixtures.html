@@ -4,6 +4,13 @@
 {% include "console/_event_header.html" %}
 
 <div class="mt-6 grid items-start gap-6 xl:grid-cols-[1fr_22rem]">
+  <div class="grid gap-6">
+  {% if league %}
+  <section class="card p-5" aria-labelledby="league-table">
+    <h2 id="league-table" class="text-2xl">League table</h2>
+    {% with s=league group=None %}{% include "console/_standings.html" %}{% endwith %}
+  </section>
+  {% endif %}
   <section class="card overflow-x-auto">
     <h2 class="px-5 pt-5 text-2xl">Fixtures</h2>
     <table class="mt-4 w-full text-left text-sm">
@@ -41,6 +48,7 @@
       </tbody>
     </table>
   </section>
+  </div>
 
   <section class="card order-first p-5 xl:order-none">
     <h2 class="text-2xl">Add a fixture</h2>
