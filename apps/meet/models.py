@@ -222,8 +222,12 @@ class Event(models.Model):
         ]
 
     def __str__(self) -> str:
-        name = f"{self.sport.name} {self.discipline}".strip()
-        return f"{name} ({self.get_gender_display()})"
+        return f"{self.short_name} ({self.get_gender_display()})"
+
+    @property
+    def short_name(self) -> str:
+        """'Carrom Doubles': the event without its category, for lists already split by it."""
+        return f"{self.sport.name} {self.discipline}".strip()
 
     @property
     def gender_slug(self) -> str:
