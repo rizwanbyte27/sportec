@@ -14,7 +14,7 @@ from django.conf import settings
 from django.db import models
 from django.db.models import F, Q
 
-from apps.meet.models import Event, Team
+from apps.meet.models import Event, Player, StatType, Team
 
 
 class Group(models.Model):
@@ -235,3 +235,57 @@ class TableDecider(models.Model):
 
     def __str__(self) -> str:
         return f"{self.team.label}: {self.rank_in_tie} in a tie – {self.team.event}"
+
+
+class PlayerEvent(models.Model):
+    """
+    What one player did in one match, e.g. a goal, a six or a raid ×3 (BR-18).
+
+    In Football, Kabaddi and Cricket the match score is the sum of these events'
+    effects (BR-20): apps.competition.events records and deletes them and moves
+    the cached score in the same transaction. A team-only event (team runs,
+    extras) has no player; a scoring event may leave it blank ("not recorded").
+    """
+
+    match = models.ForeignKey(Match, on_delete=models.CASCADE, related_name="events")
+    stat_type = models.ForeignKey(StatType, on_delete=models.PROTECT, related_name="+")
+    team = models.ForeignKey(Team, on_delete=models.PROTECT, related_name="+")
+    player = models.ForeignKey(
+        Player, on_delete=models.PROTECT, null=True, blank=True, related_name="match_events"
+    )
+    value = models.PositiveSmallIntegerField(default=1)
+    minute = models.PositiveSmallIntegerField(null=True, blank=True)
+    over_number = models.PositiveSmallIntegerField(null=True, blank=True)
+    # A copy of stat_type.code == "RUNS", so the database can enforce BR-23 with a
+    # partial UNIQUE (a constraint can't look at another table). Set by the service.
+    is_runs = models.BooleanField(default=False, editable=False)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["match", "created_at", "pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(value__lte=999), name="competition_playerevent_value_range"
+            ),
+            models.CheckConstraint(
+                condition=Q(minute__isnull=True) | Q(minute__lte=200),
+                name="competition_playerevent_minute_range",
+            ),
+            models.CheckConstraint(
+                condition=Q(over_number__isnull=True) | Q(over_number__lte=50),
+                name="competition_playerevent_over_range",
+            ),
+            # BR-23: one Runs entry per batter per match.
+            models.UniqueConstraint(
+                fields=["match", "player"],
+                condition=Q(is_runs=True),
+                name="competition_playerevent_one_runs_entry",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        who = self.player.full_name if self.player else "not recorded"
+        return f"{self.stat_type.label} – {who} ({self.team.label})"
