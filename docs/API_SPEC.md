@@ -160,11 +160,13 @@ Roster add/remove on a **locked** roster (event completed, BR-16): Sport Admin g
 |---|---|---|---|---|
 | GET | `/console/matches/<id>/score/` | — | Live scoring screen with big +/- buttons | FR-28a |
 | POST | `/console/matches/<id>/start/` | — | `SCHEDULED → LIVE` | FR-08 |
-| POST | `/console/matches/<id>/score/` | `side=home\|away`, `field=score\|wickets\|penalties`, `delta=+1\|-1` | Atomic `F()` update; returns score fragment. **Not used for score or wickets in Football, Kabaddi or Cricket**, which change only through events (BR-20); used for volleyball sets, chess/carrom/tug-of-war results and football penalty shoot-outs | FR-28a |
+| POST | `/console/matches/<id>/unstart/` | — | `LIVE → SCHEDULED` after a mistaken start, only while nothing is scored | FR-28 |
+| POST | `/console/matches/<id>/adjust/` | `side=home\|away`, `field=score\|tiebreak`, `delta=1\|-1` | One tap; the row is locked (`select_for_update`) so concurrent taps aren't lost. **`score` refused in Football, Kabaddi and Cricket**, which change only through events (BR-20); `tiebreak` is the penalty shoot-out or five raids, only while a level match needs a winner | FR-28a, BR-29 |
+| POST | `/console/matches/<id>/walkover/` | `result_type=WALKOVER\|DISQUALIFIED`, `winner` | From scheduled or live → `COMPLETED`, winner without a score | BR-27 |
 | POST | `/console/matches/<id>/events/` | `stat_type`, `team`, `player` (per the type's player rule), `minute` / `over_number`, `value` (kabaddi multiplier 1–4, team runs 1–3, a batter's Runs 0–999; otherwise 1) | Records a player event; a scoring event also updates the score in the same transaction. Returns the score + timeline fragment | FR-32, BR-18–21 |
 | POST | `/console/player-events/<id>/undo/` | — | Deletes the player event (and reverts the score if it was scoring). Used for "undo last" and for corrections | FR-32, FR-33, BR-20 |
-| POST | `/console/matches/<id>/finish/` | `winner` (required unless draw allowed) | `LIVE → COMPLETED`; validates BR-07 | FR-28 |
-| GET, POST | `/console/matches/<id>/result/` | full scores, winner, penalties | Correct a completed result | FR-28, BR-10 |
+| POST | `/console/matches/<id>/finish/` | `winner` (only for a level super over / Armageddon) | `LIVE → COMPLETED`; the score decides the winner, else a draw where allowed, else the sport's decider (BR-07, BR-29) | FR-28 |
+| GET, POST | `/console/matches/<id>/result/` | scores (read-only for event-scored sports), tiebreak scores or winner, per the sport's decider | Correct a completed, played result; refused if a knockout winner is already in the next round | FR-28, BR-10 |
 
 `delta=-1` exists to undo a mis-tap; scores never go below 0 (DB `CHECK`).
 

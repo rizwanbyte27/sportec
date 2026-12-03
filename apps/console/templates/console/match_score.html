@@ -1,0 +1,110 @@
+{% extends "console/_layout.html" %}
+{% block title %}{{ match.home_team.label }} v {{ match.away_team.label }} · {{ event }}{% endblock %}
+{% block page %}
+<nav aria-label="Breadcrumb" class="text-sm text-muted"><a href="{% url 'console:event_fixtures' event.pk %}">{{ event }} fixtures</a> › Match</nav>
+<div class="mt-1 flex flex-wrap items-center gap-2">
+  <h1 class="text-2xl font-extrabold sm:text-3xl">{% if match.group %}Group {{ match.group.name }}{% else %}{{ match.get_stage_display }}{% endif %}</h1>
+  {% if match.status == "LIVE" %}<span class="badge bg-error-cont text-on-error-cont">● Live</span>
+  {% elif match.status == "COMPLETED" %}<span class="badge bg-success-cont text-on-success-cont">Finished</span>
+  {% else %}<span class="badge bg-surface-2">Scheduled</span>{% endif %}
+</div>
+<p class="mt-1 text-sm text-muted">{{ event }}{% if match.venue %} · {{ match.venue }}{% endif %}{% if match.scheduled_at %} · {{ match.scheduled_at|date:"D j M, H:i" }}{% endif %}</p>
+
+{# ── Scoreboard ── #}
+<section class="card mt-4 p-4 sm:p-6" aria-label="Score">
+  <div class="grid grid-cols-2 gap-4 text-center">
+    <div>
+      <p><span class="dept text-sm">{{ match.home_team.label }}</span></p>
+      <p class="num mt-2 text-6xl font-extrabold">{{ match.home_score }}{% if match.home_wickets is not None %}<span class="text-3xl text-muted">/{{ match.home_wickets }}</span>{% endif %}</p>
+      {% if match.status == "LIVE" and manual_score %}{% with side="home" field="score" label=match.home_team.label %}{% include "console/_score_buttons.html" %}{% endwith %}{% endif %}
+    </div>
+    <div>
+      <p><span class="dept text-sm">{{ match.away_team.label }}</span></p>
+      <p class="num mt-2 text-6xl font-extrabold">{{ match.away_score }}{% if match.away_wickets is not None %}<span class="text-3xl text-muted">/{{ match.away_wickets }}</span>{% endif %}</p>
+      {% if match.status == "LIVE" and manual_score %}{% with side="away" field="score" label=match.away_team.label %}{% include "console/_score_buttons.html" %}{% endwith %}{% endif %}
+    </div>
+  </div>
+  <p class="mt-3 text-center text-sm text-muted">{{ sport.score_label }}{% if match.status == "LIVE" and not manual_score %} · recorded as player events{% endif %}</p>
+
+  {% if match.status == "COMPLETED" %}
+  <p class="mt-4 text-center text-lg font-semibold">
+    {% if match.result_type != "PLAYED" %}{{ match.winner.label }} goes through · {{ match.get_result_type_display|lower }}
+    {% elif match.winner %}{{ match.winner.label }} won{% if match.decided_by %} on {{ match.get_decided_by_display|lower }}{% if match.home_tiebreak is not None %}, {{ match.home_tiebreak }}–{{ match.away_tiebreak }}{% endif %}{% endif %}
+    {% else %}Draw{% endif %}
+  </p>
+  {% endif %}
+</section>
+
+{# ── Decider score (penalties / five raids) ── #}
+{% if match.status == "LIVE" and show_tiebreak %}
+{# Folded while play goes on (the score is often level mid-match); opens itself once started. #}
+<details class="card mt-4 p-4 sm:p-6" {% if match.home_tiebreak is not None %}open{% endif %}>
+  <summary class="cursor-pointer text-xl font-semibold">Level at the end? {{ decider_label }}</summary>
+  <p class="mt-1 text-sm text-muted">A level {{ match.get_stage_display|lower }} needs a winner: record the {{ decider_label|lower }} here.</p>
+  <div class="mt-3 grid grid-cols-2 gap-4 text-center">
+    <div>
+      <p class="num text-4xl font-extrabold">{{ match.home_tiebreak|default_if_none:"–" }}</p>
+      {% with side="home" field="tiebreak" label=match.home_team.label %}{% include "console/_score_buttons.html" %}{% endwith %}
+    </div>
+    <div>
+      <p class="num text-4xl font-extrabold">{{ match.away_tiebreak|default_if_none:"–" }}</p>
+      {% with side="away" field="tiebreak" label=match.away_team.label %}{% include "console/_score_buttons.html" %}{% endwith %}
+    </div>
+  </div>
+</details>
+{% endif %}
+
+{# ── The one main action for this state ── #}
+{% if match.status == "SCHEDULED" %}
+<form method="post" action="{% url 'console:match_start' match.pk %}" class="mt-4">
+  {% csrf_token %}
+  <button type="submit" class="btn-primary h-14 w-full text-lg">Start match</button>
+</form>
+{% elif match.status == "LIVE" %}
+<form method="post" action="{% url 'console:match_finish' match.pk %}" class="card mt-4 grid gap-3 p-4 sm:p-6" onsubmit="return confirm('Finish {{ match.home_team.label|escapejs }} v {{ match.away_team.label|escapejs }} at {{ match.home_score }}–{{ match.away_score }}?');">
+  {% csrf_token %}
+  {% if pick_winner %}
+  <fieldset>
+    <legend class="font-medium">The score is level: who won the {{ decider_label|lower }}?</legend>
+    <div class="mt-2 grid grid-cols-2 gap-3">
+      <label class="btn-ghost"><input type="radio" name="winner" value="{{ match.home_team_id }}" required> {{ match.home_team.label }}</label>
+      <label class="btn-ghost"><input type="radio" name="winner" value="{{ match.away_team_id }}"> {{ match.away_team.label }}</label>
+    </div>
+  </fieldset>
+  {% endif %}
+  <button type="submit" class="btn-primary h-14 w-full text-lg">Finish match</button>
+</form>
+{% elif match.result_type == "PLAYED" %}
+<a href="{% url 'console:match_result' match.pk %}" class="btn-ghost mt-4 w-full">Correct the result</a>
+{% endif %}
+
+{# ── Less common actions, folded away so they can't be hit by accident ── #}
+<div class="mt-6 grid gap-3">
+  {% if match.status == "LIVE" %}
+  <details class="card p-4">
+    <summary class="cursor-pointer font-medium">Started by mistake?</summary>
+    <form method="post" action="{% url 'console:match_undo_start' match.pk %}" class="mt-3">
+      {% csrf_token %}
+      <p class="text-sm text-muted">Only while nothing has been scored.</p>
+      <button type="submit" class="btn-ghost mt-2">Back to scheduled</button>
+    </form>
+  </details>
+  {% endif %}
+  <details class="card p-4">
+    <summary class="cursor-pointer font-medium">Walkover or disqualification</summary>
+    <form method="post" action="{% url 'console:match_walkover' match.pk %}" class="mt-3 grid gap-3" onsubmit="return confirm('Record this result? Any score is cleared.');">
+      {% csrf_token %}
+      <label for="wo-kind" class="text-sm font-medium">What happened</label>
+      <select id="wo-kind" name="result_type">{% for value, label in walkover_kinds %}<option value="{{ value }}" {% if match.result_type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      <fieldset>
+        <legend class="text-sm font-medium">Who goes through</legend>
+        <div class="mt-2 grid grid-cols-2 gap-3">
+          <label class="btn-ghost"><input type="radio" name="winner" value="{{ match.home_team_id }}" required> {{ match.home_team.label }}</label>
+          <label class="btn-ghost"><input type="radio" name="winner" value="{{ match.away_team_id }}"> {{ match.away_team.label }}</label>
+        </div>
+      </fieldset>
+      <button type="submit" class="btn-ghost">Record result</button>
+    </form>
+  </details>
+</div>
+{% endblock %}

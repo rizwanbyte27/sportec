@@ -55,12 +55,9 @@ def test_points_rules_per_sport(code, win, draw, loss, allows_draw):
     assert sport.allows_draw is allows_draw
 
 
-def test_only_cricket_uses_wickets_and_only_football_has_penalties():
+def test_only_cricket_uses_wickets():
     assert list(Sport.objects.filter(uses_wickets=True).values_list("code", flat=True)) == [
         "cricket"
-    ]
-    assert list(Sport.objects.filter(has_penalty_shootout=True).values_list("code", flat=True)) == [
-        "football"
     ]
 
 

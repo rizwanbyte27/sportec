@@ -40,7 +40,6 @@ class Sport(models.Model):
     draw_points = models.PositiveSmallIntegerField(default=0)
     loss_points = models.PositiveSmallIntegerField(default=0)
     uses_wickets = models.BooleanField(default=False)
-    has_penalty_shootout = models.BooleanField(default=False)
     display_order = models.PositiveSmallIntegerField(default=0)
 
     class Meta:

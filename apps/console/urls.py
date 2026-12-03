@@ -31,4 +31,12 @@ urlpatterns = [
     path("events/<int:pk>/matches/new/", views_competition.match_add, name="match_add"),
     path("matches/<int:pk>/edit/", views_competition.match_edit, name="match_edit"),
     path("matches/<int:pk>/delete/", views_competition.match_delete, name="match_delete"),
+    # Results (P5-08)
+    path("matches/<int:pk>/score/", views_competition.match_score, name="match_score"),
+    path("matches/<int:pk>/start/", views_competition.match_start, name="match_start"),
+    path("matches/<int:pk>/unstart/", views_competition.match_undo_start, name="match_undo_start"),
+    path("matches/<int:pk>/adjust/", views_competition.match_adjust, name="match_adjust"),
+    path("matches/<int:pk>/finish/", views_competition.match_finish, name="match_finish"),
+    path("matches/<int:pk>/walkover/", views_competition.match_walkover, name="match_walkover"),
+    path("matches/<int:pk>/result/", views_competition.match_result, name="match_result"),
 ]

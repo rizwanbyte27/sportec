@@ -18,20 +18,21 @@
         <tr class="border-t border-outline">
           <th scope="row" class="cell">
             <span class="whitespace-nowrap"><span class="dept">{{ match.home_team.label }}</span> v <span class="dept">{{ match.away_team.label }}</span></span>
-            <span class="mt-1 block text-xs font-normal text-muted">{% if match.group %}Group {{ match.group.name }}{% else %}{{ match.get_stage_display }}{% endif %}{% if match.status != "SCHEDULED" %} · {{ match.get_status_display }}{% endif %}</span>
+            <span class="mt-1 block text-xs font-normal text-muted">{% if match.group %}Group {{ match.group.name }}{% else %}{{ match.get_stage_display }}{% endif %}{% if match.status != "SCHEDULED" %} · <span class="num">{{ match.home_score }}–{{ match.away_score }}</span> {{ match.get_status_display|lower }}{% endif %}</span>
           </th>
           <td class="num cell whitespace-nowrap">{{ match.scheduled_at|date:"D j M, H:i"|default:"Not fixed" }}</td>
           <td class="hidden sm:table-cell cell">{{ match.venue|default:"–" }}</td>
           <td class="cell">
-            {% if match.status == "SCHEDULED" %}
             <div class="flex flex-wrap justify-end gap-2">
+              <a href="{% url 'console:match_score' match.pk %}" class="{% if match.status == 'LIVE' %}btn-primary{% else %}btn-ghost{% endif %} min-h-9 px-3 text-sm">{% if match.status == "SCHEDULED" %}Start{% elif match.status == "LIVE" %}Score{% else %}Result{% endif %}<span class="sr-only"> {{ match.home_team.label }} v {{ match.away_team.label }}</span></a>
+            {% if match.status == "SCHEDULED" %}
               <a href="{% url 'console:match_edit' match.pk %}" class="btn-ghost min-h-9 px-3 text-sm">Edit<span class="sr-only"> {{ match.home_team.label }} v {{ match.away_team.label }}</span></a>
               <form method="post" action="{% url 'console:match_delete' match.pk %}" onsubmit="return confirm('Delete {{ match.home_team.label|escapejs }} v {{ match.away_team.label|escapejs }}?');">
                 {% csrf_token %}
                 <button type="submit" class="btn-ghost min-h-9 px-3 text-sm text-error">Delete<span class="sr-only"> {{ match.home_team.label }} v {{ match.away_team.label }}</span></button>
               </form>
-            </div>
             {% endif %}
+            </div>
           </td>
         </tr>
       {% empty %}

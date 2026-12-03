@@ -7,15 +7,16 @@ validate a form, call a competition service with actor=request.user, redirect.
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from apps.accounts.permissions import require_event_permission
-from apps.competition import services
+from apps.competition import results, services
 from apps.competition.models import Group, Match
 from apps.meet.models import Event
 
-from .forms import GroupEntriesForm, GroupForm, MatchForm, RescheduleForm
+from .forms import GroupEntriesForm, GroupForm, MatchForm, RescheduleForm, ResultForm
 from .views import _run, _run_or_message
 
 
@@ -196,4 +197,156 @@ def match_delete(request, pk):
 def _matches():
     return Match.objects.select_related(
         "event__sport", "home_team__department", "away_team__department"
+    )
+
+
+# ── Results (P5-08, API_SPEC §5.5) ───────────────────────────────────────────
+
+
+def _match_or_404(request, pk) -> Match:
+    match = get_object_or_404(_matches().select_related("winner", "group"), pk=pk)
+    require_event_permission(request.user, match.event)
+    return match
+
+
+def _picked_team(request, match):
+    """The team a winner radio button names, or None."""
+    teams = {str(match.home_team_id): match.home_team, str(match.away_team_id): match.away_team}
+    return teams.get(request.POST.get("winner", ""))
+
+
+def _back_to_match(match):
+    return redirect("console:match_score", pk=match.pk)
+
+
+@login_required
+def match_score(request, pk):
+    """The phone screen for one match: start, score, finish, walkover."""
+    match = _match_or_404(request, pk)
+    decider = results.decider_for(match)
+    return render(
+        request,
+        "console/match_score.html",
+        {
+            "match": match,
+            "event": match.event,
+            "sport": match.event.sport,
+            "manual_score": not results.scores_by_events(match.event.sport),
+            "decider_label": match.DecidedBy(decider).label if decider else "",
+            "show_tiebreak": decider in results.SCORED_DECIDERS and results.needs_decider(match),
+            "pick_winner": results.winner_is_picked(match),
+            "walkover_kinds": [
+                (Match.ResultType.WALKOVER, "Walkover (opponent didn't turn up)"),
+                (Match.ResultType.DISQUALIFIED, "Disqualification"),
+            ],
+        },
+    )
+
+
+@login_required
+@require_POST
+def match_start(request, pk):
+    match = _match_or_404(request, pk)
+    _run_or_message(
+        request, lambda: results.start_match(actor=request.user, match=match), "Match started."
+    )
+    return _back_to_match(match)
+
+
+@login_required
+@require_POST
+def match_undo_start(request, pk):
+    match = _match_or_404(request, pk)
+    _run_or_message(
+        request,
+        lambda: results.undo_start(actor=request.user, match=match),
+        "Back to scheduled.",
+    )
+    return _back_to_match(match)
+
+
+@login_required
+@require_POST
+def match_adjust(request, pk):
+    """One +1 / -1 tap. No success message: the new score is the feedback."""
+    match = _match_or_404(request, pk)
+    try:
+        delta = int(request.POST.get("delta", ""))
+    except ValueError:
+        delta = 0  # the service refuses it
+    try:
+        results.adjust_score(
+            actor=request.user,
+            match=match,
+            side=request.POST.get("side", ""),
+            field=request.POST.get("field", ""),
+            delta=delta,
+        )
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+    return _back_to_match(match)
+
+
+@login_required
+@require_POST
+def match_finish(request, pk):
+    match = _match_or_404(request, pk)
+    winner = _picked_team(request, match)
+    _run_or_message(
+        request,
+        lambda: results.finish_match(actor=request.user, match=match, winner=winner),
+        "Match finished.",
+    )
+    return _back_to_match(match)
+
+
+@login_required
+@require_POST
+def match_walkover(request, pk):
+    match = _match_or_404(request, pk)
+    winner = _picked_team(request, match)
+    if winner is None:
+        messages.error(request, "Pick the entry that goes through.")
+        return _back_to_match(match)
+    _run_or_message(
+        request,
+        lambda: results.record_walkover(
+            actor=request.user,
+            match=match,
+            winner=winner,
+            result_type=request.POST.get("result_type", ""),
+        ),
+        f"Recorded: {winner.label} goes through.",
+    )
+    return _back_to_match(match)
+
+
+@login_required
+def match_result(request, pk):
+    """FR-28: correct a completed result."""
+    match = _match_or_404(request, pk)
+    form = ResultForm(request.POST or None, match=match)
+    if request.method == "POST" and form.is_valid():
+        data = form.cleaned_data
+        winner_pk = data.get("winner")
+        winner = next((t for t in (match.home_team, match.away_team) if t.pk == winner_pk), None)
+        saved = _run(
+            form,
+            lambda: results.correct_result(
+                actor=request.user,
+                match=match,
+                home_score=data["home_score"],
+                away_score=data["away_score"],
+                home_tiebreak=data.get("home_tiebreak"),
+                away_tiebreak=data.get("away_tiebreak"),
+                winner=winner,
+            ),
+        )
+        if saved:
+            messages.success(request, "Result corrected.")
+            return _back_to_match(match)
+    return render(
+        request,
+        "console/match_result.html",
+        {"match": match, "event": match.event, "form": form},
     )

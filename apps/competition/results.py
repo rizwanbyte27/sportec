@@ -1,0 +1,270 @@
+"""
+Match results (P5-08): start, score, finish, walkover/disqualification and
+correction. Every write takes the acting admin as `actor`, checks their event
+permission first (FR-12), locks the match row, and records `updated_by`.
+
+Who won is decided in one place, `_settle`, for both finishing and correcting:
+
+1. Scores differ: the higher score wins.
+2. Level, in a group or league match of a sport that allows draws: a draw.
+3. Level otherwise (BR-07, BR-29): the sport's decider settles it.
+   Penalties and five raids have their own score (home/away_tiebreak) and the
+   winner follows from it; a super over or Armageddon records only the winner,
+   picked by the admin. A best-of-3 sport has no decider: it can't end level.
+
+In Football, Kabaddi and Cricket the score changes only through player events
+(BR-20, P5-11), so the manual score controls here refuse them.
+
+Locking: the score buttons read-modify-write one row. `select_for_update` makes
+a second admin's tap wait for the first, so no tap is lost.
+"""
+
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.db.models import Q
+
+from apps.accounts.permissions import require_event_permission
+from apps.meet.models import Sport, StatType, Team
+
+from .models import DecidedBy, Match, ResultType, Stage, Status
+
+# BR-07, BR-29: how each sport settles a level match that needs a winner.
+# Sports missing here are best-of-3 (volleyball, throwball, tug of war, carrom,
+# table tennis): they can't end level.
+DECIDERS = {
+    "football": DecidedBy.PENALTIES,
+    "kabaddi": DecidedBy.FIVE_RAIDS,
+    "cricket": DecidedBy.SUPER_OVER,
+    "chess": DecidedBy.ARMAGEDDON,
+}
+SCORED_DECIDERS = {DecidedBy.PENALTIES, DecidedBy.FIVE_RAIDS}
+
+KNOCKOUT_ORDER = [Stage.R16, Stage.QF, Stage.SF, Stage.FINAL]
+SIDES = ("home", "away")
+SCORE_FIELDS = ("score", "tiebreak")
+
+
+# ── Questions about a match (used by the screens too) ─────────────────────
+
+
+def scores_by_events(sport: Sport) -> bool:
+    """BR-20: does this sport's score come from player events?"""
+    return sport.stat_types.exclude(effect_field=StatType.EffectField.NONE).exists()
+
+
+def decider_for(match: Match) -> str | None:
+    return DECIDERS.get(match.event.sport.code)
+
+
+def needs_decider(match: Match) -> bool:
+    """Level score, and the match can't end as a draw."""
+    level = match.home_score == match.away_score
+    can_draw = not match.is_knockout and match.event.sport.allows_draw
+    return level and not can_draw
+
+
+def winner_is_picked(match: Match) -> bool:
+    """The admin names the winner (super over, Armageddon) instead of a score showing it."""
+    decider = decider_for(match)
+    return needs_decider(match) and decider is not None and decider not in SCORED_DECIDERS
+
+
+# ── Lifecycle ─────────────────────────────────────────────────────────────
+
+
+def _locked(match: Match, actor) -> Match:
+    match = (
+        Match.objects.select_for_update()
+        .select_related("event__sport", "home_team", "away_team")
+        .get(pk=match.pk)
+    )
+    require_event_permission(actor, match.event)
+    return match
+
+
+def _require_status(match: Match, status: str, action: str) -> None:
+    if match.status != status:
+        raise ValidationError(
+            f"{match} is {match.get_status_display().lower()}, so it can't be {action}."
+        )
+
+
+@transaction.atomic
+def start_match(*, actor, match: Match) -> Match:
+    match = _locked(match, actor)
+    _require_status(match, Status.SCHEDULED, "started")
+    if not match.event.is_active:
+        raise ValidationError(f"{match.event} is not being held this year.")
+    match.status = Status.LIVE
+    if match.event.sport.uses_wickets:
+        match.home_wickets = match.away_wickets = 0
+    match.updated_by = actor
+    match.save()
+    return match
+
+
+@transaction.atomic
+def undo_start(*, actor, match: Match) -> Match:
+    """Back to scheduled after a mistaken Start, while nothing has been scored."""
+    match = _locked(match, actor)
+    _require_status(match, Status.LIVE, "moved back to scheduled")
+    scored = (match.home_score, match.away_score, match.home_wickets or 0, match.away_wickets or 0)
+    if any(scored) or match.home_tiebreak is not None:
+        raise ValidationError(f"{match} already has a score, so it stays live.")
+    match.status = Status.SCHEDULED
+    match.home_wickets = match.away_wickets = None
+    match.updated_by = actor
+    match.save()
+    return match
+
+
+@transaction.atomic
+def adjust_score(*, actor, match: Match, side: str, field: str, delta: int) -> Match:
+    """FR-28a: one tap on +1 / -1 (-1 undoes a mis-tap)."""
+    if side not in SIDES or field not in SCORE_FIELDS or delta not in (1, -1):
+        raise ValidationError("Unknown score button.")
+    match = _locked(match, actor)
+    _require_status(match, Status.LIVE, "scored")
+    sport = match.event.sport
+
+    if field == "score" and scores_by_events(sport):
+        raise ValidationError(f"{sport} {sport.score_label.lower()} are recorded as player events.")
+    if field == "tiebreak":
+        decider = decider_for(match)
+        if decider not in SCORED_DECIDERS or not needs_decider(match):
+            raise ValidationError("A tie-breaker score only when a level match needs a winner.")
+        if match.home_tiebreak is None:  # first tap starts both sides at 0
+            match.home_tiebreak = match.away_tiebreak = 0
+
+    column = f"{side}_{field}"
+    new_value = getattr(match, column) + delta
+    if new_value < 0:
+        raise ValidationError("The score is already 0.")
+    setattr(match, column, new_value)
+    match.updated_by = actor
+    match.save()
+    return match
+
+
+# ── Finishing and correcting ──────────────────────────────────────────────
+
+
+def _settle(match: Match, picked_winner: Team | None) -> None:
+    """Set winner, decided_by and the decider score from the score (see module doc)."""
+    home, away = match.home_team, match.away_team
+    match.result_type = ResultType.PLAYED
+    match.decided_by = DecidedBy.NONE
+
+    if match.home_score != match.away_score:
+        match.winner = home if match.home_score > match.away_score else away
+        match.home_tiebreak = match.away_tiebreak = None
+        return
+    if not needs_decider(match):
+        match.winner = None  # a draw
+        match.home_tiebreak = match.away_tiebreak = None
+        return
+
+    sport = match.event.sport
+    decider = decider_for(match)
+    if decider is None:
+        raise ValidationError(f"A {sport} match can't end level. Correct the score first.")
+    label = DecidedBy(decider).label.lower()
+    if decider in SCORED_DECIDERS:
+        if match.home_tiebreak is None or match.home_tiebreak == match.away_tiebreak:
+            raise ValidationError(
+                f"The score is level: enter the {label} score, and it can't be level."
+            )
+        match.winner = home if match.home_tiebreak > match.away_tiebreak else away
+    else:
+        if picked_winner not in (home, away):
+            raise ValidationError({"winner": f"The score is level: pick who won the {label}."})
+        match.winner = picked_winner
+        match.home_tiebreak = match.away_tiebreak = None
+    match.decided_by = decider
+
+
+def _refuse_if_winner_plays_on(match: Match, old_winner: Team | None) -> None:
+    """A knockout winner already drawn into a later round can't be swapped out."""
+    if old_winner is None or match.winner == old_winner or not match.is_knockout:
+        return
+    later = KNOCKOUT_ORDER[KNOCKOUT_ORDER.index(match.stage) + 1 :]
+    next_match = (
+        Match.objects.filter(event=match.event, stage__in=later)
+        .filter(Q(home_team=old_winner) | Q(away_team=old_winner))
+        .first()
+    )
+    if next_match:
+        raise ValidationError(
+            f"{old_winner.label} already plays in the {next_match.get_stage_display()}. "
+            "Delete that fixture first."
+        )
+
+
+@transaction.atomic
+def finish_match(*, actor, match: Match, winner: Team | None = None) -> Match:
+    match = _locked(match, actor)
+    _require_status(match, Status.LIVE, "finished")
+    _settle(match, winner)
+    match.status = Status.COMPLETED
+    match.updated_by = actor
+    match.save()
+    return match
+
+
+@transaction.atomic
+def record_walkover(*, actor, match: Match, winner: Team, result_type: str) -> Match:
+    """BR-27: the opponent didn't turn up or was disqualified. Winner, no score."""
+    if result_type not in (ResultType.WALKOVER, ResultType.DISQUALIFIED):
+        raise ValidationError("Pick walkover or disqualification.")
+    match = _locked(match, actor)
+    if winner not in (match.home_team, match.away_team):
+        raise ValidationError({"winner": "Pick one of the two entries."})
+    old_winner = match.winner if match.status == Status.COMPLETED else None
+    match.status = Status.COMPLETED
+    match.result_type = result_type
+    match.winner = winner
+    match.decided_by = DecidedBy.NONE
+    match.home_score = match.away_score = 0
+    match.home_wickets = match.away_wickets = None
+    match.home_tiebreak = match.away_tiebreak = None
+    _refuse_if_winner_plays_on(match, old_winner)
+    match.updated_by = actor
+    match.save()
+    return match
+
+
+@transaction.atomic
+def correct_result(
+    *,
+    actor,
+    match: Match,
+    home_score: int,
+    away_score: int,
+    home_tiebreak: int | None = None,
+    away_tiebreak: int | None = None,
+    winner: Team | None = None,
+) -> Match:
+    """FR-28: fix a completed, played match. Standings follow (ADR 0005)."""
+    match = _locked(match, actor)
+    _require_status(match, Status.COMPLETED, "corrected")
+    if match.result_type != ResultType.PLAYED:
+        raise ValidationError(f"{match} was a {match.get_result_type_display().lower()}.")
+    sport = match.event.sport
+    if scores_by_events(sport) and (home_score, away_score) != (
+        match.home_score,
+        match.away_score,
+    ):
+        raise ValidationError(
+            f"{sport} {sport.score_label.lower()} are corrected through the player events."
+        )
+    if (home_tiebreak is None) != (away_tiebreak is None):
+        raise ValidationError("Enter the tie-breaker score for both sides, or neither.")
+
+    old_winner = match.winner
+    match.home_score, match.away_score = home_score, away_score
+    match.home_tiebreak, match.away_tiebreak = home_tiebreak, away_tiebreak
+    _settle(match, winner)
+    _refuse_if_winner_plays_on(match, old_winner)
+    match.updated_by = actor
+    match.save()
+    return match
