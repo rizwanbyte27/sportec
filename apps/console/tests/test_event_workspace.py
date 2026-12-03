@@ -82,10 +82,47 @@ def test_sport_admin_gets_403_everywhere_in_another_event(client, football_admin
 
 
 def test_sidebar_links_only_to_own_events(client, football_admin, football):
+    cricket = event("cricket")
+
     html = client.get("/console/").content.decode()
 
     assert f'href="/console/events/{football.pk}/"' in html
-    assert "Cricket (Men)" not in html
+    assert f'href="/console/events/{cricket.pk}/"' not in html
+
+
+def nav_of(response) -> dict[str, tuple[list[str], bool]]:
+    """{"Men": (["Football", ...], starts open), ...} as the sidebar shows it."""
+    return {
+        s["label"]: ([e.short_name for e in s["events"]], s["open"])
+        for s in response.context["nav_sections"]
+    }
+
+
+def test_sidebar_splits_events_into_men_and_women(client, college_admin):
+    client.force_login(college_admin)
+
+    nav = nav_of(client.get("/console/"))
+
+    assert list(nav) == ["Men", "Women"]
+    assert nav["Men"][1] is nav["Women"][1] is False  # all 20 events: sections start closed
+    assert "Football" in nav["Men"][0]
+    assert "Throwball" in nav["Women"][0]
+
+
+def test_section_holding_the_current_event_opens_itself(client, college_admin):
+    client.force_login(college_admin)
+    women_chess = event("chess", gender="F")
+
+    html = client.get(f"/console/events/{women_chess.pk}/").content.decode()
+
+    opened = html.split('<details class="group/sec" open>')
+    summaries = [part.split("</summary>")[0] for part in opened[1:]]
+    open_sections = [text.split(">", 1)[1].split()[0] for text in summaries]
+    assert open_sections == ["Women", "Women"]  # phone menu and desktop sidebar
+
+
+def test_few_events_are_all_shown_open(client, football_admin, football):
+    assert nav_of(client.get("/console/")) == {"Men": (["Football"], True)}
 
 
 @pytest.mark.parametrize(
