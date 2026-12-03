@@ -1,4 +1,4 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "python -m config.vercel_build && exit 1"
+  "buildCommand": "python -m config.vercel_build"
 }
