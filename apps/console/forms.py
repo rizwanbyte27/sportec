@@ -3,7 +3,8 @@
 from django import forms
 from django.db.models import Q
 
-from apps.competition.models import Group, Stage
+from apps.competition import results
+from apps.competition.models import Group, Match, Stage
 from apps.competition.services import stages_for
 from apps.meet.models import Department, Format, Player, Team
 from apps.meet.services import PLAYER_FIELDS
@@ -118,3 +119,46 @@ class MatchForm(forms.Form):
 class RescheduleForm(forms.Form):
     scheduled_at = _datetime_field(label="Date and time")
     venue = forms.CharField(max_length=80, required=False)
+
+
+class ResultForm(forms.Form):
+    """
+    FR-28: correct a completed, played match. Which fields appear follows the
+    sport: event-scored sports show their score read-only (BR-20), a scored
+    decider adds its two scores, a picked decider adds the winner choice.
+    """
+
+    home_score = forms.IntegerField(min_value=0)
+    away_score = forms.IntegerField(min_value=0)
+
+    def __init__(self, *args, match, **kwargs):
+        super().__init__(*args, **kwargs)
+        home, away = match.home_team.label, match.away_team.label
+        label = match.event.sport.score_label
+        self.fields["home_score"].label = f"{home} {label.lower()}"
+        self.fields["away_score"].label = f"{away} {label.lower()}"
+        self.initial.update(home_score=match.home_score, away_score=match.away_score)
+        if results.scores_by_events(match.event.sport):
+            for name in ("home_score", "away_score"):
+                self.fields[name].disabled = True  # bound data ignored: the stored score stays
+                self.fields[name].help_text = "Changed through the player events."
+
+        decider = results.decider_for(match)
+        if decider in results.SCORED_DECIDERS:
+            what = Match.DecidedBy(decider).label
+            for side, team in (("home", home), ("away", away)):
+                self.fields[f"{side}_tiebreak"] = forms.IntegerField(
+                    min_value=0, required=False, label=f"{team} ({what.lower()})"
+                )
+                self.initial[f"{side}_tiebreak"] = getattr(match, f"{side}_tiebreak")
+        elif decider:
+            what = Match.DecidedBy(decider).label.lower()
+            self.fields["winner"] = forms.TypedChoiceField(
+                choices=[(match.home_team.pk, home), (match.away_team.pk, away)],
+                coerce=int,
+                required=False,
+                widget=forms.RadioSelect,
+                label=f"Winner of the {what}",
+                help_text="Only when the score is level.",
+            )
+            self.initial["winner"] = match.winner_id if match.decided_by == decider else None

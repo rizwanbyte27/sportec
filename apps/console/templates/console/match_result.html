@@ -1,0 +1,37 @@
+{% extends "console/_layout.html" %}
+{% block title %}Correct result · {{ match.home_team.label }} v {{ match.away_team.label }}{% endblock %}
+{% block page %}
+<nav aria-label="Breadcrumb" class="text-sm text-muted"><a href="{% url 'console:match_score' match.pk %}">{{ match.home_team.label }} v {{ match.away_team.label }}</a> › Correct result</nav>
+<h1 class="mt-1 text-3xl font-extrabold">Correct the result</h1>
+<p class="mt-1 text-muted">{{ event }} · {% if match.group %}Group {{ match.group.name }}{% else %}{{ match.get_stage_display }}{% endif %}. The winner follows from the score; group tables update by themselves.</p>
+
+<section class="card mt-6 max-w-xl p-5">
+  <form method="post" class="grid gap-4" novalidate>
+    {% csrf_token %}
+    {% include "partials/_form_errors.html" %}
+    <div class="grid grid-cols-2 gap-3">
+      {% with field=form.home_score %}{% include "partials/_field.html" %}{% endwith %}
+      {% with field=form.away_score %}{% include "partials/_field.html" %}{% endwith %}
+    </div>
+    {% if form.home_tiebreak %}
+    <div class="grid grid-cols-2 gap-3">
+      {% with field=form.home_tiebreak %}{% include "partials/_field.html" %}{% endwith %}
+      {% with field=form.away_tiebreak %}{% include "partials/_field.html" %}{% endwith %}
+    </div>
+    <p class="-mt-2 text-sm text-muted">Only when the score is level; leave both empty otherwise.</p>
+    {% endif %}
+    {% if form.winner %}
+    <fieldset>
+      <legend class="text-sm font-medium">{{ form.winner.label }}</legend>
+      <div class="mt-2 grid grid-cols-2 gap-3">{% for radio in form.winner %}<label class="btn-ghost">{{ radio.tag }} {{ radio.choice_label }}</label>{% endfor %}</div>
+      <p class="mt-1 text-sm text-muted">{{ form.winner.help_text }}</p>
+      {% for error in form.winner.errors %}<p class="text-sm text-error">{{ error }}</p>{% endfor %}
+    </fieldset>
+    {% endif %}
+    <div class="flex flex-wrap gap-3">
+      <button type="submit" class="btn-primary">Save correction</button>
+      <a href="{% url 'console:match_score' match.pk %}" class="btn-ghost">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}
