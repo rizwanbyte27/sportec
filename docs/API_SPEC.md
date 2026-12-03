@@ -110,6 +110,9 @@ There is no sign-up and no public password reset in the MVP; a College Admin res
 | GET | `/console/` | Admin | College Admin: all events. Sport Admin: only assigned events, with quick links to today's matches |
 
 ### 5.2 College-only setup
+
+> **MVP (PRD v1.6):** only the departments routes are built. Events, sport rules, admins/assignments and meet info are edited in the Django admin (§5.6) until after the meet; the routes below are kept as the post-MVP design.
+
 | Method | Path | Auth | Purpose | PRD |
 |---|---|---|---|---|
 | GET, POST | `/console/departments/` | College | List + add department | FR-20 |
