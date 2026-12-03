@@ -192,7 +192,7 @@ One branded portal for the whole meet: **every sport, both genders, groups → k
 
 - Single college, single meet per year; data from past years can be archived but isn't a feature.
 - 9 sports, 18 events and 8 departments, from the meet organiser's list and the Sportec 2026 rulebook (2026-12-03). This replaces the earlier assumption of 8 sports × 2 genders.
-- Not stated in the rulebook, so set as editable defaults: the format of Kabaddi, Volleyball and Tug of War (groups → knockouts for the first two, knockout for tug of war) and the limit of 4 entries per department in singles/doubles events.
+- Not stated in the rulebook, confirmed by the organiser (2026-12-03): Kabaddi, Volleyball and Tug of War are groups (league) → knockouts and the limit of 4 entries per department in singles/doubles events.
 - Groups, brackets and fixtures are created **manually** by admins in the MVP.
 - Visual design follows `sportec_2027_design_system.md` (dark-mode version), **except** its rule forbidding fixtures and win/loss records, which this PRD overrides.
 - The made-up "Season Index" in the designs is dropped; the spotlight becomes the department championship.

@@ -70,20 +70,20 @@ STAT_TYPES = {
 # squad_max = players + subs. Formats marked (assumed) are not stated in the
 # rulebook; the College Admin can change any of these in the admin.
 G, L, K = "GROUPS_KNOCKOUT", "LEAGUE", "KNOCKOUT"
-PER_DEPT_INDIVIDUAL = 4  # (assumed) entries a department may send in singles/doubles
+PER_DEPT_INDIVIDUAL = 4  # (confirmed) entries a department may send in singles/doubles
 
 # sport, gender, discipline, entry_kind, format, squad_min, squad_max, max_entries_per_department
 EVENTS = [
     ("football", "M", "", "TEAM", G, 9, 13, 1),  # 9 + 4; top 2 per group qualify
     ("cricket", "M", "", "TEAM", G, 11, 16, 1),  # boys overarm: 11 + 5; league stage + knockouts
     ("cricket", "F", "", "TEAM", L, 7, 10, 1),  # girls box cricket: 7 + 3; league format
-    ("kabaddi", "M", "", "TEAM", G, 7, 12, 1),  # 7 + 5; format (assumed)
+    ("kabaddi", "M", "", "TEAM", G, 7, 12, 1),  # 7 + 5; groups then knockouts
     ("kabaddi", "F", "", "TEAM", G, 7, 12, 1),
-    ("volleyball", "M", "", "TEAM", G, 6, 10, 1),  # 6 + 4; format (assumed)
+    ("volleyball", "M", "", "TEAM", G, 6, 10, 1),  # 6 + 4; groups then knockouts
     ("volleyball", "F", "", "TEAM", G, 6, 10, 1),
     ("throwball", "F", "", "TEAM", K, 7, 11, 1),  # 7 + 4; knockouts
-    ("tug-of-war", "M", "", "TEAM", K, 8, 11, 1),  # 8 + 3, 600 kg; format (assumed)
-    ("tug-of-war", "F", "", "TEAM", K, 8, 11, 1),  # 8 + 3, 480 kg
+    ("tug-of-war", "M", "", "TEAM", G, 8, 11, 1),  # 8 + 3, 600 kg; league then knockout
+    ("tug-of-war", "F", "", "TEAM", G, 8, 11, 1),  # 8 + 3, 480 kg
     ("chess", "M", "", "SINGLES", K, 1, 1, PER_DEPT_INDIVIDUAL),  # all knockout
     ("chess", "F", "", "SINGLES", K, 1, 1, PER_DEPT_INDIVIDUAL),
     ("carrom", "M", "Singles", "SINGLES", K, 1, 1, PER_DEPT_INDIVIDUAL),  # all knockout

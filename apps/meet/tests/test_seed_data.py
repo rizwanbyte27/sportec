@@ -138,6 +138,9 @@ def test_individual_events_allow_several_entries_per_department(sport, disciplin
         ("football", Gender.MEN, "GROUPS_KNOCKOUT"),  # top 2 per group qualify
         ("cricket", Gender.MEN, "GROUPS_KNOCKOUT"),  # league stage, super over in knockouts
         ("cricket", Gender.WOMEN, "LEAGUE"),  # "matches will be played in a league format"
+        ("kabaddi", Gender.MEN, "GROUPS_KNOCKOUT"),  # confirmed by the organiser, 2026-12-03
+        ("volleyball", Gender.WOMEN, "GROUPS_KNOCKOUT"),  # confirmed
+        ("tug-of-war", Gender.MEN, "GROUPS_KNOCKOUT"),  # confirmed: league, then knockout
         ("throwball", Gender.WOMEN, "KNOCKOUT"),
         ("chess", Gender.MEN, "KNOCKOUT"),  # "all the matches will be knockout matches"
         ("table-tennis", Gender.WOMEN, "KNOCKOUT"),
