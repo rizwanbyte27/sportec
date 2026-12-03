@@ -3,8 +3,11 @@ Admin accounts for Sportec (ADR 0004).
 
 Only admins log in; visitors are anonymous. Two roles:
 - COLLEGE_ADMIN: manages everything.
-- SPORT_ADMIN: manages only the events assigned to them (EventAssignment, added
-  once the Event model exists).
+- SPORT_ADMIN: manages only the events assigned to them (EventAssignment).
+
+Only College Admins may be staff or superusers (DB constraint), so the Django
+admin site stays a College Admin tool (API_SPEC 5.6). Permission checks live in
+apps.accounts.permissions.
 """
 
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
@@ -80,6 +83,14 @@ class User(AbstractBaseUser, PermissionsMixin):
             models.CheckConstraint(
                 condition=models.Q(role__in=Role.values), name="accounts_user_role_valid"
             ),
+            # The Django admin is not filtered per event, so a Sport Admin must never
+            # reach it: staff and superuser flags are College Admin only.
+            models.CheckConstraint(
+                condition=models.Q(role=Role.COLLEGE_ADMIN)
+                | models.Q(is_staff=False, is_superuser=False),
+                name="accounts_user_staff_is_college_admin",
+                violation_error_message="Only College Admins can have staff or superuser access.",
+            ),
         ]
 
     def __str__(self) -> str:
@@ -88,3 +99,21 @@ class User(AbstractBaseUser, PermissionsMixin):
     @property
     def is_college_admin(self) -> bool:
         return self.role == Role.COLLEGE_ADMIN
+
+
+class EventAssignment(models.Model):
+    """A Sport Admin manages this event (FR-12). Only College Admins create these (FR-13)."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="event_assignments")
+    event = models.ForeignKey("meet.Event", on_delete=models.CASCADE, related_name="assignments")
+
+    class Meta:
+        ordering = ["user", "event"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "event"], name="accounts_eventassignment_unique"
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user.full_name} manages {self.event}"
