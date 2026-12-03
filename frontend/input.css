@@ -101,7 +101,7 @@
  * be @apply'd by other utilities (btn-primary builds on btn).
  */
 @utility container-page { @apply mx-auto w-full max-w-7xl px-4 sm:px-8; }
-@utility card { @apply rounded-[var(--radius-card)] border border-outline bg-surface; }
+@utility card { @apply relative rounded-[var(--radius-card)] border border-outline bg-surface; } /* relative: keeps sr-only children inside a scrolling card */
 @utility btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-transparent px-4 font-medium no-underline transition-colors; }
 @utility btn-primary { @apply btn bg-primary text-on-primary hover:opacity-90; }
 @utility btn-accent { @apply btn bg-accent text-on-accent hover:opacity-90; }

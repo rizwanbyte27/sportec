@@ -132,6 +132,9 @@ There is no sign-up and no public password reset in the MVP; a College Admin res
 | GET, POST | `/console/players/new/` | Admin | Create player | FR-23 |
 | GET, POST | `/console/players/<id>/edit/` | College | Edit core details | FR-24 |
 | POST | `/console/players/<id>/delete/` | College | Delete (blocked if on a roster) | FR-24 |
+| POST | `/console/players/<id>/confirm/` | College | Confirm eligibility (active ERP, not year-drop) | BR-25 |
+
+A player's department and gender can't change while they are on a roster (BR-02, BR-03).
 
 ### 5.4 Event-scoped management
 All routes below check `can_manage_event(user, <the event>)` → `403` if false.

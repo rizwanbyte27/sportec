@@ -52,6 +52,12 @@ def require_event_permission(user, event: Event) -> None:
         raise PermissionDenied(f"You don't manage {event}.")
 
 
+def require_admin(user) -> None:
+    """Any active admin, either role (e.g. creating a player, FR-23)."""
+    if not _is_active_admin(user):
+        raise PermissionDenied("Log in as an admin to do this.")
+
+
 def require_college_admin(user) -> None:
     if not is_college_admin(user):
         raise PermissionDenied("Only a College Admin can do this.")

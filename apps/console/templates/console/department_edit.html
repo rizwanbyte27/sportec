@@ -1,0 +1,17 @@
+{% extends "console/_layout.html" %}
+{% block title %}Edit {{ department.short_code }}{% endblock %}
+{% block page %}
+<nav aria-label="Breadcrumb" class="text-sm text-muted"><a href="{% url 'console:departments' %}">Departments</a> › {{ department.short_code }}</nav>
+<h1 class="mt-1 text-4xl font-extrabold">Edit {{ department.name }}</h1>
+<section class="card mt-6 max-w-xl p-5">
+  <form method="post" class="grid gap-4" novalidate>
+    {% csrf_token %}
+    {% include "partials/_form_errors.html" %}
+    {% for field in form %}{% include "partials/_field.html" %}{% endfor %}
+    <div class="flex flex-wrap gap-3">
+      <button type="submit" class="btn-primary">Save</button>
+      <a href="{% url 'console:departments' %}" class="btn-ghost">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,68 @@
+{% extends "console/_layout.html" %}
+{% block title %}Players{% endblock %}
+{% block page %}
+<div class="flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <h1 class="text-4xl font-extrabold">Players</h1>
+    <p class="mt-1 text-muted">One shared list: a player is created once and reused across events.</p>
+  </div>
+  <a href="{% url 'console:player_new' %}" class="btn-primary">Add player</a>
+</div>
+
+<form method="get" class="card mt-6 grid gap-4 p-5 sm:grid-cols-[1fr_16rem_auto] sm:items-end" role="search">
+  {% for field in search %}{% include "partials/_field.html" %}{% endfor %}
+  <button type="submit" class="btn-ghost">Search</button>
+</form>
+
+<section class="card mt-6 overflow-x-auto">
+  <table class="w-full text-left text-sm">
+    <thead class="bg-surface-2"><tr>
+      <th scope="col" class="eyebrow px-5 py-3">Player</th>
+      <th scope="col" class="eyebrow px-5 py-3">Roll no.</th>
+      <th scope="col" class="eyebrow px-5 py-3">Dept</th>
+      <th scope="col" class="eyebrow px-5 py-3">Category</th>
+      <th scope="col" class="eyebrow px-5 py-3">Year</th>
+      <th scope="col" class="eyebrow px-5 py-3">Eligibility</th>
+      {% if user.is_college_admin %}<th scope="col" class="px-5 py-3"><span class="sr-only">Actions</span></th>{% endif %}
+    </tr></thead>
+    <tbody>
+    {% for player in page %}
+      <tr class="border-t border-outline">
+        <th scope="row" class="px-5 py-3 font-medium">{{ player.full_name }}</th>
+        <td class="num px-5 py-3 whitespace-nowrap">{{ player.roll_number }}</td>
+        <td class="px-5 py-3"><span class="dept">{{ player.department.short_code }}</span></td>
+        <td class="px-5 py-3">{{ player.get_gender_display }}</td>
+        <td class="px-5 py-3">{{ player.year }}</td>
+        <td class="px-5 py-3">
+          {% if player.eligibility_confirmed %}<span class="badge bg-success-cont text-on-success-cont">Confirmed</span>
+          {% else %}<span class="badge bg-warning-cont text-on-warning-cont">Not confirmed</span>{% endif %}
+        </td>
+        {% if user.is_college_admin %}
+        <td class="px-5 py-3">
+          <div class="flex justify-end gap-2">
+            {% if not player.eligibility_confirmed %}
+            <form method="post" action="{% url 'console:player_confirm' player.pk %}">
+              {% csrf_token %}
+              <button type="submit" class="btn-ghost min-h-9 px-3 text-sm">Confirm eligibility</button>
+            </form>
+            {% endif %}
+            <a href="{% url 'console:player_edit' player.pk %}" class="btn-ghost min-h-9 px-3 text-sm">Edit</a>
+          </div>
+        </td>
+        {% endif %}
+      </tr>
+    {% empty %}
+      <tr><td colspan="7" class="px-5 py-6 text-muted">No players match. Check the spelling, or <a href="{% url 'console:player_new' %}">add the player</a>.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+{% if page.paginator.num_pages > 1 %}
+<nav aria-label="Pages" class="mt-4 flex items-center gap-3 text-sm">
+  {% if page.has_previous %}<a class="btn-ghost" href="?{{ query }}{% if query %}&amp;{% endif %}page={{ page.previous_page_number }}">Previous</a>{% endif %}
+  <span class="text-muted">Page {{ page.number }} of {{ page.paginator.num_pages }} · {{ page.paginator.count }} players</span>
+  {% if page.has_next %}<a class="btn-ghost" href="?{{ query }}{% if query %}&amp;{% endif %}page={{ page.next_page_number }}">Next</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}
