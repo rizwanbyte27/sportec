@@ -71,6 +71,11 @@ Filters are query parameters so filtered views can be bookmarked and shared (e.g
 | GET | `/teams/<team_id>/` | Team page: department, event, roster (no roll numbers) | FR-04 |
 | GET | `/fixtures/` | All fixtures/results; filters `sport`, `gender`, `status`; paginated | FR-06 |
 | GET | `/live/` | All live matches | FR-08 |
+| GET | `/today/` | Every match of the current day (Asia/Kolkata), all sports, in time order; live first | FR-44 |
+| GET | `/matches/<match_id>/calendar.ics` | `text/calendar` file for one fixture (title, start, venue, match link); `404` when the fixture has no time yet | FR-45 |
+| GET | `/departments/<short_code>/` | Department page: its entries per event, rosters (no roll numbers), results, championship position. *Conditional (FR-46)* | FR-46 |
+
+*My department (FR-43) has no route on purpose:* the choice is kept in the visitor's browser (`localStorage`) and applied by a small script on fixture lists. No cookie, no login, nothing sent to the server, so pages stay identical for everyone and remain cacheable.
 | GET | `/championship/` | Full department championship leaderboard | FR-01 |
 | GET | `/awards/` | Mr. Sportec and Ms. Sportec medal tables (rank, player, department, gold, silver, total, events played) | FR-40, BR-14, BR-15 |
 | GET | `/matches/<match_id>/` | Match page: score, status and **timeline** of player events | FR-41 |
