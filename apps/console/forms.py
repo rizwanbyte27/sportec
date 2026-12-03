@@ -51,6 +51,12 @@ class AddToRosterForm(forms.Form):
     player = forms.ModelChoiceField(Player.objects.all(), widget=forms.HiddenInput)
     jersey_number = forms.IntegerField(required=False, min_value=0, max_value=999, label="Jersey")
     is_captain = forms.BooleanField(required=False, label="Captain")
+    reason = forms.CharField(
+        required=False,
+        max_length=200,
+        label="Reason for the change",
+        help_text="The event is completed: this change is recorded with your name.",
+    )
 
 
 # ── Competition (P5-07) ──────────────────────────────────────────────────────

@@ -20,12 +20,14 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from apps.accounts.permissions import (
+    is_college_admin,
     managed_events,
     require_college_admin,
     require_event_permission,
 )
 from apps.meet import services
 from apps.meet.models import Department, EntryKind, Event, Player, RosterEntry, Team
+from apps.meet.rules import event_is_completed
 
 from .forms import AddTeamForm, AddToRosterForm, DepartmentForm, PlayerForm, PlayerSearchForm
 
@@ -305,6 +307,7 @@ def roster_add(request, pk):
                 player=data["player"],
                 jersey_number=data["jersey_number"],
                 is_captain=data["is_captain"],
+                reason=data["reason"],
             ),
         )
         if entry:
@@ -316,9 +319,16 @@ def roster_add(request, pk):
 @login_required
 @require_POST
 def roster_remove(request, pk):
-    entry = get_object_or_404(RosterEntry.objects.select_related("team", "player"), pk=pk)
-    services.remove_player(actor=request.user, entry=entry)
-    messages.success(request, f"Removed {entry.player.full_name} from {entry.team.label}.")
+    entry = get_object_or_404(
+        RosterEntry.objects.select_related("team__event", "player", "event"), pk=pk
+    )
+    _run_or_message(  # a Sport Admin on a locked roster gets 403 (PermissionDenied)
+        request,
+        lambda: services.remove_player(
+            actor=request.user, entry=entry, reason=request.POST.get("reason", "")
+        ),
+        f"Removed {entry.player.full_name} from {entry.team.label}.",
+    )
     return redirect("console:roster", pk=entry.team_id)
 
 
@@ -356,10 +366,13 @@ def _render_roster(request, team, failed=None):
     general_error = failed is not None and not any(
         failed.data.get("player") == str(r["player"].pk) for r in results
     )
+    locked = event_is_completed(event)  # BR-16
     return render(
         request,
         "console/roster.html",
         {
+            "locked": locked,
+            "can_override": locked and is_college_admin(request.user),
             "team": team,
             "event": event,
             "entries": entries,

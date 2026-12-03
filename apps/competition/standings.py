@@ -192,6 +192,13 @@ def placement_from_league(event: Event, table: Table) -> Placement | None:
     return Placement(event=event, winner=table.rows[0].team, runner_up=table.rows[1].team)
 
 
+def event_is_completed(event: Event) -> bool:
+    """Has a winner and a runner-up: its final is completed, or its league table is settled."""
+    if event.format == Format.LEAGUE:
+        return placement_from_league(event, league_table(event)) is not None
+    return Match.objects.filter(event=event, stage=Stage.FINAL, status=Status.COMPLETED).exists()
+
+
 def placements() -> list[Placement]:
     """Every finished event's winner and runner-up: from its final, or its league table."""
     finals = Match.objects.filter(

@@ -1,5 +1,5 @@
 """
-Business rules for entries and rosters (PRD BR-01..05, BR-24, BR-25).
+Business rules for entries and rosters (PRD BR-01..05, BR-16, BR-24, BR-25).
 
 These functions are the single source of the rules: model clean() calls them
 (so the Django admin and ModelForms check them) and the services call them
@@ -9,6 +9,8 @@ are the backstop for the rules that fit in one row.
 Each failure raises ValidationError with a message an admin can act on,
 keyed to the field that is wrong, e.g. {"player": "..."}.
 """
+
+from collections.abc import Callable
 
 from django.core.exceptions import ValidationError
 
@@ -115,3 +117,26 @@ def check_roster_entry(entry: RosterEntry) -> None:
 def roster_is_complete(team: Team) -> bool:
     """BR-24: an entry below squad_min can't start a match (shown as a warning)."""
     return team.roster.count() >= team.event.squad_min
+
+
+# ── Roster lock (BR-16) ──────────────────────────────────────────────────────
+# Whether an event is completed is known only by the competition app (its final,
+# or its league table), and `meet` must not import `competition` (ARCHITECTURE §3).
+# So meet defines the question and competition plugs in the answer at startup
+# (CompetitionConfig.ready). Until then, no event counts as completed.
+
+
+def _never_completed(event) -> bool:
+    return False
+
+
+_completion_check: Callable = _never_completed
+
+
+def register_completion_check(check: Callable) -> None:
+    global _completion_check
+    _completion_check = check
+
+
+def event_is_completed(event) -> bool:
+    return _completion_check(event)

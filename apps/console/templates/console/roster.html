@@ -4,6 +4,12 @@
 <nav aria-label="Breadcrumb" class="text-sm text-muted"><a href="{% url 'console:event_workspace' event.pk %}">{{ event }}</a> › {{ team.label }}</nav>
 <h1 class="mt-1 flex flex-wrap items-center gap-3 text-4xl font-extrabold">Roster <span class="dept text-base">{{ team.label }}</span> {{ team.department.name }}</h1>
 <p class="mt-1 text-muted">{{ event }} · {{ entries|length }} of {{ event.squad_max }} player{{ event.squad_max|pluralize }}{% if entries|length < event.squad_min %} · needs at least {{ event.squad_min }}{% endif %}</p>
+{% if locked %}
+<p class="mt-4 rounded-lg bg-warning-cont p-4 text-on-warning-cont" role="status">
+  {% if can_override %}<strong>This event is completed.</strong> Its rosters decide the medals, so a change needs a reason and is recorded with your name.
+  {% else %}<strong>This event is completed, so its rosters are locked.</strong> Ask a College Admin if a change is needed.{% endif %}
+</p>
+{% endif %}
 
 <div class="mt-6 grid items-start gap-6 xl:grid-cols-[1fr_26rem]">
   <section class="card overflow-x-auto">
@@ -27,12 +33,29 @@
           <td class="num cell whitespace-nowrap">{{ entry.player.roll_number }}</td>
           <td class="hidden sm:table-cell cell">{{ entry.player.year }}</td>
           <td class="cell text-right">
+          {% if not locked %}
             <form method="post" action="{% url 'console:roster_remove' entry.pk %}">
               {% csrf_token %}
               <button type="submit" class="btn-ghost min-h-9 px-3 text-sm text-error">Remove<span class="sr-only"> {{ entry.player.full_name }}</span></button>
             </form>
+          {% endif %}
           </td>
         </tr>
+        {% if can_override %}{# its own full-width row: a reason form won't fit the actions column on a phone #}
+        <tr>
+          <td colspan="5" class="px-5 pb-3">
+            <details>
+              <summary class="min-h-11 cursor-pointer content-center text-sm font-semibold text-error">Remove {{ entry.player.full_name }}…</summary>
+              <form method="post" action="{% url 'console:roster_remove' entry.pk %}" class="mt-2 grid gap-2">
+                {% csrf_token %}
+                <label for="reason-{{ entry.pk }}" class="text-sm font-medium">Reason for the change</label>
+                <input id="reason-{{ entry.pk }}" type="text" name="reason" maxlength="200" required>
+                <button type="submit" class="btn-ghost text-error">Remove {{ entry.player.full_name }}</button>
+              </form>
+            </details>
+          </td>
+        </tr>
+        {% endif %}
       {% empty %}
         <tr><td colspan="5" class="px-5 py-6 text-muted">No players yet. Add them from the search on the right.</td></tr>
       {% endfor %}
@@ -41,6 +64,7 @@
   </section>
 
   {# order-first: on a phone the search comes before a 13-row table #}
+  {% if not locked or can_override %}
   <section class="card order-first p-5 xl:order-none">
     <h2 class="text-2xl">Add player</h2>
     <form method="get" class="mt-4 flex gap-2" role="search">
@@ -75,6 +99,7 @@
             </div>
             {% for error in form.is_captain.errors %}<p class="text-sm text-error">{{ error }}</p>{% endfor %}
             {% endif %}
+            {% if can_override %}{% with field=form.reason %}{% include "partials/_field.html" %}{% endwith %}{% endif %}
           {% endwith %}
           <button type="submit" class="btn-primary">Add {{ row.player.full_name }}</button>
         </form>
@@ -86,5 +111,6 @@
     </ul>
     <a href="{% url 'console:player_new' %}" class="btn-ghost mt-4 w-full">Create new player</a>
   </section>
+  {% endif %}
 </div>
 {% endblock %}

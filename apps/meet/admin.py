@@ -8,7 +8,18 @@ User), so everyone who reaches these pages may edit every event.
 from django.contrib import admin
 
 from . import services
-from .models import Department, Event, MeetInfo, Player, RosterEntry, Sport, StatType, Team
+from .models import (
+    Department,
+    Event,
+    MeetInfo,
+    Player,
+    RosterEntry,
+    RosterOverride,
+    Sport,
+    StatType,
+    Team,
+)
+from .rules import event_is_completed
 
 
 class StatTypeInline(admin.TabularInline):
@@ -107,13 +118,31 @@ class MeetInfoAdmin(admin.ModelAdmin):
 
 
 class RosterEntryInline(admin.TabularInline):
-    """Inline forms call RosterEntry.clean(), so the admin enforces BR-02..05, BR-24, BR-25."""
+    """
+    Inline forms call RosterEntry.clean(), so the admin enforces BR-02..05, BR-24, BR-25.
+
+    BR-16: once the event is completed the inline is read-only. A late change
+    goes through the console roster editor, which asks for a reason and
+    records it (RosterOverride); saving rows here would skip that record.
+    """
 
     model = RosterEntry
     extra = 0
     fields = ("player", "jersey_number", "is_captain", "added_by", "added_at")
     readonly_fields = ("added_by", "added_at")
     autocomplete_fields = ("player",)
+
+    def _open(self, team) -> bool:
+        return team is None or not event_is_completed(team.event)
+
+    def has_add_permission(self, request, obj=None):
+        return self._open(obj) and super().has_add_permission(request, obj)
+
+    def has_change_permission(self, request, obj=None):
+        return self._open(obj) and super().has_change_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return self._open(obj) and super().has_delete_permission(request, obj)
 
 
 @admin.register(Team)
@@ -160,3 +189,21 @@ class PlayerAdmin(admin.ModelAdmin):
         for player in queryset.filter(eligibility_confirmed=False):
             services.confirm_eligibility(actor=request.user, player=player)
         self.message_user(request, "Eligibility confirmed for the selected players.")
+
+
+@admin.register(RosterOverride)
+class RosterOverrideAdmin(admin.ModelAdmin):
+    """BR-16: the record of late roster changes. Read-only: a record nobody can edit."""
+
+    list_display = ("made_at", "action", "player", "team", "made_by", "reason")
+    list_filter = ("action", "team__event")
+    list_select_related = ("player", "team__event__sport", "team__department", "made_by")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

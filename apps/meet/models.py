@@ -486,3 +486,39 @@ class RosterEntry(models.Model):
         from apps.meet.rules import check_roster_entry  # local import: rules imports models
 
         check_roster_entry(self)
+
+
+class RosterChange(models.TextChoices):
+    ADDED = "ADDED", "Added"
+    REMOVED = "REMOVED", "Removed"
+
+
+class RosterOverride(models.Model):
+    """
+    BR-16: a College Admin's change to the roster of a completed event, kept
+    for good. Rosters decide medals (BR-14), so a late change is worth a
+    permanent who, when and why; a removal leaves no roster row behind.
+    """
+
+    Action = RosterChange
+
+    team = models.ForeignKey(Team, on_delete=models.PROTECT, related_name="roster_overrides")
+    player = models.ForeignKey(Player, on_delete=models.PROTECT, related_name="roster_overrides")
+    action = models.CharField(max_length=7, choices=RosterChange.choices)
+    reason = models.CharField(max_length=200)
+    made_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+"
+    )
+    made_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-made_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(action__in=RosterChange.values), name="meet_rosteroverride_action"
+            ),
+            models.CheckConstraint(condition=~Q(reason=""), name="meet_rosteroverride_reason"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.get_action_display()} {self.player.full_name} – {self.team}"
