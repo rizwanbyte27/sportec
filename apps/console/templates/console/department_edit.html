@@ -2,7 +2,7 @@
 {% block title %}Edit {{ department.short_code }}{% endblock %}
 {% block page %}
 <nav aria-label="Breadcrumb" class="text-sm text-muted"><a href="{% url 'console:departments' %}">Departments</a> › {{ department.short_code }}</nav>
-<h1 class="mt-1 text-4xl font-extrabold">Edit {{ department.name }}</h1>
+<h1 class="mt-1 text-3xl font-extrabold sm:text-4xl">Edit {{ department.name }}</h1>
 <section class="card mt-6 max-w-xl p-5">
   <form method="post" class="grid gap-4" novalidate>
     {% csrf_token %}

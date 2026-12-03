@@ -13,20 +13,20 @@
     </div>
     <table class="mt-4 w-full text-left text-sm">
       <thead class="bg-surface-2"><tr>
-        {% if is_team_event %}<th scope="col" class="eyebrow px-5 py-3">Jersey</th>{% endif %}
-        <th scope="col" class="eyebrow px-5 py-3">Player</th>
-        <th scope="col" class="eyebrow px-5 py-3">Roll no.</th>
-        <th scope="col" class="eyebrow px-5 py-3">Year</th>
-        <th scope="col" class="px-5 py-3"><span class="sr-only">Actions</span></th>
+        {% if is_team_event %}<th scope="col" class="eyebrow cell">Jersey</th>{% endif %}
+        <th scope="col" class="eyebrow cell">Player</th>
+        <th scope="col" class="eyebrow cell">Roll no.</th>
+        <th scope="col" class="eyebrow hidden sm:table-cell cell">Year</th>
+        <th scope="col" class="cell"><span class="sr-only">Actions</span></th>
       </tr></thead>
       <tbody>
       {% for entry in entries %}
         <tr class="border-t border-outline">
-          {% if is_team_event %}<td class="num px-5 py-3">{{ entry.jersey_number|default:"–" }}</td>{% endif %}
-          <th scope="row" class="px-5 py-3 font-medium">{{ entry.player.full_name }}{% if entry.is_captain %} <span class="badge ml-1 bg-warning-cont text-on-warning-cont">Captain</span>{% endif %}</th>
-          <td class="num px-5 py-3 whitespace-nowrap">{{ entry.player.roll_number }}</td>
-          <td class="px-5 py-3">{{ entry.player.year }}</td>
-          <td class="px-5 py-3 text-right">
+          {% if is_team_event %}<td class="num cell">{{ entry.jersey_number|default:"–" }}</td>{% endif %}
+          <th scope="row" class="cell font-medium">{{ entry.player.full_name }}{% if entry.is_captain %} <span class="badge ml-1 bg-warning-cont text-on-warning-cont">Captain</span>{% endif %}</th>
+          <td class="num cell whitespace-nowrap">{{ entry.player.roll_number }}</td>
+          <td class="hidden sm:table-cell cell">{{ entry.player.year }}</td>
+          <td class="cell text-right">
             <form method="post" action="{% url 'console:roster_remove' entry.pk %}">
               {% csrf_token %}
               <button type="submit" class="btn-ghost min-h-9 px-3 text-sm text-error">Remove<span class="sr-only"> {{ entry.player.full_name }}</span></button>
@@ -40,7 +40,8 @@
     </table>
   </section>
 
-  <section class="card p-5">
+  {# order-first: on a phone the search comes before a 13-row table #}
+  <section class="card order-first p-5 xl:order-none">
     <h2 class="text-2xl">Add player</h2>
     <form method="get" class="mt-4 flex gap-2" role="search">
       <label for="roster-q" class="sr-only">Search players by name or roll number</label>

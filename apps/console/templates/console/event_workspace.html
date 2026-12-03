@@ -2,7 +2,7 @@
 {% block title %}{{ event }}{% endblock %}
 {% block page %}
 <nav aria-label="Breadcrumb" class="text-sm text-muted"><a href="{% url 'console:dashboard' %}">Dashboard</a> › {{ event }}</nav>
-<h1 class="mt-1 text-4xl font-extrabold">{{ event }}</h1>
+<h1 class="mt-1 text-3xl font-extrabold sm:text-4xl">{{ event }}</h1>
 <p class="mt-1 text-muted">
   {{ event.get_entry_kind_display }} · {{ event.get_format_display }} ·
   {% if event.entry_kind == "TEAM" %}squad {{ event.squad_min }}–{{ event.squad_max }} · one team per department
@@ -15,23 +15,23 @@
     <h2 class="px-5 pt-5 text-2xl">{% if event.entry_kind == "TEAM" %}Teams{% else %}Entries{% endif %}</h2>
     <table class="mt-4 w-full text-left text-sm">
       <thead class="bg-surface-2"><tr>
-        <th scope="col" class="eyebrow px-5 py-3">Entry</th>
-        <th scope="col" class="eyebrow px-5 py-3">Department</th>
-        <th scope="col" class="eyebrow px-5 py-3">Players</th>
-        <th scope="col" class="px-5 py-3"><span class="sr-only">Actions</span></th>
+        <th scope="col" class="eyebrow cell">Entry</th>
+        <th scope="col" class="eyebrow hidden sm:table-cell cell">Department</th>
+        <th scope="col" class="eyebrow cell">Players</th>
+        <th scope="col" class="cell"><span class="sr-only">Actions</span></th>
       </tr></thead>
       <tbody>
       {% for team in teams %}
         <tr class="border-t border-outline">
-          <th scope="row" class="px-5 py-3"><span class="dept">{{ team.label }}</span></th>
-          <td class="px-5 py-3">{{ team.department.name }}</td>
-          <td class="num px-5 py-3 whitespace-nowrap">
+          <th scope="row" class="cell"><span class="dept">{{ team.label }}</span></th>
+          <td class="hidden sm:table-cell cell">{{ team.department.name }}</td>
+          <td class="num cell whitespace-nowrap">
             {{ team.players }} / {{ event.squad_max }}
             {% if team.players < event.squad_min %}<span class="badge ml-1 bg-warning-cont text-on-warning-cont">needs {{ event.squad_min }}</span>{% endif %}
           </td>
-          <td class="px-5 py-3">
-            <div class="flex justify-end gap-2">
-              <a href="{% url 'console:roster' team.pk %}" class="btn-ghost min-h-9 px-3 text-sm">Edit roster</a>
+          <td class="cell">
+            <div class="flex flex-wrap justify-end gap-2">
+              <a href="{% url 'console:roster' team.pk %}" class="btn-ghost min-h-9 px-3 text-sm">Roster</a>
               <form method="post" action="{% url 'console:team_delete' team.pk %}" onsubmit="return confirm('Remove {{ team.label|escapejs }} from {{ event|escapejs }}? Its {{ team.players }} roster player(s) are removed too.');">
                 {% csrf_token %}
                 <button type="submit" class="btn-ghost min-h-9 px-3 text-sm text-error">Remove</button>

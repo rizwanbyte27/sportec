@@ -2,7 +2,7 @@
 {% block title %}{% if player %}Edit {{ player.full_name }}{% else %}Add player{% endif %}{% endblock %}
 {% block page %}
 <nav aria-label="Breadcrumb" class="text-sm text-muted"><a href="{% url 'console:players' %}">Players</a> › {% if player %}{{ player.full_name }}{% else %}New{% endif %}</nav>
-<h1 class="mt-1 text-4xl font-extrabold">{% if player %}Edit {{ player.full_name }}{% else %}Add player{% endif %}</h1>
+<h1 class="mt-1 text-3xl font-extrabold sm:text-4xl">{% if player %}Edit {{ player.full_name }}{% else %}Add player{% endif %}</h1>
 {% if not player %}<p class="mt-1 text-muted">Search first: the student may already exist from another event. New players need a College Admin to confirm eligibility before joining a roster.</p>{% endif %}
 
 <section class="card mt-6 max-w-xl p-5">
