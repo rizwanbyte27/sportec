@@ -1,0 +1,107 @@
+/*
+ * Sportec 2027 — Tailwind source.
+ * Build:  .\tailwindcss.exe -i frontend/input.css -o static/css/sportec.css --minify
+ * Watch:  .\tailwindcss.exe -i frontend/input.css -o static/css/sportec.css --watch
+ *
+ * The compiled file (static/css/sportec.css) is committed; CI rebuilds it and
+ * fails if it differs, so a forgotten rebuild never reaches production.
+ */
+@import "tailwindcss";
+
+/* Where Tailwind looks for class names. */
+@source "../templates";
+@source "../apps";
+
+/* `dark:` utilities apply when <html class="dark">, set by the theme toggle. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ── Design tokens (sportec_2027_design_system.md) ─────────────────────────
+ * Semantic colours are CSS variables, redefined for dark mode, so components
+ * use one class (bg-surface) instead of pairs (bg-white dark:bg-navy-900).
+ */
+:root {
+  --c-bg: #F8FAFC;          --c-surface: #FFFFFF;     --c-surface-2: #F1F5F9;   --c-surface-3: #E8EEF5;
+  --c-text: #0F172A;        --c-muted: #475569;       --c-outline: #CBD5E1;     --c-outline-strong: #64748B;
+  --c-primary: #0B3B8C;     --c-on-primary: #FFFFFF;
+  --c-sec: #E0E7FF;         --c-on-sec: #0B3B8C;
+  --c-accent: #EA8225;      --c-on-accent: #091834;
+  --c-success: #15803D;     --c-success-cont: #DCFCE7; --c-on-success-cont: #14532D;
+  --c-error: #B91C1C;       --c-error-cont: #FEE2E2;   --c-on-error-cont: #7F1D1D;
+  --c-warning-cont: #FEF3C7; --c-on-warning-cont: #78350F;
+  --c-hero: #0B3B8C;        --c-on-hero: #FFFFFF;
+  color-scheme: light;
+}
+.dark {
+  --c-bg: #071226;          --c-surface: #0B1A33;     --c-surface-2: #102342;   --c-surface-3: #162E54;
+  --c-text: #F1F5F9;        --c-muted: #CBD5E1;       --c-outline: #243B61;     --c-outline-strong: #94A3B8;
+  --c-primary: #60A5FA;     --c-on-primary: #071226;
+  --c-sec: #162E54;         --c-on-sec: #93C5FD;
+  --c-success: #4ADE80;     --c-success-cont: #14532D; --c-on-success-cont: #DCFCE7;
+  --c-error: #F87171;       --c-error-cont: #7F1D1D;   --c-on-error-cont: #FEE2E2;
+  --c-warning-cont: #78350F; --c-on-warning-cont: #FEF3C7;
+  --c-hero: #0B1A33;        --c-on-hero: #F1F5F9;
+  color-scheme: dark;
+}
+
+/* `inline` makes utilities reference the variables, so they follow the theme. */
+@theme inline {
+  --color-bg: var(--c-bg);
+  --color-surface: var(--c-surface);
+  --color-surface-2: var(--c-surface-2);
+  --color-surface-3: var(--c-surface-3);
+  --color-text: var(--c-text);
+  --color-muted: var(--c-muted);
+  --color-outline: var(--c-outline);
+  --color-outline-strong: var(--c-outline-strong);
+  --color-primary: var(--c-primary);
+  --color-on-primary: var(--c-on-primary);
+  --color-sec: var(--c-sec);
+  --color-on-sec: var(--c-on-sec);
+  --color-accent: var(--c-accent);
+  --color-on-accent: var(--c-on-accent);
+  --color-success: var(--c-success);
+  --color-success-cont: var(--c-success-cont);
+  --color-on-success-cont: var(--c-on-success-cont);
+  --color-error: var(--c-error);
+  --color-error-cont: var(--c-error-cont);
+  --color-on-error-cont: var(--c-on-error-cont);
+  --color-warning-cont: var(--c-warning-cont);
+  --color-on-warning-cont: var(--c-on-warning-cont);
+  --color-hero: var(--c-hero);
+  --color-on-hero: var(--c-on-hero);
+}
+
+@theme {
+  /* Sofia Sans replaces the Stitch body font (Alatsi), whose "1" reads like "I". */
+  --font-sans: "Sofia Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Sofia Sans Condensed", "Sofia Sans", ui-sans-serif, sans-serif;
+  --font-mono: "Source Code Pro", ui-monospace, monospace;
+  --radius-card: 16px;
+}
+
+/* ── Base ─────────────────────────────────────────────────────────────────── */
+@layer base {
+  html { @apply bg-bg text-text font-sans antialiased; }
+  h1, h2, h3, h4 { @apply font-display font-bold tracking-tight; }
+  a { @apply text-primary; }
+  :focus-visible { @apply outline-3 outline-offset-2 outline-primary; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+  }
+}
+
+/* ── Components used across many templates ───────────────────────────────────
+ * Tailwind v4: custom classes are declared with @utility, which also lets them
+ * be @apply'd by other utilities (btn-primary builds on btn).
+ */
+@utility container-page { @apply mx-auto w-full max-w-7xl px-4 sm:px-8; }
+@utility card { @apply rounded-[var(--radius-card)] border border-outline bg-surface; }
+@utility btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-transparent px-4 font-medium no-underline transition-colors; }
+@utility btn-primary { @apply btn bg-primary text-on-primary hover:opacity-90; }
+@utility btn-accent { @apply btn bg-accent text-on-accent hover:opacity-90; }
+@utility btn-ghost { @apply btn border-outline bg-transparent text-text hover:bg-surface-2; }
+@utility icon-btn { @apply inline-grid size-11 place-items-center rounded-lg border border-outline bg-surface text-text hover:bg-surface-2; }
+@utility badge { @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs tracking-wide; }
+@utility dept { @apply inline-grid min-w-12 place-items-center rounded-md bg-sec px-2 py-0.5 font-mono text-xs font-semibold text-on-sec; }
+@utility num { @apply font-mono tabular-nums; }
+@utility eyebrow { @apply text-xs tracking-[0.08em] uppercase text-muted; }

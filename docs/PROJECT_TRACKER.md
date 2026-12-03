@@ -40,6 +40,16 @@ Statuses: Not Started / In Progress / Blocked / Completed
 | P4-04 | Neon project + Vercel deploy spike | High | Completed | P4-03 | https://sportec-mauve.vercel.app/health/ returns `{"status": "ok", "database": "ok"}`; admin page + CSS served |
 | P4-05 | GitHub Actions CI on PostgreSQL | High | Completed | P4-02 | CI green on PR rizwanbyte27/sportec#1 and on `main` after merge |
 
+## Phase 5 — Implementation, Sprint 2 (Dec 3–7)
+
+| ID | Task | Priority | Status | Depends on | Validation criteria |
+|---|---|---|---|---|---|
+| P5-01 | Frontend foundation: Tailwind v4 build, design tokens, base layout, light/dark toggle, error pages | High | In Progress | P4-05 | 21 tests pass; light + dark + 375 px checked in browser; CI rebuilds CSS and it matches |
+| P5-02 | `meet` app: Sport, StatType (seeded), Event (16 seeded), Department | High | Not Started | P5-01 | Data migration creates 8 sports, their stat types and 16 events; BR-18 tests |
+| P5-03 | `meet` app: Team, Player, RosterEntry + business rules BR-01–05, BR-13, BR-16, BR-17 | High | Not Started | P5-02 | Rule tests pass, incl. DB-level constraint tests |
+| P5-04 | `accounts`: EventAssignment + `can_manage_event()` | High | Not Started | P5-02 | Sport Admin gets 403 outside assigned events (tests) |
+| P5-05 | Admin login + console: departments, teams, players, roster editor | High | Not Started | P5-03, P5-04 | A College Admin sets up a full event's teams in the browser |
+
 ## Roadmap (MVP complete by 2026-12-20)
 
 18 days. The phases are shortened, not skipped. Tests are written alongside each milestone rather than saved for the end. There is **no buffer**, so any slip triggers the cut list in PRD §10.

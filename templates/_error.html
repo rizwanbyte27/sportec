@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{# Shared layout for 403/404/500. Must not rely on context: Django renders 500 with almost none. #}
+
+{% block content %}
+<section class="container-page grid place-items-start gap-4 py-20">
+  <p class="num text-sm text-muted">Error {% block code %}{% endblock %}</p>
+  <h1 class="text-4xl font-extrabold">{% block heading %}{% endblock %}</h1>
+  <p class="max-w-xl text-lg text-muted">{% block message %}{% endblock %}</p>
+  <a href="/" class="btn-primary mt-2">Back to the home page</a>
+</section>
+{% endblock %}

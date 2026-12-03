@@ -236,9 +236,10 @@ sportec/                         ← Git repository root
 │   ├── public/                  ← views.py, urls.py, templates/public/
 │   └── console/                 ← views.py, forms.py, urls.py, templates/console/
 ├── templates/                   ← base.html, partials/, 403/404/500 pages
+├── frontend/input.css           ← Tailwind source: design tokens, light/dark, shared utilities
 ├── static/
-│   ├── src/input.css            ← Tailwind entry + design tokens
-│   └── dist/                    ← compiled CSS (git-ignored, built on deploy)
+│   ├── css/sportec.css          ← compiled Tailwind, COMMITTED (CI fails if out of date)
+│   └── js/theme.js              ← light/dark toggle
 └── docs/                        ← PRD, architecture, ADRs, tracker
 ```
 
