@@ -44,8 +44,8 @@ Statuses: Not Started / In Progress / Blocked / Completed
 
 | ID | Task | Priority | Status | Depends on | Validation criteria |
 |---|---|---|---|---|---|
-| P5-01 | Frontend foundation: Tailwind v4 build, design tokens, base layout, light/dark toggle, error pages | High | In Progress | P4-05 | 21 tests pass; light + dark + 375 px checked in browser; CI rebuilds CSS and it matches |
-| P5-02 | `meet` app: Sport, StatType (seeded), Event (16 seeded), Department | High | Not Started | P5-01 | Data migration creates 8 sports, their stat types and 16 events; BR-18 tests |
+| P5-01 | Frontend foundation: Tailwind v4 build, design tokens, base layout, light/dark toggle, error pages | High | Completed | P4-05 | 21 tests pass; light + dark + 375 px checked in browser; CI rebuilds CSS and it matches (rizwanbyte27/sportec#4); live with custom 404 |
+| P5-02 | `meet` app: Sport, StatType (seeded), Event (16 seeded), Department, MeetInfo | High | In Progress | P5-01 | Data migration creates 8 sports, their stat types and 16 events; BR-18 tests |
 | P5-03 | `meet` app: Team, Player, RosterEntry + business rules BR-01–05, BR-13, BR-16, BR-17 | High | Not Started | P5-02 | Rule tests pass, incl. DB-level constraint tests |
 | P5-04 | `accounts`: EventAssignment + `can_manage_event()` | High | Not Started | P5-02 | Sport Admin gets 403 outside assigned events (tests) |
 | P5-05 | Admin login + console: departments, teams, players, roster editor | High | Not Started | P5-03, P5-04 | A College Admin sets up a full event's teams in the browser |
