@@ -141,7 +141,6 @@ erDiagram
         smallint draw_points
         smallint loss_points
         bool uses_wickets
-        bool has_penalty_shootout
         smallint display_order
     }
     DEPARTMENT {
@@ -209,8 +208,8 @@ erDiagram
         smallint away_score
         smallint home_wickets "nullable, cricket"
         smallint away_wickets "nullable, cricket"
-        smallint home_penalties "nullable, football KO"
-        smallint away_penalties "nullable, football KO"
+        smallint home_tiebreak "nullable, decider score"
+        smallint away_tiebreak "nullable, decider score"
         bigint winner_id FK "nullable"
         bigint updated_by_id FK "nullable"
         timestamptz updated_at
@@ -333,9 +332,9 @@ Display label is derived: `COMP` in team events, `COMP 2` when a department has 
 | updated_by_id | FK → user, nullable, ON DELETE SET NULL |
 | stage | CHECK in (`GROUP`, `LEAGUE`, `R16`, `QF`, `SF`, `FINAL`) |
 | result_type | CHECK in (`PLAYED`, `WALKOVER`, `DISQUALIFIED`), default `PLAYED` (BR-27) |
-| decided_by | blank, or e.g. `PENALTIES`, `EXTRA_TIME`, `SUPER_OVER`, `ARMAGEDDON` (BR-29) |
+| decided_by | blank, or `PENALTIES`, `FIVE_RAIDS`, `SUPER_OVER`, `ARMAGEDDON` (BR-29; which sport uses which: `competition/results.py` `DECIDERS`) |
 | status | CHECK in (`SCHEDULED`, `LIVE`, `COMPLETED`), default `SCHEDULED` |
-| scores | NOT NULL default 0, CHECK ≥ 0; wickets 0–10 when not null; penalties ≥ 0 when not null |
+| scores | NOT NULL default 0, CHECK ≥ 0; wickets 0–10 when not null; tiebreak (penalty shoot-out or five raids) ≥ 0 when not null, both sides or neither |
 | — | CHECK (home_team_id <> away_team_id) → BR-06 |
 | — | CHECK ((stage = 'GROUP') = (group_id IS NOT NULL)) → group matches belong to a group, knockouts don't |
 | — | CHECK (status <> 'COMPLETED' OR stage = 'GROUP' OR winner_id IS NOT NULL) → BR-07 knockout needs a winner |
@@ -459,7 +458,7 @@ One generic score pair covers most sports; nullable columns handle the exception
 
 | Sport | `home_score` / `away_score` mean | Extra columns |
 |---|---|---|
-| Football | Goals | `*_penalties` for knockout draws |
+| Football | Goals | `*_tiebreak` holds a penalty shoot-out (kabaddi: five raids each) |
 | Kabaddi, Throwball | Points | — |
 | Volleyball | Sets won | — |
 | Cricket | Runs | `*_wickets` |
