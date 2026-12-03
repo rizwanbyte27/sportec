@@ -74,7 +74,8 @@ erDiagram
     PLAYER ||--o{ ROSTER_ENTRY : "plays in"
     EVENT ||--o{ ROSTER_ENTRY : "scopes (denormalised)"
     EVENT ||--o{ GROUP : "has pools"
-    GROUP |o--o{ TEAM : "contains"
+    GROUP ||--o{ GROUP_ENTRY : "contains"
+    TEAM ||--o| GROUP_ENTRY : "placed in"
     EVENT ||--o{ MATCH : "has fixtures"
     GROUP |o--o{ MATCH : "group-stage matches"
     TEAM ||--o{ MATCH : "home team"
@@ -175,6 +176,9 @@ erDiagram
         bigint department_id FK
         varchar gender "M | F"
         varchar year "FE | SE | TE | BE"
+        bool eligibility_confirmed
+        bigint eligibility_confirmed_by_id FK "nullable"
+        timestamptz eligibility_confirmed_at "nullable"
     }
     ROSTER_ENTRY {
         bigint id PK
@@ -280,16 +284,18 @@ Seeded by a data migration (18 rows, `is_active = true`) with rulebook squad siz
 |---|---|
 | event_id | FK → event, ON DELETE PROTECT |
 | department_id | FK → department, ON DELETE PROTECT |
-| entry_number | 1 for team events; 1..`event.max_entries_per_department` for singles/doubles (service) |
-| group_id | FK → group, nullable, ON DELETE SET NULL |
-| — | **UNIQUE (event_id, department_id, entry_number)** → BR-01 (with the event's limit checked in the service) |
+| entry_number | CHECK ≥ 1; 1 for team events, 1..`event.max_entries_per_department` for singles/doubles (rules, P5-03) |
+| — | **UNIQUE (event_id, department_id, entry_number)** → BR-01 backstop |
 
-Display name is derived (`"COMP – Cricket (Women)"`), not stored.
+Display label is derived: `COMP` in team events, `COMP 2` when a department has several entries.
+
+*Implementation note (P5-03):* group membership is **not** a column on the team. `meet` must not depend on `competition` (ARCHITECTURE §3), so Sprint 3 adds `competition_groupentry (group_id, team_id UNIQUE)` instead of `team.group_id`.
 
 ### meet_player
 | Column | Constraints |
 |---|---|
-| roll_number | **UNIQUE** → BR-13 |
+| roll_number | **UNIQUE** → BR-13; stored in capitals (CHECK `^[A-Z0-9/-]{3,20}$`), so case-only duplicates are impossible |
+| eligibility_confirmed, _by, _at | BR-25; CHECK (NOT confirmed OR confirmed_at IS NOT NULL); confirmed via `services.confirm_eligibility()` |
 | department_id | FK → department, ON DELETE PROTECT |
 | gender | CHECK in (`M`, `F`) |
 | year | CHECK in (`FE`, `SE`, `TE`, `BE`) |
@@ -404,6 +410,8 @@ Rules the database can't see (one row only) live in `competition.services.record
 | BR-15 Mr./Ms. Sportec ranking | `awards.py` (computed) | — |
 | BR-16 roster lock | ✔ roster service (College Admin override, logged) | — (depends on other tables) |
 | BR-17 player created once, reused | Player pool + roster picker | UNIQUE (roll_number); UNIQUE (event, player) |
+| BR-24 squad size | `rules.check_roster_entry` (team row locked in `services.add_player`) | Event squad CHECKs |
+| BR-25 eligibility before joining a roster | `rules.check_roster_entry` | CHECK eligibility dated |
 | BR-18 event types per sport | seeded list; type's sport = match's sport (service) | UNIQUE (sport, code) |
 | BR-19 player on a roster in the match | ✔ | — (cross-table) |
 | BR-20 score/wickets = sum of event effects (Football, Kabaddi, Cricket) | ✔ one transaction + recount test | score CHECK ≥ 0; stat type effect CHECKs |

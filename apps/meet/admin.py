@@ -2,7 +2,8 @@
 
 from django.contrib import admin
 
-from .models import Department, Event, MeetInfo, Sport, StatType
+from . import services
+from .models import Department, Event, MeetInfo, Player, RosterEntry, Sport, StatType, Team
 
 
 class StatTypeInline(admin.TabularInline):
@@ -98,3 +99,59 @@ class MeetInfoAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+class RosterEntryInline(admin.TabularInline):
+    """Inline forms call RosterEntry.clean(), so the admin enforces BR-02..05, BR-24, BR-25."""
+
+    model = RosterEntry
+    extra = 0
+    fields = ("player", "jersey_number", "is_captain", "added_by", "added_at")
+    readonly_fields = ("added_by", "added_at")
+    autocomplete_fields = ("player",)
+
+
+@admin.register(Team)
+class TeamAdmin(admin.ModelAdmin):
+    list_display = ("label", "event", "department", "roster_size")
+    list_filter = ("event__sport", "event__gender", "department")
+    search_fields = ("department__short_code", "department__name")
+    inlines = [RosterEntryInline]
+
+    @admin.display(description="Players")
+    def roster_size(self, obj):
+        return f"{obj.roster.count()} / {obj.event.squad_max}"
+
+    def save_formset(self, request, form, formset, change):
+        for entry in formset.save(commit=False):
+            if entry.added_by_id is None:
+                entry.added_by = request.user
+            entry.save()
+        for entry in formset.deleted_objects:
+            entry.delete()
+
+
+@admin.register(Player)
+class PlayerAdmin(admin.ModelAdmin):
+    list_display = (
+        "full_name",
+        "roll_number",
+        "department",
+        "gender",
+        "year",
+        "eligibility_confirmed",
+    )
+    list_filter = ("department", "gender", "year", "eligibility_confirmed")
+    search_fields = ("full_name", "roll_number")
+    readonly_fields = (
+        "eligibility_confirmed",
+        "eligibility_confirmed_by",
+        "eligibility_confirmed_at",
+    )
+    actions = ["confirm_eligibility"]
+
+    @admin.action(description="Confirm eligibility (active ERP, not year-drop)")
+    def confirm_eligibility(self, request, queryset):
+        for player in queryset.filter(eligibility_confirmed=False):
+            services.confirm_eligibility(player=player, confirmed_by=request.user)
+        self.message_user(request, "Eligibility confirmed for the selected players.")

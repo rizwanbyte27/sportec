@@ -9,6 +9,7 @@ database (CHECK / UNIQUE) as well as by forms and services, so they hold even
 if application code has a bug.
 """
 
+from django.conf import settings
 from django.core.validators import RegexValidator
 from django.db import models
 from django.db.models import F, Q
@@ -311,3 +312,174 @@ class MeetInfo(models.Model):
         if category == Category.INDOOR:
             return self.indoor_winner_points, self.indoor_runner_up_points
         return self.outdoor_winner_points, self.outdoor_runner_up_points
+
+
+# ── Entries, players and rosters (P5-03) ─────────────────────────────────────
+
+
+class Team(models.Model):
+    """
+    One entry in an event: a department's squad, pair or single player
+    (PRD §6 "Team (entry)"). Team events allow one per department; singles and
+    doubles allow up to event.max_entries_per_department, numbered 1, 2, 3…
+    (BR-01). Group membership is added by the competition app in Sprint 3.
+    """
+
+    event = models.ForeignKey(Event, on_delete=models.PROTECT, related_name="teams")
+    department = models.ForeignKey(Department, on_delete=models.PROTECT, related_name="teams")
+    entry_number = models.PositiveSmallIntegerField(default=1)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["event", "department__short_code", "entry_number"]
+        verbose_name = "team (entry)"
+        verbose_name_plural = "teams (entries)"
+        constraints = [
+            # BR-01 backstop: the same department can't hold the same entry number
+            # twice in one event, even if two admins click "add" at once.
+            models.UniqueConstraint(
+                fields=["event", "department", "entry_number"], name="meet_team_unique_entry"
+            ),
+            models.CheckConstraint(condition=Q(entry_number__gte=1), name="meet_team_entry_number"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.label} – {self.event}"
+
+    def clean(self):
+        from apps.meet.rules import check_team  # local import: rules imports models
+
+        check_team(self)
+
+    @property
+    def label(self) -> str:
+        """'COMP' in team events; 'COMP 2' when a department has several entries."""
+        if self.event.max_entries_per_department > 1:
+            return f"{self.department.short_code} {self.entry_number}"
+        return self.department.short_code
+
+
+class Year(models.TextChoices):
+    FE = "FE", "First year"
+    SE = "SE", "Second year"
+    TE = "TE", "Third year"
+    BE = "BE", "Final year"
+
+
+roll_number_validator = RegexValidator(
+    r"^[A-Z0-9/-]{3,20}$", "Use 3–20 capital letters, digits, '/' or '-'."
+)
+
+
+class Player(models.Model):
+    """
+    A student, created once and reused across events (BR-17). The roll number
+    is unique across the college (BR-13). Rulebook eligibility (active ERP, no
+    year-drop; carry-on students show a fee receipt) is confirmed by an admin
+    before the player can join any roster (BR-25).
+    """
+
+    full_name = models.CharField(max_length=120)
+    roll_number = models.CharField(max_length=20, validators=[roll_number_validator])
+    department = models.ForeignKey(Department, on_delete=models.PROTECT, related_name="players")
+    gender = models.CharField(max_length=1, choices=Gender.choices)
+    year = models.CharField(max_length=2, choices=Year.choices)
+    eligibility_confirmed = models.BooleanField(
+        default=False, help_text="Active ERP checked and not a year-drop student (rulebook)."
+    )
+    eligibility_confirmed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    eligibility_confirmed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["full_name"]
+        constraints = [
+            models.UniqueConstraint(fields=["roll_number"], name="meet_player_roll_unique"),
+            # Stored in capitals, so "21ce1015" and "21CE1015" can't both exist.
+            models.CheckConstraint(
+                condition=Q(roll_number__regex=r"^[A-Z0-9/-]{3,20}$"),
+                name="meet_player_roll_format",
+            ),
+            models.CheckConstraint(
+                condition=Q(gender__in=Gender.values), name="meet_player_gender"
+            ),
+            models.CheckConstraint(condition=Q(year__in=Year.values), name="meet_player_year"),
+            # A confirmed player always records when it was confirmed.
+            models.CheckConstraint(
+                condition=Q(eligibility_confirmed=False)
+                | Q(eligibility_confirmed_at__isnull=False),
+                name="meet_player_eligibility_dated",
+            ),
+        ]
+        indexes = [
+            # Admin search by name prefix (DATABASE.md §6).
+            models.Index(
+                fields=["full_name"],
+                name="meet_player_name_prefix",
+                opclasses=["varchar_pattern_ops"],
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.full_name} ({self.roll_number})"
+
+    def save(self, *args, **kwargs):
+        self.roll_number = self.roll_number.strip().upper()
+        super().save(*args, **kwargs)
+
+
+class RosterEntry(models.Model):
+    """
+    "This player plays for this entry." Business rules BR-02..05 and BR-24..25
+    live in apps.meet.rules.check_roster_entry(), called by clean() (admin,
+    forms) and by the services, so every path checks the same rules. The
+    constraints below are the database's backstop (DATABASE.md §3).
+    """
+
+    team = models.ForeignKey(Team, on_delete=models.CASCADE, related_name="roster")
+    player = models.ForeignKey(Player, on_delete=models.PROTECT, related_name="roster_entries")
+    # Deliberate copy of team.event: lets PostgreSQL enforce BR-04 with a plain
+    # UNIQUE (event, player). Always set from the team in save(), never by users.
+    event = models.ForeignKey(Event, on_delete=models.PROTECT, related_name="+", editable=False)
+    jersey_number = models.PositiveSmallIntegerField(null=True, blank=True)
+    is_captain = models.BooleanField(default=False)
+    added_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    added_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["team", "jersey_number", "player__full_name"]
+        verbose_name_plural = "roster entries"
+        constraints = [
+            # BR-04: one entry per player per event.
+            models.UniqueConstraint(
+                fields=["event", "player"], name="meet_roster_one_entry_per_event"
+            ),
+            # BR-05: unique jersey within an entry (NULLs may repeat).
+            models.UniqueConstraint(
+                fields=["team", "jersey_number"], name="meet_roster_jersey_unique"
+            ),
+            # One captain per entry.
+            models.UniqueConstraint(
+                fields=["team"], condition=Q(is_captain=True), name="meet_roster_one_captain"
+            ),
+            models.CheckConstraint(
+                condition=Q(jersey_number__isnull=True) | Q(jersey_number__lte=999),
+                name="meet_roster_jersey_range",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.player.full_name} – {self.team}"
+
+    def save(self, *args, **kwargs):
+        self.event_id = self.team.event_id  # keep the BR-04 copy correct on every save
+        super().save(*args, **kwargs)
+
+    def clean(self):
+        from apps.meet.rules import check_roster_entry  # local import: rules imports models
+
+        check_roster_entry(self)
