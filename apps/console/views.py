@@ -274,8 +274,11 @@ def team_add(request, pk):
 def team_delete(request, pk):
     team = get_object_or_404(Team.objects.select_related("event__sport", "department"), pk=pk)
     event = team.event
-    services.delete_team(actor=request.user, team=team)
-    messages.success(request, f"Removed {team.label} from {event}.")
+    _run_or_message(
+        request,
+        lambda: services.delete_team(actor=request.user, team=team),
+        f"Removed {team.label} from {event}.",
+    )
     return redirect("console:event_workspace", pk=event.pk)
 
 
