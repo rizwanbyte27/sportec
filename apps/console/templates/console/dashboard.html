@@ -29,7 +29,7 @@
     <tbody>
     {% for row in rows %}
       <tr class="border-t border-outline">
-        <th scope="row" class="px-5 py-3 font-medium">{{ row.event }}</th>
+        <th scope="row" class="px-5 py-3 font-medium"><a href="{% url 'console:event_workspace' row.event.pk %}">{{ row.event }}</a></th>
         <td class="px-5 py-3">{{ row.event.get_entry_kind_display }}</td>
         <td class="num px-5 py-3">{{ row.event.squad_min }}–{{ row.event.squad_max }}</td>
         <td class="num px-5 py-3">{{ row.teams }}</td>

@@ -16,4 +16,10 @@ urlpatterns = [
     path("players/<int:pk>/edit/", views.player_edit, name="player_edit"),
     path("players/<int:pk>/delete/", views.player_delete, name="player_delete"),
     path("players/<int:pk>/confirm/", views.player_confirm, name="player_confirm"),
+    path("events/<int:pk>/", views.event_workspace, name="event_workspace"),
+    path("events/<int:pk>/teams/new/", views.team_add, name="team_add"),
+    path("teams/<int:pk>/delete/", views.team_delete, name="team_delete"),
+    path("teams/<int:pk>/roster/", views.roster, name="roster"),
+    path("teams/<int:pk>/roster/add/", views.roster_add, name="roster_add"),
+    path("roster/<int:pk>/remove/", views.roster_remove, name="roster_remove"),
 ]

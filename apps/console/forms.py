@@ -35,3 +35,15 @@ class PlayerSearchForm(forms.Form):
     department = forms.ModelChoiceField(
         Department.objects.all(), required=False, empty_label="All departments"
     )
+
+
+class AddTeamForm(forms.Form):
+    department = forms.ModelChoiceField(Department.objects.all(), empty_label="Pick a department")
+
+
+class AddToRosterForm(forms.Form):
+    """One row of the roster editor's search results (BR-05 jersey, one captain per entry)."""
+
+    player = forms.ModelChoiceField(Player.objects.all(), widget=forms.HiddenInput)
+    jersey_number = forms.IntegerField(required=False, min_value=0, max_value=999, label="Jersey")
+    is_captain = forms.BooleanField(required=False, label="Captain")

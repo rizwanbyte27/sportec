@@ -55,6 +55,13 @@ def create_team(*, actor, event: Event, department: Department) -> Team:
 
 
 @transaction.atomic
+def delete_team(*, actor, team: Team) -> None:
+    """Withdraw an entry; its roster rows go with it. (Blocked once it has matches: Sprint 3.)"""
+    require_event_permission(actor, team.event)
+    team.delete()
+
+
+@transaction.atomic
 def add_player(
     *,
     actor,

@@ -20,7 +20,7 @@
       {% endif %}
       <p class="eyebrow mt-4 px-3">{% if user.is_college_admin %}Events{% else %}My events{% endif %}</p>
       {% for event in nav_events %}
-        <span class="nav-link text-muted">{{ event }}</span>
+        <a href="{% url 'console:event_workspace' event.pk %}" class="nav-link" {% if current == "event_workspace" and request.resolver_match.kwargs.pk == event.pk %}aria-current="page"{% endif %}>{{ event }}</a>
       {% empty %}
         <p class="px-3 text-sm text-muted">No events assigned yet.</p>
       {% endfor %}

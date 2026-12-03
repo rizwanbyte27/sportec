@@ -19,11 +19,15 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from apps.accounts.permissions import managed_events, require_college_admin
+from apps.accounts.permissions import (
+    managed_events,
+    require_college_admin,
+    require_event_permission,
+)
 from apps.meet import services
-from apps.meet.models import Department, Player, Team
+from apps.meet.models import Department, EntryKind, Event, Player, RosterEntry, Team
 
-from .forms import DepartmentForm, PlayerForm, PlayerSearchForm
+from .forms import AddTeamForm, AddToRosterForm, DepartmentForm, PlayerForm, PlayerSearchForm
 
 PLAYERS_PER_PAGE = 25  # API_SPEC §2
 
@@ -33,7 +37,11 @@ def _run(form, call):
     try:
         return call()
     except ValidationError as exc:
-        form.add_error(None, exc)
+        if not hasattr(exc, "error_dict"):
+            form.add_error(None, exc)
+        for field, errors in getattr(exc, "error_dict", {}).items():
+            # A rule may name something that isn't a field here (e.g. "team"): show it form-wide.
+            form.add_error(field if field in form.fields else None, errors)
         return None
 
 
@@ -215,3 +223,161 @@ def player_confirm(request, pk):
         f"Eligibility confirmed for {player.full_name}.",
     )
     return redirect(_player_search(player))
+
+
+# ── Event workspace and rosters (API_SPEC §5.4: College Admin or assigned Sport Admin) ──
+
+ROSTER_RESULTS = 15
+
+
+@login_required
+def event_workspace(request, pk):
+    event = get_object_or_404(Event.objects.select_related("sport"), pk=pk)
+    require_event_permission(request.user, event)
+    return _render_workspace(request, event, AddTeamForm())
+
+
+def _render_workspace(request, event, form, status=200):
+    teams = (
+        event.teams.select_related("department")
+        .annotate(players=Count("roster"))
+        .order_by("department__short_code", "entry_number")
+    )
+    return render(
+        request,
+        "console/event_workspace.html",
+        {"event": event, "teams": teams, "form": form},
+        status=status,
+    )
+
+
+@login_required
+@require_POST
+def team_add(request, pk):
+    event = get_object_or_404(Event.objects.select_related("sport"), pk=pk)
+    require_event_permission(request.user, event)
+    form = AddTeamForm(request.POST)
+    if form.is_valid():
+        department = form.cleaned_data["department"]
+        team = _run(
+            form,
+            lambda: services.create_team(actor=request.user, event=event, department=department),
+        )
+        if team:
+            messages.success(request, f"Entered {team.label} in {event}.")
+            return redirect("console:event_workspace", pk=event.pk)
+    return _render_workspace(request, event, form)
+
+
+@login_required
+@require_POST
+def team_delete(request, pk):
+    team = get_object_or_404(Team.objects.select_related("event__sport", "department"), pk=pk)
+    event = team.event
+    services.delete_team(actor=request.user, team=team)
+    messages.success(request, f"Removed {team.label} from {event}.")
+    return redirect("console:event_workspace", pk=event.pk)
+
+
+@login_required
+def roster(request, pk):
+    team = _team_or_404(pk)
+    require_event_permission(request.user, team.event)
+    return _render_roster(request, team)
+
+
+@login_required
+@require_POST
+def roster_add(request, pk):
+    team = _team_or_404(pk)
+    require_event_permission(request.user, team.event)
+    form = AddToRosterForm(request.POST)
+    if form.is_valid():
+        data = form.cleaned_data
+        entry = _run(
+            form,
+            lambda: services.add_player(
+                actor=request.user,
+                team=team,
+                player=data["player"],
+                jersey_number=data["jersey_number"],
+                is_captain=data["is_captain"],
+            ),
+        )
+        if entry:
+            messages.success(request, f"Added {entry.player.full_name} to {team.label}.")
+            return redirect("console:roster", pk=team.pk)
+    return _render_roster(request, team, failed=form)
+
+
+@login_required
+@require_POST
+def roster_remove(request, pk):
+    entry = get_object_or_404(RosterEntry.objects.select_related("team", "player"), pk=pk)
+    services.remove_player(actor=request.user, entry=entry)
+    messages.success(request, f"Removed {entry.player.full_name} from {entry.team.label}.")
+    return redirect("console:roster", pk=entry.team_id)
+
+
+def _team_or_404(pk) -> Team:
+    return get_object_or_404(Team.objects.select_related("event__sport", "department"), pk=pk)
+
+
+def _render_roster(request, team, failed=None):
+    """The roster plus a player search. `failed` is an AddToRosterForm whose errors to show."""
+    event = team.event
+    entries = team.roster.select_related("player").order_by("jersey_number", "player__full_name")
+    in_event = dict(RosterEntry.objects.filter(event=event).values_list("player_id", "team_id"))
+
+    q = request.GET.get("q", "").strip()
+    if failed is not None and not q:
+        q = request.POST.get("q", "").strip()
+    found = Player.objects.select_related("department")
+    if q:
+        found = found.filter(Q(full_name__icontains=q) | Q(roll_number__istartswith=q))
+    else:  # before a search: likely candidates for this entry
+        found = found.filter(department=team.department, gender=event.gender).exclude(
+            pk__in=in_event.keys()
+        )
+
+    results = []
+    for player in found[:ROSTER_RESULTS]:
+        failed_here = failed is not None and failed.data.get("player") == str(player.pk)
+        results.append(
+            {
+                "player": player,
+                "blocked": _why_not(team, event, player, in_event),
+                "form": failed if failed_here else AddToRosterForm(initial={"player": player}),
+            }
+        )
+    general_error = failed is not None and not any(
+        failed.data.get("player") == str(r["player"].pk) for r in results
+    )
+    return render(
+        request,
+        "console/roster.html",
+        {
+            "team": team,
+            "event": event,
+            "entries": entries,
+            "results": results,
+            "q": q,
+            "is_team_event": event.entry_kind == EntryKind.TEAM,
+            "failed": failed if general_error else None,
+        },
+    )
+
+
+def _why_not(team, event, player, in_event) -> str:
+    """A hint shown before adding; services.add_player still enforces every rule."""
+    if in_event.get(player.pk) == team.pk:
+        return "On this roster"
+    if player.pk in in_event:
+        return "Already in this event"
+    if player.department_id != team.department_id:
+        return "Other department"
+    if player.gender != event.gender:
+        return f"{player.get_gender_display()}'s category"
+    if not player.eligibility_confirmed:
+        return "Eligibility not confirmed"
+    return ""
