@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{# Console shell: sidebar (stacked on top on phones) + page area. Pages fill {% block page %}. #}
+{% block body %}
+{% with current=request.resolver_match.url_name %}
+<div class="flex-1 lg:grid lg:grid-cols-[16rem_1fr]">
+  <aside class="flex flex-col gap-5 border-b border-outline bg-surface p-4 lg:sticky lg:top-0 lg:h-dvh lg:overflow-y-auto lg:border-r lg:border-b-0">
+    <div class="flex items-center justify-between gap-3">
+      <a href="{% url 'console:dashboard' %}" class="flex items-center gap-2.5 font-display text-xl font-extrabold text-text no-underline">
+        <span class="grid size-8 place-items-center rounded-lg bg-primary text-base text-on-primary shadow-[inset_0_-4px_0_var(--c-accent)]" aria-hidden="true">S</span>
+        SPORTEC
+      </a>
+      {% include "partials/_theme_toggle.html" %}
+    </div>
+
+    <nav aria-label="Console" class="grid gap-1">
+      <a href="{% url 'console:dashboard' %}" class="nav-link" {% if current == "dashboard" %}aria-current="page"{% endif %}>Dashboard</a>
+      {% block nav_extra %}{% endblock %}
+      <p class="eyebrow mt-4 px-3">{% if user.is_college_admin %}Events{% else %}My events{% endif %}</p>
+      {% for event in nav_events %}
+        <span class="nav-link text-muted">{{ event }}</span>
+      {% empty %}
+        <p class="px-3 text-sm text-muted">No events assigned yet.</p>
+      {% endfor %}
+    </nav>
+
+    <div class="mt-auto grid gap-1 border-t border-outline pt-4 text-sm">
+      <p class="px-3 text-muted">{{ user.full_name }} · {% if user.is_college_admin %}College Admin{% else %}Sport Admin{% endif %}</p>
+      {% if user.is_college_admin %}<a href="/django-admin/" class="nav-link">Settings (Django admin)</a>{% endif %}
+      <a href="/" class="nav-link">View public site</a>
+      <a href="{% url 'password_change' %}" class="nav-link">Change password</a>
+      <form method="post" action="{% url 'logout' %}">
+        {% csrf_token %}
+        <button type="submit" class="nav-link w-full text-left text-error">Log out</button>
+      </form>
+    </div>
+  </aside>
+
+  <main id="main" class="min-w-0 p-4 sm:p-8" tabindex="-1">
+    {% if messages %}
+    <div class="mb-6 grid gap-2" role="status">
+      {% for message in messages %}
+      <p class="rounded-lg border p-3 text-sm {% if message.level_tag == 'error' %}border-error bg-error-cont text-on-error-cont{% else %}border-success bg-success-cont text-on-success-cont{% endif %}">{{ message }}</p>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% block page %}{% endblock %}
+  </main>
+</div>
+{% endwith %}
+{% endblock %}

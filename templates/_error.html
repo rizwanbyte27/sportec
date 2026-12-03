@@ -6,6 +6,10 @@
   <p class="num text-sm text-muted">Error {% block code %}{% endblock %}</p>
   <h1 class="text-4xl font-extrabold">{% block heading %}{% endblock %}</h1>
   <p class="max-w-xl text-lg text-muted">{% block message %}{% endblock %}</p>
+  {% if user.is_authenticated %}
+  <a href="/console/" class="btn-primary mt-2">Back to the console</a>
+  {% else %}
   <a href="/" class="btn-primary mt-2">Back to the home page</a>
+  {% endif %}
 </section>
 {% endblock %}

@@ -35,6 +35,18 @@ def can_manage_event(user, event: Event) -> bool:
     return user.event_assignments.filter(event_id=event.pk).exists()
 
 
+def managed_events(user):
+    """The active events this admin can manage, for menus and the dashboard."""
+    from apps.meet.models import Event  # local import: meet.services imports this module
+
+    events = Event.objects.filter(is_active=True).select_related("sport")
+    if not _is_active_admin(user):
+        return events.none()
+    if user.is_college_admin:
+        return events
+    return events.filter(assignments__user=user)
+
+
 def require_event_permission(user, event: Event) -> None:
     if not can_manage_event(user, event):
         raise PermissionDenied(f"You don't manage {event}.")

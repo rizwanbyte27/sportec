@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{# Centered card used by the login and password pages. #}
+{% block content %}
+<section class="container-page grid place-items-center py-12 sm:py-20">
+  <div class="card w-full max-w-md p-6 sm:p-8">
+    {% block card %}{% endblock %}
+  </div>
+</section>
+{% endblock %}

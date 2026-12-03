@@ -1,0 +1,7 @@
+{# One form field: label, input, help text and errors. Django adds aria-describedby (help text) and aria-invalid (errors) to the input itself. #}
+<div class="grid gap-1.5">
+  <label for="{{ field.id_for_label }}" class="text-sm font-medium">{{ field.label }}</label>
+  {{ field }}
+  {% if field.help_text %}<div id="{{ field.auto_id }}_helptext" class="text-sm text-muted [&_ul]:list-disc [&_ul]:pl-5">{{ field.help_text|safe }}</div>{% endif %}
+  {% for error in field.errors %}<p class="text-sm text-error">{{ error }}</p>{% endfor %}
+</div>
