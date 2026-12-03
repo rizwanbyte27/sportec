@@ -1,0 +1,205 @@
+"""
+How the meet is played: groups, the entries in each group, and matches.
+
+Design: docs/DATABASE.md §3 (competition_*). One-row rules are database CHECKs
+so they hold even if a service has a bug; rules that need other rows (both
+teams in this event and group, draws allowed by the sport) live in
+apps.competition.services. Tables, placements, the championship and medals are
+computed from these facts when read, never stored (ADR 0005).
+
+This app depends on `meet`; `meet` never imports `competition`.
+"""
+
+from django.conf import settings
+from django.db import models
+from django.db.models import F, Q
+
+from apps.meet.models import Event, Team
+
+
+class Group(models.Model):
+    """A pool in an event's group stage, e.g. Group A of Football (Men)."""
+
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="groups")
+    name = models.CharField(max_length=10, help_text="Short label, e.g. A or B.")
+
+    class Meta:
+        ordering = ["event", "name"]
+        constraints = [
+            models.UniqueConstraint(fields=["event", "name"], name="competition_group_unique_name")
+        ]
+
+    def __str__(self) -> str:
+        return f"Group {self.name} – {self.event}"
+
+
+class GroupEntry(models.Model):
+    """An entry placed in a group. A team is in at most one group (one-to-one)."""
+
+    group = models.ForeignKey(Group, on_delete=models.CASCADE, related_name="entries")
+    team = models.OneToOneField(Team, on_delete=models.CASCADE, related_name="group_entry")
+
+    class Meta:
+        verbose_name_plural = "group entries"
+
+    def __str__(self) -> str:
+        return f"{self.team.label} in Group {self.group.name}"
+
+
+# Choices at module level so Meta.constraints can use them (see apps/meet/models.py).
+class Stage(models.TextChoices):
+    GROUP = "GROUP", "Group stage"
+    LEAGUE = "LEAGUE", "League"
+    R16 = "R16", "Round of 16"
+    QF = "QF", "Quarter-final"
+    SF = "SF", "Semi-final"
+    FINAL = "FINAL", "Final"
+
+
+DRAWABLE_STAGES = [Stage.GROUP, Stage.LEAGUE]  # a table decides; knockouts need a winner (BR-07)
+
+
+class Status(models.TextChoices):
+    SCHEDULED = "SCHEDULED", "Scheduled"
+    LIVE = "LIVE", "Live"
+    COMPLETED = "COMPLETED", "Completed"
+
+
+class ResultType(models.TextChoices):
+    """BR-27: a walkover or disqualification records the winner without a score."""
+
+    PLAYED = "PLAYED", "Played"
+    WALKOVER = "WALKOVER", "Walkover"
+    DISQUALIFIED = "DISQUALIFIED", "Disqualification"
+
+
+class DecidedBy(models.TextChoices):
+    """BR-29: how a drawn knockout produced its winner."""
+
+    NONE = "", "Normal time"
+    PENALTIES = "PENALTIES", "Penalty shoot-out"
+    EXTRA_TIME = "EXTRA_TIME", "Extra time"
+    SUPER_OVER = "SUPER_OVER", "Super over"
+    ARMAGEDDON = "ARMAGEDDON", "Armageddon game"
+
+
+class Match(models.Model):
+    """
+    A fixture between two entries of one event, with its live and final score.
+
+    `home_score`/`away_score` mean what the sport's `score_label` says (goals,
+    sets, runs…). In Football, Kabaddi and Cricket they are a cached sum of the
+    match's player events (BR-20, Sprint 3b).
+    """
+
+    Stage = Stage
+    Status = Status
+    ResultType = ResultType
+    DecidedBy = DecidedBy
+
+    event = models.ForeignKey(Event, on_delete=models.PROTECT, related_name="matches")
+    stage = models.CharField(max_length=6, choices=Stage.choices)
+    group = models.ForeignKey(
+        Group, on_delete=models.PROTECT, null=True, blank=True, related_name="matches"
+    )
+    home_team = models.ForeignKey(Team, on_delete=models.PROTECT, related_name="home_matches")
+    away_team = models.ForeignKey(Team, on_delete=models.PROTECT, related_name="away_matches")
+    scheduled_at = models.DateTimeField(null=True, blank=True)
+    venue = models.CharField(max_length=80, blank=True)
+
+    status = models.CharField(max_length=9, choices=Status.choices, default=Status.SCHEDULED)
+    result_type = models.CharField(
+        max_length=12, choices=ResultType.choices, default=ResultType.PLAYED
+    )
+    decided_by = models.CharField(
+        max_length=10, choices=DecidedBy.choices, blank=True, default=DecidedBy.NONE
+    )
+    home_score = models.PositiveSmallIntegerField(default=0)
+    away_score = models.PositiveSmallIntegerField(default=0)
+    home_wickets = models.PositiveSmallIntegerField(null=True, blank=True)  # cricket only
+    away_wickets = models.PositiveSmallIntegerField(null=True, blank=True)
+    home_penalties = models.PositiveSmallIntegerField(null=True, blank=True)  # football KO
+    away_penalties = models.PositiveSmallIntegerField(null=True, blank=True)
+    winner = models.ForeignKey(
+        Team, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    updated_at = models.DateTimeField(auto_now=True)  # also the live poll's "changed since"
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name_plural = "matches"
+        ordering = [F("scheduled_at").asc(nulls_last=True), "pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(stage__in=Stage.values), name="competition_match_stage"
+            ),
+            models.CheckConstraint(
+                condition=Q(status__in=Status.values), name="competition_match_status"
+            ),
+            models.CheckConstraint(
+                condition=Q(result_type__in=ResultType.values), name="competition_match_result_type"
+            ),
+            models.CheckConstraint(
+                condition=Q(decided_by__in=DecidedBy.values), name="competition_match_decided_by"
+            ),
+            # BR-06: two different entries.
+            models.CheckConstraint(
+                condition=~Q(home_team=F("away_team")), name="competition_match_two_teams"
+            ),
+            # Group-stage matches belong to a group; no other stage does.
+            models.CheckConstraint(
+                condition=(Q(stage=Stage.GROUP) & Q(group__isnull=False))
+                | (~Q(stage=Stage.GROUP) & Q(group__isnull=True)),
+                name="competition_match_group_stage",
+            ),
+            # BR-07: a completed knockout match has a winner.
+            models.CheckConstraint(
+                condition=~Q(status=Status.COMPLETED)
+                | Q(stage__in=DRAWABLE_STAGES)
+                | Q(winner__isnull=False),
+                name="competition_match_knockout_winner",
+            ),
+            # A winner only once the match is completed, and only one of its two entries.
+            models.CheckConstraint(
+                condition=Q(winner__isnull=True)
+                | (
+                    Q(status=Status.COMPLETED)
+                    & (Q(winner=F("home_team")) | Q(winner=F("away_team")))
+                ),
+                name="competition_match_winner_plays",
+            ),
+            # BR-27: a walkover or disqualification is a completed match with a winner.
+            models.CheckConstraint(
+                condition=Q(result_type=ResultType.PLAYED)
+                | (Q(status=Status.COMPLETED) & Q(winner__isnull=False)),
+                name="competition_match_walkover_winner",
+            ),
+            models.CheckConstraint(
+                condition=(Q(home_wickets__isnull=True) | Q(home_wickets__lte=10))
+                & (Q(away_wickets__isnull=True) | Q(away_wickets__lte=10)),
+                name="competition_match_wickets_range",
+            ),
+            # Penalties are recorded for both sides or neither.
+            models.CheckConstraint(
+                condition=Q(home_penalties__isnull=True, away_penalties__isnull=True)
+                | Q(home_penalties__isnull=False, away_penalties__isnull=False),
+                name="competition_match_penalties_pair",
+            ),
+        ]
+        indexes = [
+            # DATABASE.md §6, each tied to a real query.
+            models.Index(fields=["status", "updated_at"], name="competition_match_live_poll"),
+            models.Index(fields=["event", "stage"], name="competition_match_event_stage"),
+            models.Index(fields=["scheduled_at"], name="competition_match_upcoming"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.home_team.label} v {self.away_team.label} – {self.event}"
+
+    @property
+    def is_knockout(self) -> bool:
+        return self.stage not in DRAWABLE_STAGES
