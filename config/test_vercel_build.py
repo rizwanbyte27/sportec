@@ -22,11 +22,14 @@ def test_production_build_passes_when_fully_migrated(capsys):
 
 
 def test_production_build_fails_and_names_the_missing_migration(capsys):
-    # Pretend production never ran this one (rolled back after the test).
-    MigrationRecorder.Migration.objects.filter(app="competition", name="0001_initial").delete()
+    # Pretend production never ran competition's newest migration (rolled back
+    # after the test). The newest, so this keeps working as migrations are added.
+    newest = MigrationRecorder.Migration.objects.filter(app="competition").latest("name")
+    newest.delete()
+    missing = f"competition.{newest.name}"
 
-    assert vercel_build.pending_migrations() == ["competition.0001_initial"]
+    assert vercel_build.pending_migrations() == [missing]
     assert vercel_build.main({"VERCEL_ENV": "production"}) == 1
     out = capsys.readouterr().out
-    assert "- competition.0001_initial" in out
+    assert f"- {missing}" in out
     assert "Redeploy" in out
