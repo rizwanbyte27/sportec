@@ -1,0 +1,18 @@
+{# Event title and the Entries · Groups · Fixtures tabs, shared by the event pages. #}
+<nav aria-label="Breadcrumb" class="text-sm text-muted"><a href="{% url 'console:dashboard' %}">Dashboard</a> › {{ event }}</nav>
+<h1 class="mt-1 text-3xl font-extrabold sm:text-4xl">{{ event }}</h1>
+<p class="mt-1 text-muted">
+  {{ event.get_entry_kind_display }} · {{ event.get_format_display }} ·
+  {% if event.entry_kind == "TEAM" %}squad {{ event.squad_min }}–{{ event.squad_max }} · one team per department
+  {% else %}up to {{ event.max_entries_per_department }} entries per department{% endif %}
+  {% if not event.is_active %} · <strong>not held this year</strong>{% endif %}
+</p>
+<nav aria-label="Event sections" class="mt-4 flex gap-1 overflow-x-auto border-b border-outline">
+  {% with here=request.resolver_match.url_name %}
+  <a href="{% url 'console:event_workspace' event.pk %}" class="tab" {% if here == "event_workspace" %}aria-current="page"{% endif %}>Entries</a>
+  {% if event.format == "GROUPS_KNOCKOUT" %}
+  <a href="{% url 'console:event_groups' event.pk %}" class="tab" {% if here == "event_groups" %}aria-current="page"{% endif %}>Groups</a>
+  {% endif %}
+  <a href="{% url 'console:event_fixtures' event.pk %}" class="tab" {% if here == "event_fixtures" %}aria-current="page"{% endif %}>Fixtures</a>
+  {% endwith %}
+</nav>

@@ -50,6 +50,22 @@ Statuses: Not Started / In Progress / Blocked / Completed
 | P5-04 | `accounts`: EventAssignment + `can_manage_event()` | High | Completed | P5-02 | Services refuse a Sport Admin outside assigned events (`PermissionDenied` → 403); 161 tests pass (rizwanbyte27/sportec#7); migrated on Neon |
 | P5-05 | Admin login + console: departments, teams, players, roster editor | High | Completed | P5-03, P5-04 | A College Admin sets up a full event's teams in the browser; Sport Admin gets 403 outside own events (tests); 241 tests pass (rizwanbyte27/sportec#8); phone layout fixed in a follow-up |
 
+## Phase 5 — Implementation, Sprint 3 (Dec 4–13)
+
+Re-planned 2026-12-03: Sprint 2 finished 4 days early. Player events move forward to sit with live scoring, because Football, Kabaddi and Cricket scores change only through events (BR-20).
+
+| ID | Task | Priority | Status | Depends on | Validation criteria |
+|---|---|---|---|---|---|
+| P5-06 | `competition` models: Group, GroupEntry, Match (+ constraints, migration) | High | Completed | P5-05 | DB refuses home = away, a group match without a group, a completed knockout without a winner, a winner outside the match (tests) |
+| P5-07 | Groups + fixtures: services and console screens | High | Completed | P5-06 | Both teams from the same event (and group), a group pairing once, stage fits the format (BR-06, BR-26); Sport Admin 403 outside own events. BR-11 moved to P5-09: it needs the group tables |
+| P5-08 | Results: start/finish/correct, walkover/DQ, knockout deciders, manual score controls for sports without events | High | Not Started | P5-07 | Draw refused where the sport disallows it and in knockouts; walkover records a winner without a score (BR-07, BR-27, BR-29) |
+| P5-09 | Computed standings, placements, championship, Mr./Ms. Sportec | High | Not Started | P5-08 | Pure-function tests for every tie-breaker; a corrected result changes the table; only the top N of each group enter the first knockout round (BR-08–11, 14, 15, 26, 28) |
+| P5-10 | Roster lock + team-with-matches delete guard | High | Not Started | P5-08 | Sport Admin refused after the event completes; College Admin override logged (BR-16) |
+| P5-11 | Player events + live scoring | High | Not Started | P5-08 | Score always equals the sum of event effects, incl. undo (recount test); events only while LIVE except corrections (BR-18–23) |
+| P5-12 | HTMX (vendored, checksum-pinned) + live poll endpoint | High | Not Started | P5-11 | `204` when nothing changed since `since`; cacheable 5 s (FR-09) |
+| P5-13 | Public pages: home, sport, event, team, fixtures, live, championship, awards, match timeline | High | Not Started | P5-09, P5-12 | Visitor sees one event end to end; light/dark and 375 px checked |
+| P5-14 | Stat leaderboards | Medium | Not Started | P5-11 | FR-42 tables match hand-counted fixtures (first on the cut list) |
+
 ## Roadmap (MVP complete by 2026-12-20)
 
 18 days. The phases are shortened, not skipped. Tests are written alongside each milestone rather than saved for the end. There is **no buffer**, so any slip triggers the cut list in PRD §10.
@@ -60,10 +76,12 @@ Re-planned 2026-12-02 after PRD v1.4: Sprints 0 and 1 finished on Dec 2 (3 days 
 |---|---|---|---|
 | 0 | ~~Dec 2 – Dec 4~~ **Done Dec 2** | Approve PRD; tech stack + ADRs; DB schema and API spec | Design docs approved |
 | 1 | ~~Dec 5 – Dec 6~~ **Done Dec 2** | Repo, tooling, CI, **Vercel deploy spike** | Empty Django app on Vercel reads from Neon; CI runs tests |
-| 2 | Dec 3 – Dec 7 | **Frontend foundation** (Tailwind build, tokens, base layout, light/dark, error pages); auth + roles; departments, events, stat types, teams, players, rosters (with business-rule tests) | Admin can set up a full event's teams; Sport Admin blocked from other events |
-| 3 | Dec 8 – Dec 13 | Groups, fixtures, results, live scoring + auto-refresh, group tables, knockouts, league tables, walkovers, championship, Mr./Ms. Sportec medals + roster lock; public pages | One event run end to end in staging |
-| 3b | Dec 14 – Dec 16 | **Player events** (record/undo, score kept in sync), match timelines, stat leaderboards | A goal recorded for a player updates score + timeline; undo reverts both |
-| 4 | Dec 17 – Dec 19 | Security review, mobile/dark-mode QA, bug fixes, README | Acceptance criteria 1–6 pass |
+| 2 | ~~Dec 3 – Dec 7~~ **Done Dec 3** | **Frontend foundation** (Tailwind build, tokens, base layout, light/dark, error pages); auth + roles; departments, events, stat types, teams, players, rosters (with business-rule tests) | Admin can set up a full event's teams; Sport Admin blocked from other events |
+| 3a | Dec 4 – Dec 7 | Competition core: groups, fixtures, results, walkovers, standings, knockouts, championship, Mr./Ms. Sportec (P5-06 … P5-10) | One event run end to end in the console |
+| 3b | Dec 8 – Dec 10 | **Live**: player events + live scoring (score kept in sync), 15 s polling, timelines (P5-11, P5-12) | A goal updates score + timeline; undo reverts both |
+| 3c | Dec 11 – Dec 13 | Public pages, stat leaderboards (P5-13, P5-14) | A visitor follows an event end to end |
+| 4 | Dec 14 – Dec 17 | Security review, backups, mobile/dark-mode QA, bug fixes, README | Acceptance criteria 1–6 pass |
+| Buffer | Dec 18 – Dec 19 | Slack for slips; cut list in PRD §10 still applies | — |
 | — | Dec 20 | **MVP complete and deployed** (build only) | Handed to admins, who then enter real data |
 
 ## Decision log
@@ -98,4 +116,5 @@ Re-planned 2026-12-02 after PRD v1.4: Sprints 0 and 1 finished on Dec 2 (3 days 
 | 2026-12-03 | **Real meet data from the organiser:** 9 sports (Table Tennis added); Football men only, Throwball women only, the others separate men's and women's events = 16 events; 8 departments (COMP, AIDS, EXTC, ELEC, MECH, MCT, IT, CIVIL), each with men's and women's teams. Replaces the 8-sport and 9–15-department assumptions. |
 | 2026-12-03 | **P5-04 permissions:** the Django admin stays College Admin only, enforced by a DB check (`is_staff`/`is_superuser` require role COLLEGE_ADMIN) rather than filtering every admin page per event; Sport Admins work only in the console (P5-05). Every write service takes a required keyword `actor` and checks `can_manage_event` first (`confirm_eligibility`: College Admin only, FR-24); `actor` replaces `add_player(added_by=…)`. Checks test `is_active` themselves, so a disabled admin is refused even outside a login request. |
 | 2026-12-03 | **PRD v1.6 (scope):** College-only settings (admin accounts + event assignments, event settings, sport points, meet info + championship points) stay in the Django admin for the MVP; the console gets login, dashboard, departments, players, event workspace and roster editor. Saves ~1 day for Sprint 3. P5-05 uses function-based views and plain forms (Post/Redirect/Get); HTMX arrives with live scoring in Sprint 3. |
+| 2026-12-03 | **Sprint 3 plan approved.** Sprint 2 done 4 days early; dates re-planned with a 2-day buffer (Dec 18–19). Player events move into Sprint 3b with live scoring (BR-20 ties them). Knockout fixtures are **created by hand**; the service checks each team qualified when the first knockout round is created (BR-11). Group membership is a `competition_groupentry` table (`UNIQUE(team)`), so `meet` never imports `competition`. |
 | 2026-12-02 | Design base: the dark-mode Stitch export; its "no fixtures/records" rule is overridden. |

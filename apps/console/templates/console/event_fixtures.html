@@ -1,0 +1,61 @@
+{% extends "console/_layout.html" %}
+{% block title %}Fixtures · {{ event }}{% endblock %}
+{% block page %}
+{% include "console/_event_header.html" %}
+
+<div class="mt-6 grid items-start gap-6 xl:grid-cols-[1fr_22rem]">
+  <section class="card overflow-x-auto">
+    <h2 class="px-5 pt-5 text-2xl">Fixtures</h2>
+    <table class="mt-4 w-full text-left text-sm">
+      <thead class="bg-surface-2"><tr>
+        <th scope="col" class="eyebrow cell">Match</th>
+        <th scope="col" class="eyebrow cell">When</th>
+        <th scope="col" class="eyebrow hidden sm:table-cell cell">Venue</th>
+        <th scope="col" class="cell"><span class="sr-only">Actions</span></th>
+      </tr></thead>
+      <tbody>
+      {% for match in matches %}
+        <tr class="border-t border-outline">
+          <th scope="row" class="cell">
+            <span class="whitespace-nowrap"><span class="dept">{{ match.home_team.label }}</span> v <span class="dept">{{ match.away_team.label }}</span></span>
+            <span class="mt-1 block text-xs font-normal text-muted">{% if match.group %}Group {{ match.group.name }}{% else %}{{ match.get_stage_display }}{% endif %}{% if match.status != "SCHEDULED" %} · {{ match.get_status_display }}{% endif %}</span>
+          </th>
+          <td class="num cell whitespace-nowrap">{{ match.scheduled_at|date:"D j M, H:i"|default:"Not fixed" }}</td>
+          <td class="hidden sm:table-cell cell">{{ match.venue|default:"–" }}</td>
+          <td class="cell">
+            {% if match.status == "SCHEDULED" %}
+            <div class="flex flex-wrap justify-end gap-2">
+              <a href="{% url 'console:match_edit' match.pk %}" class="btn-ghost min-h-9 px-3 text-sm">Edit<span class="sr-only"> {{ match.home_team.label }} v {{ match.away_team.label }}</span></a>
+              <form method="post" action="{% url 'console:match_delete' match.pk %}" onsubmit="return confirm('Delete {{ match.home_team.label|escapejs }} v {{ match.away_team.label|escapejs }}?');">
+                {% csrf_token %}
+                <button type="submit" class="btn-ghost min-h-9 px-3 text-sm text-error">Delete<span class="sr-only"> {{ match.home_team.label }} v {{ match.away_team.label }}</span></button>
+              </form>
+            </div>
+            {% endif %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="4" class="px-5 py-6 text-muted">No fixtures yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card order-first p-5 xl:order-none">
+    <h2 class="text-2xl">Add a fixture</h2>
+    <form method="post" action="{% url 'console:match_add' event.pk %}" class="mt-4 grid gap-4" novalidate>
+      {% csrf_token %}
+      {% include "partials/_form_errors.html" %}
+      {% with field=form.stage %}{% include "partials/_field.html" %}{% endwith %}
+      {% if form.group %}{% with field=form.group %}{% include "partials/_field.html" %}{% endwith %}{% endif %}
+      <div class="grid grid-cols-2 gap-3">
+        {% with field=form.home_team %}{% include "partials/_field.html" %}{% endwith %}
+        {% with field=form.away_team %}{% include "partials/_field.html" %}{% endwith %}
+      </div>
+      {% with field=form.scheduled_at %}{% include "partials/_field.html" %}{% endwith %}
+      {% with field=form.venue %}{% include "partials/_field.html" %}{% endwith %}
+      <button type="submit" class="btn-primary">Add fixture</button>
+    </form>
+  </section>
+</div>
+{% endblock %}
