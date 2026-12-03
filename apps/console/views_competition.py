@@ -5,16 +5,21 @@ Same pattern as views.py: check the event permission so GET pages 403 too,
 validate a form, call a competition service with actor=request.user, redirect.
 """
 
+import uuid
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils.http import urlencode
 from django.views.decorators.http import require_POST
 
 from apps.accounts.permissions import require_event_permission
-from apps.competition import results, services, standings
-from apps.competition.models import Group, Match
-from apps.meet.models import Event, Format
+from apps.competition import events, results, services, standings
+from apps.competition.models import Group, Match, PlayerEvent
+from apps.meet.models import Event, Format, Player, StatType, Team
 
 from .forms import (
     DeciderForm,
@@ -289,6 +294,7 @@ def match_score(request, pk):
     """The phone screen for one match: start, score, finish, walkover."""
     match = _match_or_404(request, pk)
     decider = results.decider_for(match)
+    by_events = results.scores_by_events(match.event.sport)
     return render(
         request,
         "console/match_score.html",
@@ -296,7 +302,9 @@ def match_score(request, pk):
             "match": match,
             "event": match.event,
             "sport": match.event.sport,
-            "manual_score": not results.scores_by_events(match.event.sport),
+            "manual_score": not by_events,
+            "event_columns": _event_columns(match) if by_events else None,
+            "timeline": _timeline(match) if by_events else None,
             "decider_label": match.DecidedBy(decider).label if decider else "",
             "show_tiebreak": decider in results.SCORED_DECIDERS and results.needs_decider(match),
             "pick_winner": results.winner_is_picked(match),
@@ -415,3 +423,194 @@ def match_result(request, pk):
         "console/match_result.html",
         {"match": match, "event": match.event, "form": form},
     )
+
+
+# ── Player events and live scoring (P5-11b, API_SPEC §5.5) ───────────────────
+# Each button sits under the team whose score it changes (an own goal under the
+# team that gains it, a wicket under the batting side); the event itself is
+# recorded for the player's team, and part A's effect rules do the rest.
+
+
+def _other(match, team):
+    return match.away_team if team.pk == match.home_team_id else match.home_team
+
+
+def _event_columns(match) -> list[dict]:
+    """For each side: its score buttons and its 'more stats' buttons."""
+    columns = []
+    for team in (match.home_team, match.away_team):
+        scoring, more = [], []
+        for stat_type in match.event.sport.stat_types.all():
+            opponent_effect = stat_type.effect_side == StatType.EffectSide.OPPONENT
+            recorded_for = _other(match, team) if opponent_effect else team
+            label = stat_type.label + (f" · by {recorded_for.label}" if opponent_effect else "")
+            button = {
+                "stat_type": stat_type,
+                "team": recorded_for,
+                "label": label,
+                # Team runs and extras need no player: one tap per value, each
+                # form with its own one-time key so a double tap counts once.
+                "values": [
+                    (value, uuid.uuid4())
+                    for value in range(stat_type.value_min, stat_type.value_max + 1)
+                ]
+                if stat_type.player_rule == StatType.PlayerRule.NONE
+                else None,
+            }
+            (scoring if stat_type.changes_score else more).append(button)
+        columns.append({"team": team, "scoring": scoring, "more": more})
+    return columns
+
+
+def _timeline(match) -> list[dict]:
+    rows = match.events.select_related(
+        "stat_type", "player", "team__department", "team__event"
+    ).order_by("-created_at", "-pk")
+    return [{"event": event, "text": events.describe(event)} for event in rows]
+
+
+def _picked_event_parts(match, team_id, stat_type_id) -> tuple[Team, StatType]:
+    """The team and stat type a request names; 404 unless they fit this match."""
+    teams = {str(match.home_team_id): match.home_team, str(match.away_team_id): match.away_team}
+    team = teams.get(str(team_id))
+    if team is None or not str(stat_type_id).isdigit():
+        raise Http404("No such team or event type in this match.")
+    stat_type = get_object_or_404(StatType, pk=stat_type_id, sport=match.event.sport)
+    return team, stat_type
+
+
+@login_required
+def event_new(request, pk):
+    """The player picker for one event type and team (FR-32)."""
+    match = _match_or_404(request, pk)
+    team, stat_type = _picked_event_parts(
+        match, request.GET.get("team", ""), request.GET.get("type", "")
+    )
+    if stat_type.player_rule == StatType.PlayerRule.NONE:
+        raise Http404("Team runs and extras are recorded from the match screen.")
+    if match.status == Match.Status.SCHEDULED:
+        messages.error(request, "Start the match before recording events.")
+        return _back_to_match(match)
+    if match.result_type != Match.ResultType.PLAYED:
+        messages.error(
+            request, f"This match was a {match.get_result_type_display().lower()}: no events."
+        )
+        return _back_to_match(match)
+
+    change = events.effect(match, stat_type, team.pk, 1)
+    gains = None
+    if change:
+        gains = match.home_team if change[0].startswith("home") else match.away_team
+    roster = team.roster.select_related("player").order_by("jersey_number", "player__full_name")
+    return render(
+        request,
+        "console/event_new.html",
+        {
+            "match": match,
+            "event": match.event,
+            "stat_type": stat_type,
+            "team": team,
+            "gains": gains,
+            "roster": roster,
+            "optional": stat_type.player_rule == StatType.PlayerRule.OPTIONAL,
+            "is_runs": stat_type.code == events.RUNS,
+            "multiplier": [n for n in range(stat_type.value_min, stat_type.value_max + 1)]
+            if stat_type.value_max > 1 and stat_type.code != events.RUNS
+            else None,
+            "time_field": "over_number" if match.event.sport.uses_wickets else "minute",
+            "request_key": uuid.uuid4(),
+        },
+    )
+
+
+def _uuid_or_none(raw: str):
+    try:
+        return uuid.UUID(raw)
+    except TypeError, ValueError:
+        return None
+
+
+def _int_or_none(raw: str) -> int | None:
+    raw = (raw or "").strip()
+    return int(raw) if raw.isdigit() else None
+
+
+@login_required
+@require_POST
+def event_record(request, pk):
+    """Record one player event; errors come back as a message (FR-32, FR-33)."""
+    match = _match_or_404(request, pk)
+    team, stat_type = _picked_event_parts(
+        match, request.POST.get("team", ""), request.POST.get("stat_type", "")
+    )
+    raw_player = request.POST.get("player", "none")
+    player = None
+    if raw_player != "none":
+        if not raw_player.isdigit():
+            raise Http404("No such player.")
+        player = get_object_or_404(Player, pk=raw_player)
+    value = _int_or_none(request.POST.get("value", "")) if "value" in request.POST else 1
+    was_completed = match.status == Match.Status.COMPLETED
+    try:
+        if value is None:
+            raise ValidationError({"value": "Enter a number."})
+        recorded = events.record_event(
+            actor=request.user,
+            match=match,
+            stat_type=stat_type,
+            team=team,
+            player=player,
+            value=value,
+            minute=_int_or_none(request.POST.get("minute", "")),
+            over_number=_int_or_none(request.POST.get("over_number", "")),
+            request_key=_uuid_or_none(request.POST.get("request_key", "")),
+        )
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+        if stat_type.player_rule == StatType.PlayerRule.NONE:
+            return _back_to_match(match)
+        query = urlencode({"team": team.pk, "type": stat_type.pk})
+        return redirect(f"{reverse('console:event_new', args=[match.pk])}?{query}")
+    if recorded.already_recorded:  # a double tap or a resubmitted form
+        messages.info(request, f"Already recorded: {events.describe(recorded)}.")
+    else:
+        messages.success(request, f"Recorded: {events.describe(recorded)}.")
+        _say_if_reopened(request, match, was_completed)
+    return _back_to_match(match)
+
+
+@login_required
+@require_POST
+def event_undo(request, pk):
+    """Undo or delete one player event (FR-32, FR-33)."""
+    event = (
+        PlayerEvent.objects.select_related(
+            "match", "stat_type", "player", "team__department", "team__event"
+        )
+        .filter(pk=pk)
+        .first()
+    )
+    if event is None:  # a double tap on Undo: the first tap already removed it
+        match_id = request.POST.get("match", "")
+        if not match_id.isdigit():
+            raise Http404("No such player event.")
+        match = _match_or_404(request, match_id)
+        messages.info(request, "Already removed.")
+        return _back_to_match(match)
+    match = _match_or_404(request, event.match_id)
+    was_completed = match.status == Match.Status.COMPLETED
+    text = events.describe(event)
+    _run_or_message(
+        request,
+        lambda: events.delete_event(actor=request.user, event=event),
+        f"Removed: {text}.",
+    )
+    _say_if_reopened(request, match, was_completed)
+    return _back_to_match(match)
+
+
+def _say_if_reopened(request, match, was_completed: bool) -> None:
+    """A correction that left a knockout level sent the match back to live."""
+    match.refresh_from_db(fields=["status"])
+    if was_completed and match.status == Match.Status.LIVE:
+        messages.warning(request, events.reopened_for_decider(match))

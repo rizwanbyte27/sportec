@@ -75,6 +75,31 @@ def _apply(match: Match, change, sign: int) -> None:
     setattr(match, column, new_value)
 
 
+def describe(event: PlayerEvent) -> str:
+    """One timeline line (FR-41): "23' · Goal · Rohan (COMP)", "Over 14 · Team runs +2 (IT)"."""
+    stat_type = event.stat_type
+    what = stat_type.label
+    if event.is_runs:
+        what += f" {event.value}"
+    elif stat_type.player_rule == StatType.PlayerRule.NONE:
+        what += f" +{stat_type.effect_amount * event.value}"
+    elif event.value > 1:
+        what += f" ×{event.value}"  # a kabaddi raid ×3
+    if event.minute is not None:
+        when = f"{event.minute}'"
+    elif event.over_number is not None:
+        when = f"Over {event.over_number}"
+    else:
+        when = ""
+    if event.player is not None:
+        who = f"{event.player.full_name} ({event.team.label})"
+    elif stat_type.player_rule == StatType.PlayerRule.NONE:
+        who = f"({event.team.label})"
+    else:
+        who = f"not recorded ({event.team.label})"
+    return " · ".join(part for part in (when, what, who) if part)
+
+
 # ── Shared checks ─────────────────────────────────────────────────────────
 
 
@@ -122,9 +147,21 @@ def record_event(
     value: int = 1,
     minute: int | None = None,
     over_number: int | None = None,
+    request_key=None,
 ) -> PlayerEvent:
-    """FR-32 (live) and FR-33 (correction): record one player event."""
+    """
+    FR-32 (live) and FR-33 (correction): record one player event.
+
+    `request_key` makes a resubmitted form harmless: if an event with that key
+    exists, it is returned unchanged with `already_recorded = True`. The match
+    row lock below makes a second, simultaneous request wait and then see it.
+    """
     match = _locked(match, actor)
+    if request_key is not None:
+        existing = PlayerEvent.objects.filter(request_key=request_key).first()
+        if existing is not None:
+            existing.already_recorded = True
+            return existing
     _require_open_for_events(match)
 
     errors: dict[str, str] = {}
@@ -163,6 +200,7 @@ def record_event(
             existing.value, existing.over_number = value, over_number
             existing.created_by = actor
             existing.save(update_fields=["value", "over_number", "created_by"])
+            existing.already_recorded = False
             return existing  # stat only: no score change
 
     old_winner = match.winner
@@ -177,6 +215,7 @@ def record_event(
         minute=minute,
         over_number=over_number,
         is_runs=is_runs,
+        request_key=request_key,
         created_by=actor,
     )
     if change:
@@ -184,6 +223,7 @@ def record_event(
         match.updated_by = actor
         match.save()
         _after_save(match)
+    event.already_recorded = False
     return event
 
 
