@@ -14,9 +14,14 @@ services hold the rules). Every function:
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.db.models import ProtectedError
 from django.utils import timezone
 
-from apps.accounts.permissions import require_college_admin, require_event_permission
+from apps.accounts.permissions import (
+    require_admin,
+    require_college_admin,
+    require_event_permission,
+)
 from apps.meet.models import Department, Event, Player, RosterEntry, Team
 from apps.meet.rules import check_roster_entry, check_team
 
@@ -47,6 +52,13 @@ def create_team(*, actor, event: Event, department: Department) -> Team:
             }
         ) from exc
     return team
+
+
+@transaction.atomic
+def delete_team(*, actor, team: Team) -> None:
+    """Withdraw an entry; its roster rows go with it. (Blocked once it has matches: Sprint 3.)"""
+    require_event_permission(actor, team.event)
+    team.delete()
 
 
 @transaction.atomic
@@ -105,3 +117,90 @@ def confirm_eligibility(*, actor, player: Player) -> Player:
         ]
     )
     return player
+
+
+# ── Departments (FR-20, College Admin only) ──────────────────────────────────
+
+
+def _save_department(department: Department, name: str, short_code: str) -> Department:
+    department.name = name.strip()
+    department.short_code = short_code.strip().upper()
+    department.full_clean()  # name unique (any case), code format and uniqueness
+    department.save()
+    return department
+
+
+@transaction.atomic
+def create_department(*, actor, name: str, short_code: str) -> Department:
+    require_college_admin(actor)
+    return _save_department(Department(), name, short_code)
+
+
+@transaction.atomic
+def rename_department(*, actor, department: Department, name: str, short_code: str) -> Department:
+    require_college_admin(actor)
+    return _save_department(department, name, short_code)
+
+
+@transaction.atomic
+def delete_department(*, actor, department: Department) -> None:
+    """Blocked while the department has teams or players (PROTECT foreign keys)."""
+    require_college_admin(actor)
+    try:
+        department.delete()
+    except ProtectedError as exc:
+        raise ValidationError(
+            f"{department.short_code} still has teams or players. Remove them first."
+        ) from exc
+
+
+# ── Players (FR-23 any admin creates; FR-24 College Admin edits/deletes) ─────
+
+PLAYER_FIELDS = ("full_name", "roll_number", "department", "gender", "year")
+
+
+def _apply_player_fields(player: Player, data: dict) -> Player:
+    for field in PLAYER_FIELDS:
+        setattr(player, field, data[field])
+    player.full_name = player.full_name.strip()
+    player.roll_number = player.roll_number.strip().upper()  # stored in capitals (BR-13)
+    player.full_clean()
+    player.save()
+    return player
+
+
+@transaction.atomic
+def create_player(*, actor, data: dict) -> Player:
+    """A new player starts unconfirmed: a College Admin confirms eligibility (BR-25)."""
+    require_admin(actor)
+    return _apply_player_fields(Player(), data)
+
+
+@transaction.atomic
+def update_player(*, actor, player: Player, data: dict) -> Player:
+    """Department and gender are frozen while the player is on a roster (BR-02, BR-03)."""
+    require_college_admin(actor)
+    player = Player.objects.select_for_update().get(pk=player.pk)
+    if player.roster_entries.exists():
+        changed = [f for f in ("department", "gender") if data[f] != getattr(player, f)]
+        if changed:
+            raise ValidationError(
+                {
+                    field: f"{player.full_name} is on a roster, so their {field} can't change. "
+                    "Remove them from their rosters first."
+                    for field in changed
+                }
+            )
+    return _apply_player_fields(player, data)
+
+
+@transaction.atomic
+def delete_player(*, actor, player: Player) -> None:
+    """Blocked while the player is on any roster (PROTECT foreign key)."""
+    require_college_admin(actor)
+    try:
+        player.delete()
+    except ProtectedError as exc:
+        raise ValidationError(
+            f"{player.full_name} is on a roster. Remove them from it first."
+        ) from exc

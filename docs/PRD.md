@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Approved v1.5** (2026-12-02) — v1.1 adds per-sport points, penalties and meet info; v1.2 adds live scores (polling) and defers the player page; v1.3 adds Mr./Ms. Sportec medal leaderboards and roster lock; v1.4 adds per-player match events and stat leaderboards; **v1.5 applies the Sportec 2026 rulebook** (18 events, singles/doubles entries, formats, squad sizes, winner/runner-up points, no 3rd place) |
+| **Status** | **Approved v1.6** (2026-12-03) — v1.1 adds per-sport points, penalties and meet info; v1.2 adds live scores (polling) and defers the player page; v1.3 adds Mr./Ms. Sportec medal leaderboards and roster lock; v1.4 adds per-player match events and stat leaderboards; v1.5 applies the Sportec 2026 rulebook (18 events, singles/doubles entries, formats, squad sizes, winner/runner-up points, no 3rd place); **v1.6 serves four College-only settings (FR-13, FR-21, FR-29–31) from the Django admin instead of console screens** |
 | **Phase** | 1 — Idea validation & requirements |
 | **Last updated** | 2026-12-02 |
 
@@ -186,6 +186,7 @@ One branded portal for the whole meet: **every sport, both genders, groups → k
 - Mr./Ms. Sportec (FR-40, BR-14–16) was added in v1.3 at an estimated ~0.5 day, because it reuses the placement logic the championship already needs. It is absorbed into Sprint 3 with no further cut; if Sprint 3 slips, the cut list below applies.
 - Player events and stat leaderboards (FR-32, FR-33, FR-41, FR-42, BR-18–22) were added in v1.4 at an estimated **2.5–3.5 days**, plus ~0.5 day for per-batter runs and the cricket leaderboards (BR-23). This uses up the 3-day lead Sprint 1 built; the schedule now has **no buffer**. Feasible because each sport has 1–2 Sport Admins (one keeps the score, one records stats); when one admin runs a match alone, they record scoring events and skip tackles.
 - Cut order if the schedule slips: visual polish → remaining filters → stat leaderboards (FR-42; events and timelines stay) → non-scoring events (assists, saves, tackles, volleyball/throwball stats).
+- **v1.6:** FR-13 (admin accounts and event assignments), FR-21 (event settings), FR-29/FR-31 (meet info, championship points) and FR-30 (sport points) are met through the **Django admin** (`/django-admin/`, College Admin only by DB constraint) instead of dedicated console screens. Only the College Admin uses them, and they change a handful of times per meet. Saves ~1 day for Sprint 3. Departments (FR-20) and everything Sport Admins use stay in the console.
 - Business rules, permissions and tests are never cut.
 
 ## 11. Constraints & assumptions

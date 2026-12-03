@@ -1,0 +1,63 @@
+{% extends "console/_layout.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block page %}
+<header>
+  <h1 class="text-4xl font-extrabold">Welcome, {{ user.full_name }}</h1>
+  <p class="mt-1 text-muted">
+    {% if user.is_college_admin %}College Admin · you manage every event
+    {% else %}Sport Admin · you manage {{ rows|length }} event{{ rows|length|pluralize }}{% endif %}
+  </p>
+</header>
+
+<section class="mt-6 grid gap-4 sm:grid-cols-3" aria-label="Summary">
+  <div class="card p-5"><p class="text-sm text-muted">Events</p><p class="num mt-1 text-4xl">{{ rows|length }}</p></div>
+  <div class="card p-5"><p class="text-sm text-muted">Teams entered</p><p class="num mt-1 text-4xl">{{ team_count }}</p></div>
+  <div class="card p-5"><p class="text-sm text-muted">Rosters below minimum</p><p class="num mt-1 text-4xl {% if incomplete %}text-accent{% endif %}">{{ incomplete|length }}</p></div>
+</section>
+
+{% if rows %}
+<section class="card mt-6 overflow-x-auto">
+  <h2 class="px-5 pt-5 text-2xl">{% if user.is_college_admin %}Events{% else %}My events{% endif %}</h2>
+  <table class="mt-4 w-full text-left text-sm">
+    <thead class="bg-surface-2"><tr>
+      <th scope="col" class="eyebrow px-5 py-3">Event</th>
+      <th scope="col" class="eyebrow px-5 py-3">Entry</th>
+      <th scope="col" class="eyebrow px-5 py-3">Squad</th>
+      <th scope="col" class="eyebrow px-5 py-3">Teams</th>
+      <th scope="col" class="eyebrow px-5 py-3">Below minimum</th>
+    </tr></thead>
+    <tbody>
+    {% for row in rows %}
+      <tr class="border-t border-outline">
+        <th scope="row" class="px-5 py-3 font-medium"><a href="{% url 'console:event_workspace' row.event.pk %}">{{ row.event }}</a></th>
+        <td class="px-5 py-3">{{ row.event.get_entry_kind_display }}</td>
+        <td class="num px-5 py-3">{{ row.event.squad_min }}–{{ row.event.squad_max }}</td>
+        <td class="num px-5 py-3">{{ row.teams }}</td>
+        <td class="num px-5 py-3">{% if row.incomplete %}<span class="badge bg-warning-cont text-on-warning-cont">{{ row.incomplete }}</span>{% else %}0{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% else %}
+<section class="card mt-6 p-6">
+  <h2 class="text-2xl">No events assigned yet</h2>
+  <p class="mt-2 text-muted">Ask the College Admin to assign you the events you run. Until then you can't change any event's teams or results.</p>
+</section>
+{% endif %}
+
+{% if incomplete %}
+<section class="card mt-6 overflow-x-auto">
+  <h2 class="px-5 pt-5 text-2xl">Rosters needing attention</h2>
+  <ul class="mt-4">
+  {% for team in incomplete %}
+    <li class="flex flex-wrap items-center gap-3 border-t border-outline px-5 py-3 text-sm">
+      <span class="dept">{{ team.label }}</span>
+      <span class="font-medium">{{ team.event }}</span>
+      <span class="text-muted">{{ team.players }} player{{ team.players|pluralize }} · needs at least {{ team.event.squad_min }}</span>
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

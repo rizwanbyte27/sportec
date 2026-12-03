@@ -1,0 +1,89 @@
+{% extends "console/_layout.html" %}
+{% block title %}Roster · {{ team.label }} · {{ event }}{% endblock %}
+{% block page %}
+<nav aria-label="Breadcrumb" class="text-sm text-muted"><a href="{% url 'console:event_workspace' event.pk %}">{{ event }}</a> › {{ team.label }}</nav>
+<h1 class="mt-1 flex flex-wrap items-center gap-3 text-4xl font-extrabold">Roster <span class="dept text-base">{{ team.label }}</span> {{ team.department.name }}</h1>
+<p class="mt-1 text-muted">{{ event }} · {{ entries|length }} of {{ event.squad_max }} player{{ event.squad_max|pluralize }}{% if entries|length < event.squad_min %} · needs at least {{ event.squad_min }}{% endif %}</p>
+
+<div class="mt-6 grid items-start gap-6 xl:grid-cols-[1fr_26rem]">
+  <section class="card overflow-x-auto">
+    <div class="flex flex-wrap items-baseline justify-between gap-2 px-5 pt-5">
+      <h2 class="text-2xl">Players</h2>
+      <p class="text-sm text-muted">Only {{ team.department.short_code }} students, {{ event.get_gender_display|lower }}'s category</p>
+    </div>
+    <table class="mt-4 w-full text-left text-sm">
+      <thead class="bg-surface-2"><tr>
+        {% if is_team_event %}<th scope="col" class="eyebrow px-5 py-3">Jersey</th>{% endif %}
+        <th scope="col" class="eyebrow px-5 py-3">Player</th>
+        <th scope="col" class="eyebrow px-5 py-3">Roll no.</th>
+        <th scope="col" class="eyebrow px-5 py-3">Year</th>
+        <th scope="col" class="px-5 py-3"><span class="sr-only">Actions</span></th>
+      </tr></thead>
+      <tbody>
+      {% for entry in entries %}
+        <tr class="border-t border-outline">
+          {% if is_team_event %}<td class="num px-5 py-3">{{ entry.jersey_number|default:"–" }}</td>{% endif %}
+          <th scope="row" class="px-5 py-3 font-medium">{{ entry.player.full_name }}{% if entry.is_captain %} <span class="badge ml-1 bg-warning-cont text-on-warning-cont">Captain</span>{% endif %}</th>
+          <td class="num px-5 py-3 whitespace-nowrap">{{ entry.player.roll_number }}</td>
+          <td class="px-5 py-3">{{ entry.player.year }}</td>
+          <td class="px-5 py-3 text-right">
+            <form method="post" action="{% url 'console:roster_remove' entry.pk %}">
+              {% csrf_token %}
+              <button type="submit" class="btn-ghost min-h-9 px-3 text-sm text-error">Remove<span class="sr-only"> {{ entry.player.full_name }}</span></button>
+            </form>
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5" class="px-5 py-6 text-muted">No players yet. Add them from the search on the right.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card p-5">
+    <h2 class="text-2xl">Add player</h2>
+    <form method="get" class="mt-4 flex gap-2" role="search">
+      <label for="roster-q" class="sr-only">Search players by name or roll number</label>
+      <input id="roster-q" type="search" name="q" value="{{ q }}" placeholder="Name or roll number">
+      <button type="submit" class="btn-ghost">Search</button>
+    </form>
+    <p class="mt-2 text-sm text-muted">{% if q %}Results for “{{ q }}”.{% else %}{{ team.department.short_code }} {{ event.get_gender_display|lower }} not yet in this event.{% endif %} Players are created once and reused across events.</p>
+
+    {% if failed %}{% with form=failed %}<div class="mt-3">{% include "partials/_form_errors.html" %}</div>{% endwith %}{% endif %}
+
+    <ul class="mt-4 grid gap-3">
+    {% for row in results %}
+      <li class="rounded-lg border border-outline p-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <p><span class="font-medium">{{ row.player.full_name }}</span> <span class="text-sm text-muted">· {{ row.player.department.short_code }} · {{ row.player.year }} · {{ row.player.roll_number }}</span></p>
+          {% if row.blocked %}<span class="badge bg-warning-cont text-on-warning-cont">{{ row.blocked }}</span>
+          {% else %}<span class="badge bg-success-cont text-on-success-cont">Eligible</span>{% endif %}
+        </div>
+        {% if not row.blocked %}
+        <form method="post" action="{% url 'console:roster_add' team.pk %}" class="mt-3 grid gap-3" novalidate>
+          {% csrf_token %}
+          <input type="hidden" name="q" value="{{ q }}">
+          {% with form=row.form %}
+            {{ form.player }}
+            {% include "partials/_form_errors.html" %}
+            {% for error in form.player.errors %}<p class="text-sm text-error">{{ error }}</p>{% endfor %}
+            {% if is_team_event %}
+            <div class="grid grid-cols-[1fr_auto] items-end gap-3">
+              {% with field=form.jersey_number %}{% include "partials/_field.html" %}{% endwith %}
+              <label class="flex min-h-11 items-center gap-2 text-sm font-medium">{{ form.is_captain }} Captain</label>
+            </div>
+            {% for error in form.is_captain.errors %}<p class="text-sm text-error">{{ error }}</p>{% endfor %}
+            {% endif %}
+          {% endwith %}
+          <button type="submit" class="btn-primary">Add {{ row.player.full_name }}</button>
+        </form>
+        {% endif %}
+      </li>
+    {% empty %}
+      <li class="text-sm text-muted">No players found.</li>
+    {% endfor %}
+    </ul>
+    <a href="{% url 'console:player_new' %}" class="btn-ghost mt-4 w-full">Create new player</a>
+  </section>
+</div>
+{% endblock %}

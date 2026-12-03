@@ -1,0 +1,16 @@
+{% extends "accounts/_auth_card.html" %}
+{% block title %}Admin login{% endblock %}
+{% block card %}
+<p class="eyebrow">Admin console</p>
+<h1 class="mt-1 text-3xl font-extrabold">Log in</h1>
+<p class="mt-2 text-muted">For College and Sport Admins. Visitors don't need an account.</p>
+
+<form method="post" class="mt-6 grid gap-4" novalidate>
+  {% csrf_token %}
+  {% include "partials/_form_errors.html" %}
+  {% for field in form %}{% include "partials/_field.html" %}{% endfor %}
+  <input type="hidden" name="next" value="{{ next }}">
+  <button type="submit" class="btn-primary mt-2">Log in</button>
+</form>
+<p class="mt-4 text-sm text-muted">Forgot your password? Ask the College Admin to reset it.</p>
+{% endblock %}
