@@ -320,6 +320,9 @@ Display label is derived: `COMP` in team events, `COMP 2` when a department has 
 ### competition_group
 `event_id` FK → event (CASCADE); `name` varchar(10); **UNIQUE (event_id, name)**.
 
+### competition_groupentry
+`group_id` FK → group (CASCADE); `team_id` FK → team (CASCADE); **UNIQUE (team_id)**: a team is in at most one group. That the team's event equals the group's event is checked in `competition.services` (two tables). A separate table, not `team.group_id`, so the `meet` app never depends on `competition`.
+
 ### competition_match
 | Column | Constraints |
 |---|---|
