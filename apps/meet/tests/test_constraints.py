@@ -99,27 +99,32 @@ def test_invalid_stat_types_are_rejected(football, fields, why):
 # ── Department ────────────────────────────────────────
 
 
-def test_department_names_are_unique_ignoring_case():
-    Department.objects.create(name="Computer", short_code="COMP")
+# The 8 real departments are seeded, e.g. "Computer Engineering" (COMP).
 
+
+def test_department_names_are_unique_ignoring_case():
     with pytest.raises(IntegrityError):
-        Department.objects.create(name="computer", short_code="CMPN")
+        Department.objects.create(name="computer engineering", short_code="CMPN")
 
 
 def test_department_short_code_is_unique():
-    Department.objects.create(name="Computer", short_code="COMP")
-
     with pytest.raises(IntegrityError):
         Department.objects.create(name="Computer Science", short_code="COMP")
 
 
-@pytest.mark.parametrize("code", ["comp", "C", "TOOLONGCODE", "CO MP"])
+def test_a_new_department_can_be_added():
+    Department.objects.create(name="Biomedical Engineering", short_code="BIOM")
+
+    assert Department.objects.count() == 9
+
+
+@pytest.mark.parametrize("code", ["biom", "B", "TOOLONGCODE", "BI OM"])
 def test_department_short_code_format(code):
     # Too long is refused by the varchar(8) column type (DataError) before the
     # CHECK constraint runs; the others by the CHECK (IntegrityError). Either
     # way the database itself rejects the row.
     with pytest.raises((IntegrityError, DataError)):
-        Department.objects.create(name="Computer", short_code=code)
+        Department.objects.create(name="Biomedical Engineering", short_code=code)
 
 
 # ── MeetInfo ──────────────────────────────────────────

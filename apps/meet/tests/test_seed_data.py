@@ -5,12 +5,12 @@ pytest-django runs all migrations on the test database, so these rows exist.
 
 import pytest
 
-from apps.meet.models import Event, Gender, MeetInfo, Sport, StatType
+from apps.meet.models import Department, Event, Gender, MeetInfo, Sport, StatType
 
 pytestmark = pytest.mark.django_db
 
 
-def test_eight_sports_in_display_order():
+def test_nine_sports_in_display_order():
     assert list(Sport.objects.values_list("code", flat=True)) == [
         "football",
         "cricket",
@@ -20,13 +20,49 @@ def test_eight_sports_in_display_order():
         "tug-of-war",
         "chess",
         "carrom",
+        "table-tennis",
     ]
 
 
-def test_sixteen_events_one_per_sport_and_gender():
+def test_sixteen_events_in_total():
     assert Event.objects.count() == 16
-    for sport in Sport.objects.all():
-        assert set(sport.events.values_list("gender", flat=True)) == {Gender.MEN, Gender.WOMEN}
+
+
+@pytest.mark.parametrize(
+    ("sport", "genders"),
+    [
+        ("football", {Gender.MEN}),  # men only (organiser's list, 2026-12-03)
+        ("throwball", {Gender.WOMEN}),  # women only
+        ("cricket", {Gender.MEN, Gender.WOMEN}),
+        ("volleyball", {Gender.MEN, Gender.WOMEN}),
+        ("kabaddi", {Gender.MEN, Gender.WOMEN}),
+        ("tug-of-war", {Gender.MEN, Gender.WOMEN}),
+        ("chess", {Gender.MEN, Gender.WOMEN}),
+        ("carrom", {Gender.MEN, Gender.WOMEN}),
+        ("table-tennis", {Gender.MEN, Gender.WOMEN}),
+    ],
+)
+def test_which_genders_play_each_sport(sport, genders):
+    assert set(Event.objects.filter(sport__code=sport).values_list("gender", flat=True)) == genders
+
+
+def test_eight_departments_with_short_codes():
+    assert dict(Department.objects.values_list("short_code", "name")) == {
+        "COMP": "Computer Engineering",
+        "AIDS": "Artificial Intelligence & Data Science",
+        "EXTC": "Electronics & Telecommunication Engineering",
+        "ELEC": "Electronics Engineering",
+        "MECH": "Mechanical Engineering",
+        "MCT": "Mechatronics Engineering",
+        "IT": "Information Technology",
+        "CIVIL": "Civil Engineering",
+    }
+
+
+def test_table_tennis_has_no_draws_and_counts_games():
+    tt = Sport.objects.get(code="table-tennis")
+
+    assert (tt.score_label, tt.allows_draw, tt.win_points, tt.draw_points) == ("Games", False, 2, 0)
 
 
 def test_events_start_active_with_two_qualifiers_per_group():
@@ -72,6 +108,7 @@ def test_only_cricket_uses_wickets_and_only_football_has_penalties():
         ("tug-of-war", []),
         ("chess", []),
         ("carrom", []),
+        ("table-tennis", []),
     ],
 )
 def test_stat_types_per_sport(sport, codes):

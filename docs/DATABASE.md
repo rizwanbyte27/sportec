@@ -15,7 +15,7 @@
 |---|---|---|
 | `User` | accounts | An admin login (College Admin or Sport Admin) |
 | `EventAssignment` | accounts | "This Sport Admin manages this event" |
-| `Sport` | meet | One of the 8 sports, with its scoring rules |
+| `Sport` | meet | One of the 9 sports, with its scoring rules |
 | `Department` | meet | A college department, e.g. Computer |
 | `Event` | meet | A sport × gender competition, e.g. Cricket (Women) |
 | `Team` | meet | One department's entry in one event |
@@ -246,7 +246,7 @@ Every table has a surrogate `id BIGINT` primary key (Django default). Natural ke
 | win_points, draw_points, loss_points | NOT NULL, CHECK ≥ 0 |
 | — | CHECK (allows_draw OR draw_points = 0) |
 
-Seeded by a **data migration** with the 8 sports and PRD BR-08 defaults; there is no "add sport" screen (the sport list is fixed by the PRD).
+Seeded by a **data migration** with the 9 sports and PRD BR-08 defaults; there is no "add sport" screen (the sport list is fixed by the PRD).
 
 ### meet_department
 `name` UNIQUE, `short_code` UNIQUE.
@@ -257,7 +257,7 @@ Seeded by a **data migration** with the 8 sports and PRD BR-08 defaults; there i
 | sport_id | FK → sport, ON DELETE PROTECT |
 | gender | CHECK in (`M`, `F`) |
 | qualifiers_per_group | CHECK in (1, 2), default 2 |
-| — | **UNIQUE (sport_id, gender)** → at most 16 events |
+| — | **UNIQUE (sport_id, gender)** → one event per sport and gender; 16 seeded (football men only, throwball women only) |
 
 Seeded by a data migration (16 rows, `is_active = true`); the College Admin can deactivate events not being held.
 
@@ -436,6 +436,7 @@ One generic score pair covers most sports; nullable columns handle the exception
 | Volleyball | Sets won | — |
 | Cricket | Runs | `*_wickets` |
 | Chess, Carrom, Tug of War | Points / games won (or 1–0 for a win) | — |
+| Table Tennis | Games won | — |
 
 The `Sport.score_label` drives the UI wording ("Goals", "Sets", "Runs").
 
@@ -447,7 +448,7 @@ The `Sport.score_label` drives the UI wording ("Goals", "Sets", "Runs").
 |---|---|---|
 | 1 | `accounts.0001_initial` — custom User (must exist before the first `migrate`) | Schema |
 | 2 | `meet.0001_initial` — sport, department, event, team, player, roster, meet info | Schema |
-| 3 | `meet.0002_seed_sports_events` — 8 sports with default rules, their stat types (BR-18), 16 events, the MeetInfo row | Data |
+| 3 | `meet.0002_seed_sports_events` — 9 sports with default rules, their stat types (BR-18), 16 events, the 8 departments, the MeetInfo row | Data |
 | 4 | `accounts.0002_eventassignment` — after `meet` exists | Schema |
 | 5 | `competition.0001_initial` — group, match | Schema |
 | 6 | `competition.0002_playerevent` — player events (stat types are in `meet.0001` / seeded in `meet.0002`) | Schema |

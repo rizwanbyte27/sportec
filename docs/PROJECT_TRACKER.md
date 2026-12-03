@@ -45,7 +45,7 @@ Statuses: Not Started / In Progress / Blocked / Completed
 | ID | Task | Priority | Status | Depends on | Validation criteria |
 |---|---|---|---|---|---|
 | P5-01 | Frontend foundation: Tailwind v4 build, design tokens, base layout, light/dark toggle, error pages | High | Completed | P4-05 | 21 tests pass; light + dark + 375 px checked in browser; CI rebuilds CSS and it matches (rizwanbyte27/sportec#4); live with custom 404 |
-| P5-02 | `meet` app: Sport, StatType (seeded), Event (16 seeded), Department, MeetInfo | High | In Progress | P5-01 | Data migration creates 8 sports, their stat types and 16 events; BR-18 tests |
+| P5-02 | `meet` app: Sport, StatType (seeded), Event (16 seeded), Department (8 seeded), MeetInfo | High | In Progress | P5-01 | Seed migration creates 9 sports, 18 stat types, 16 events, 8 departments; 86 tests pass |
 | P5-03 | `meet` app: Team, Player, RosterEntry + business rules BR-01–05, BR-13, BR-16, BR-17 | High | Not Started | P5-02 | Rule tests pass, incl. DB-level constraint tests |
 | P5-04 | `accounts`: EventAssignment + `can_manage_event()` | High | Not Started | P5-02 | Sport Admin gets 403 outside assigned events (tests) |
 | P5-05 | Admin login + console: departments, teams, players, roster editor | High | Not Started | P5-03, P5-04 | A College Admin sets up a full event's teams in the browser |
@@ -94,4 +94,5 @@ Re-planned 2026-12-02 after PRD v1.4: Sprints 0 and 1 finished on Dec 2 (3 days 
 | 2026-12-02 | Visual mockups: 9 screens × light/dark as PNGs in `docs/mockups/` (HTML sources in `docs/mockups/html/`). Noted: Alatsi's digit "1" reads like "I"; body font to be reviewed before Sprint 2. |
 | 2026-12-02 | **PRD v1.4: per-player match events** (goals, own goals, assists, saves, tackles; fours, sixes, wickets; raid/bonus/tackle points; volleyball spikes/aces/blocks; throwball points), match timelines and stat leaderboards. Football/Kabaddi score changes only via scoring events, in one transaction. Feasible because each sport gets 1–2 Sport Admins. Uses the full 3-day lead; Sprint 3b added; new cut order in PRD §10. |
 | 2026-12-02 | PRD v1.4 refined from the admin-input mockups: cricket Four/Six add runs and Wicket adds a team wicket; cricket team runs/extras become player-less events, so Football, Kabaddi **and** Cricket scores are always the sum of event effects (one rule). Kabaddi points take a ×1–×4 multiplier as the event's value. Stat types now declare effect field/amount/side, player rule and value range. |
+| 2026-12-03 | **Real meet data from the organiser:** 9 sports (Table Tennis added); Football men only, Throwball women only, the others separate men's and women's events = 16 events; 8 departments (COMP, AIDS, EXTC, ELEC, MECH, MCT, IT, CIVIL), each with men's and women's teams. Replaces the 8-sport and 9–15-department assumptions. |
 | 2026-12-02 | Design base: the dark-mode Stitch export; its "no fixtures/records" rule is overridden. |

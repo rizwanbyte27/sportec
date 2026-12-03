@@ -1,7 +1,8 @@
 """
-Seed data (DATABASE.md §8, migration 3): the 8 sports with their points rules
-(PRD BR-08), every sport's stat types (BR-18), the 16 events (sport x gender)
-and the single MeetInfo row.
+Seed data (DATABASE.md §8, migration 3): the 9 sports with their points rules
+(PRD BR-08), every sport's stat types (BR-18), the 16 events (sport x gender:
+football is men only, throwball women only), the 8 departments and the single
+MeetInfo row. Source: the meet organiser's list, 2026-12-03.
 
 Data migrations use apps.get_model(), never a direct import of apps.meet.models:
 the historical model matches the schema *at this point in the migration
@@ -23,6 +24,27 @@ SPORTS = [
     ("tug-of-war", "Tug of War", "Pulls", True, 2, 1, 0, False, False),
     ("chess", "Chess", "Points", True, 2, 1, 0, False, False),
     ("carrom", "Carrom", "Points", True, 2, 1, 0, False, False),
+    ("table-tennis", "Table Tennis", "Games", False, 2, 0, 0, False, False),
+]
+
+# Which genders play each sport. "Both" means separate men's and women's
+# events, never mixed teams.
+GENDERS = {
+    "football": ["M"],
+    "throwball": ["F"],
+}
+BOTH = ["M", "F"]
+
+# name, short code
+DEPARTMENTS = [
+    ("Computer Engineering", "COMP"),
+    ("Artificial Intelligence & Data Science", "AIDS"),
+    ("Electronics & Telecommunication Engineering", "EXTC"),
+    ("Electronics Engineering", "ELEC"),
+    ("Mechanical Engineering", "MECH"),
+    ("Mechatronics Engineering", "MCT"),
+    ("Information Technology", "IT"),
+    ("Civil Engineering", "CIVIL"),
 ]
 
 # Per sport: (code, label, effect_field, effect_amount, effect_side, player_rule, value_min, value_max)
@@ -56,10 +78,8 @@ STAT_TYPES = {
     "throwball": [
         ("POINT", "Point", "NONE", 0, "OWN", "REQUIRED", 1, 1),
     ],
-    # Tug of War, Chess and Carrom record the result only: no stat types.
+    # Tug of War, Chess, Carrom and Table Tennis record the result only: no stat types.
 }
-
-GENDERS = ["M", "F"]
 
 
 def seed(apps, schema_editor):
@@ -100,14 +120,19 @@ def seed(apps, schema_editor):
                     "display_order": st_order,
                 },
             )
-        for gender in GENDERS:
+        for gender in GENDERS.get(code, BOTH):
             Event.objects.get_or_create(sport=sport, gender=gender)
+
+    Department = apps.get_model("meet", "Department")
+    for name, short_code in DEPARTMENTS:
+        Department.objects.update_or_create(short_code=short_code, defaults={"name": name})
 
     MeetInfo.objects.get_or_create(pk=1)
 
 
 def unseed(apps, schema_editor):
     """Reverse: remove the seeded rows (only possible while nothing references them)."""
+    apps.get_model("meet", "Department").objects.all().delete()
     apps.get_model("meet", "Event").objects.all().delete()
     apps.get_model("meet", "StatType").objects.all().delete()
     apps.get_model("meet", "Sport").objects.all().delete()

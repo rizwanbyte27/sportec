@@ -10,7 +10,7 @@
 
 ## 1. Project overview
 
-Sportec is a web portal for a college's **annual sports meet**. Departments field men's and women's teams across 8 sports. The portal publishes teams, rosters, fixtures, results, group tables, knockout brackets and an **overall department championship**, and gives admins a controlled way to manage all of it.
+Sportec is a web portal for a college's **annual sports meet**. Departments field men's and women's teams across 9 sports (16 events). The portal publishes teams, rosters, fixtures, results, group tables, knockout brackets and an **overall department championship**, and gives admins a controlled way to manage all of it.
 
 ## 2. Problem statement
 
@@ -45,9 +45,9 @@ One branded portal for the whole meet: **every sport, both genders, groups → k
 
 ## 6. Domain model (conceptual)
 
-- **Sport** — 8 fixed sports: Football, Cricket, Kabaddi, Volleyball, Throwball, Carrom, Chess, Tug of War.
+- **Sport** — 9 fixed sports: Football, Cricket, Kabaddi, Volleyball, Throwball, Tug of War, Chess, Carrom, Table Tennis.
 - **Department** — e.g. Computer, Mechanical. Managed by College Admin.
-- **Event** — a Sport × Gender category, e.g. *Cricket (Women)*. Up to 16.
+- **Event** — a Sport × Gender category, e.g. *Cricket (Women)*. **16 events**: Football is men only, Throwball women only, the other 7 sports have separate men's and women's events (never mixed teams).
 - **Team** — one department's entry in one event, e.g. *Computer – Cricket (Women)*.
 - **Player** — a student belonging to exactly one department, with a gender category, unique roll number and year of study.
 - **Roster entry** — a player on a team, with jersey number and optional role (captain).
@@ -114,7 +114,7 @@ One branded portal for the whole meet: **every sport, both genders, groups → k
 | BR-05 | Jersey numbers are unique within a team. |
 | BR-06 | A match is between two different teams of the **same event**. |
 | BR-07 | Group matches may end in a draw only if the sport allows it; knockout matches must have a winner. A drawn football knockout is decided by a penalty shootout, whose score is recorded separately. |
-| BR-08 | Group table points are set **per sport** (win / draw / loss) along with whether draws are allowed. Defaults: Football 3/1/0; Kabaddi 2/1/0; Cricket 2/1/0 (tie); Volleyball and Throwball 2/–/0; Chess, Carrom, Tug of War 2/1/0. Tie-breakers: points, then score difference, then score for, then head-to-head. |
+| BR-08 | Group table points are set **per sport** (win / draw / loss) along with whether draws are allowed. Defaults: Football 3/1/0; Kabaddi 2/1/0; Cricket 2/1/0 (tie); Volleyball and Throwball 2/–/0; Chess, Carrom, Tug of War 2/1/0; Table Tennis 2/–/0 (score = games won). Tie-breakers: points, then score difference, then score for, then head-to-head. |
 | BR-09 | Championship points by final placement (default 1st 10, 2nd 7, 3rd 5, 4th 3; configurable by College Admin). |
 | BR-10 | Correcting a result recalculates group tables and championship standings automatically. |
 | BR-11 | Each event's group stage has a qualifier count (1 or 2 per group) set by an admin; only that many teams per group advance. |
@@ -126,7 +126,7 @@ One branded portal for the whole meet: **every sport, both genders, groups → k
 | BR-17 | A player is created once and can be added to the rosters of several events of their gender category; their details are never re-entered per event. |
 | BR-18 | **Event types per sport** (fixed list, seeded with the sports). Each type says whether it changes the score, by how much, on which team, and whether the admin enters a value. Football: Goal (+1 own score), Own goal (+1 **opponent's** score), Assist, Save, Tackle. Cricket: **Four** (batter; +4 runs), **Six** (batter; +6 runs), **Wicket** (bowler; +1 wicket to the **batting** team, i.e. the bowler's opponent), **Team runs** (no player; +1/+2/+3 runs), **Extra** (no player; +1 run), **Runs** (a batter's innings total, entered once; stat only, since those runs were already counted). Kabaddi: Raid point, Bonus point, Tackle point (each +1 × multiplier, own score). Volleyball: Spike, Ace, Block (stats only; sets entered separately). Throwball: Point (stat only). Chess, Carrom, Tug of War: none. |
 | BR-19 | A player event's player must be on the roster of the team it is recorded for. A scoring event may leave the player blank ("not recorded") so the score is never blocked by a missed name; team-only types (Team runs, Extra) never have a player; stat-only types always need one. |
-| BR-20 | In **Football, Kabaddi and Cricket** the score (and cricket wickets) change **only** through events: recording or undoing an event updates the stored score **in the same database transaction**, so the score always equals the sum of its events' effects. Volleyball sets and Chess/Carrom/Tug of War results keep manual controls. |
+| BR-20 | In **Football, Kabaddi and Cricket** the score (and cricket wickets) change **only** through events: recording or undoing an event updates the stored score **in the same database transaction**, so the score always equals the sum of its events' effects. Volleyball sets and Chess/Carrom/Tug of War/Table Tennis results keep manual controls. |
 | BR-21 | Player events can be added while a match is LIVE; after it is COMPLETED only through a correction (FR-33). Each event records who entered it and when. |
 | BR-22 | Stat leaderboards (FR-42) are calculated from events, not stored. Each event has a **value**: 1 by default; **1–4 for kabaddi points** (the ×2/×3/×4 multiplier records a multi-point raid as one event); 1–3 for Team runs; **0–999 for a batter's Runs entry**. An event's effect on the score = the type's amount × value (a Six adds 6 × 1; a Raid ×3 adds 1 × 3). Leaderboards sum values (a Raid ×3 counts as 3 raid points). Ties are broken by the rule named in FR-42 where there is one, then fewer matches played, then shared rank. |
 | BR-23 | A batter has at most **one Runs entry per match**; correcting it replaces it. Batters' Runs entries are not checked against the team total, because extras, team-run taps and batters nobody entered make them differ legitimately. |
@@ -139,6 +139,7 @@ One branded portal for the whole meet: **every sport, both genders, groups → k
 | Volleyball | Sets won per team + winner |
 | Cricket | Runs/wickets per team + winner |
 | Chess, Carrom, Tug of War | Winner (+ score where applicable) |
+| Table Tennis | Games won + winner |
 
 ## 8. Non-functional requirements
 
@@ -183,7 +184,7 @@ One branded portal for the whole meet: **every sport, both genders, groups → k
 ## 11. Constraints & assumptions
 
 - Single college, single meet per year; data from past years can be archived but isn't a feature.
-- 8 sports × 2 genders = up to 16 events. The 8th sport is **Tug of War** (from the provided designs).
+- 9 sports, 16 events and 8 departments, from the meet organiser's list (2026-12-03). This replaces the earlier assumption of 8 sports × 2 genders.
 - Groups, brackets and fixtures are created **manually** by admins in the MVP.
 - Visual design follows `sportec_2027_design_system.md` (dark-mode version), **except** its rule forbidding fixtures and win/loss records, which this PRD overrides.
 - The made-up "Season Index" in the designs is dropped; the spotlight becomes the department championship.
@@ -194,7 +195,7 @@ One branded portal for the whole meet: **every sport, both genders, groups → k
 | # | Question | Needed by |
 |---|---|---|
 | ~~Q1~~ | ~~When is the meet?~~ **Answered: within one month; MVP complete by 2026-12-20.** | Roadmap |
-| ~~Q2~~ | **Answered:** 9–15 departments (so up to ~240 teams across 16 events). | DB / load sizing |
+| ~~Q2~~ | **Answered (updated 2026-12-03):** 8 departments: Computer (COMP), AI & DS (AIDS), Electronics & Telecom (EXTC), Electronics (ELEC), Mechanical (MECH), Mechatronics (MCT), Information Technology (IT), Civil (CIVIL). At most 8 teams per event, 128 in total. | DB / load sizing |
 | ~~Q3~~ | **Answered:** name, department, gender, **roll number** (unique), **year of study**. No contact details. | DB design |
 | ~~Q4~~ | **Answered:** qualifiers per group (top 1 or 2) are set by the admin per event. | Phase 3 |
 | ~~Q5~~ | **Answered:** yes, there is a 3rd-place match. | Phase 3 |

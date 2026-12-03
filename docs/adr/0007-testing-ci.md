@@ -12,7 +12,7 @@ Every business rule needs automated tests (PRD NFR-08, acceptance criterion 4), 
 - **GitHub Actions** runs lint + tests against a real PostgreSQL service container on every push and pull request.
 
 ## Why
-- Parametrised tests suit per-sport rules (e.g. "draws allowed?" × 8 sports).
+- Parametrised tests suit per-sport rules (e.g. "draws allowed?" × 9 sports).
 - Testing against PostgreSQL, not SQLite, catches constraint and query differences before production.
 
 ## Consequences

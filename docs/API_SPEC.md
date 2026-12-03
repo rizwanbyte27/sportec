@@ -57,7 +57,7 @@ Sportec is a server-rendered Django app ([ADR 0001](adr/0001-django-monolith.md)
 |---|---|---|
 | Public fixtures | 50 per page, by date | `sport`, `gender`, `status` |
 | Console player list | 25 per page | `q` (name or roll number), `department` |
-| Everything else | None (small lists: ≤ 16 events, ≤ 15 departments, ≤ ~25 roster rows) | — |
+| Everything else | None (small lists: 16 events, 8 departments, ≤ ~25 roster rows) | — |
 
 Filters are query parameters so filtered views can be bookmarked and shared (e.g. `/fixtures/?sport=football&gender=F`).
 
