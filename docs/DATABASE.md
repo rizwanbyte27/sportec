@@ -312,7 +312,10 @@ Display label is derived: `COMP` in team events, `COMP 2` when a department has 
 | — | **UNIQUE (team_id, jersey_number)** → BR-05 (NULLs allowed to repeat) |
 | — | **Partial UNIQUE (team_id) WHERE is_captain** → one captain per team |
 
-**Roster lock (BR-16):** "locked" is not a stored flag. A roster is locked when its event is completed, which is derived from the event's `FINAL` match, or the last league match for a league event. The roster service refuses changes on a locked roster unless the user is a College Admin, and logs any such override (user, team, player, action, time) to the application log. Additions after the lock also carry `added_by` / `added_at`.
+**Roster lock (BR-16):** "locked" is not a stored flag. A roster is locked when its event is completed: its `FINAL` is completed, or its league table has a settled winner and runner-up (`competition.standings.event_is_completed`, the same rule as placements). `meet` can't import `competition`, so `meet.rules` asks through a hook that `competition` registers at startup (`CompetitionConfig.ready`); without it nothing locks. The roster service refuses changes on a locked roster unless the user is a College Admin, who must give a reason; each override is written to `meet_rosteroverride`, not the application log (Vercel keeps runtime logs only briefly, and a removal leaves no roster row behind).
+
+### meet_rosteroverride (P5-10)
+`team_id` FK → team (PROTECT); `player_id` FK → player (PROTECT: a player named in a recorded change is kept); `action` CHECK in (`ADDED`, `REMOVED`); `reason` varchar(200), CHECK not empty; `made_by_id` FK → user (SET NULL); `made_at`. Read-only in the Django admin, where a completed event's roster inline is read-only too, so every late change goes through the console and is recorded.
 
 > **Deliberate denormalisation.** `event_id` is a copy of `team.event_id`, which breaks third normal form. We accept it because it lets PostgreSQL enforce BR-04 ("one team per player per event") with a plain `UNIQUE` constraint. Without the copy, the rule could only be checked in Python, where two simultaneous requests could both pass the check (a race condition).
 
@@ -413,7 +416,7 @@ Rules the database can't see (one row only) live in `competition.services.record
 | BR-13 unique roll number | ✔ friendly error | UNIQUE (roll_number) |
 | BR-14 medals from placements | `awards.py` (computed) | — |
 | BR-15 Mr./Ms. Sportec ranking | `awards.py` (computed) | — |
-| BR-16 roster lock | ✔ roster service (College Admin override, logged) | — (depends on other tables) |
+| BR-16 roster lock | ✔ roster service: Sport Admin 403; College Admin override with a reason, recorded in `meet_rosteroverride` | override: CHECK action, CHECK reason not empty |
 | BR-17 player created once, reused | Player pool + roster picker | UNIQUE (roll_number); UNIQUE (event, player) |
 | BR-24 squad size | `rules.check_roster_entry` (team row locked in `services.add_player`) | Event squad CHECKs |
 | BR-25 eligibility before joining a roster | `rules.check_roster_entry` | CHECK eligibility dated |

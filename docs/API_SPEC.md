@@ -153,7 +153,7 @@ All routes below check `can_manage_event(user, <the event>)` → `403` if false.
 | POST | `/console/teams/<id>/roster/add/` | Add an existing player (+ jersey, captain) | FR-25, BR-02–05, BR-16 |
 | POST | `/console/roster/<entry_id>/remove/` | Remove player from roster | FR-25, BR-16 |
 
-Roster add/remove on a **locked** roster (event completed, BR-16): Sport Admin gets a `403` "This event is completed; its rosters are locked."; College Admin is allowed and the override is logged.
+Roster add/remove on a **locked** roster (event completed, BR-16): Sport Admin gets a `403` "This event is completed, so its rosters are locked." and the editor shows no add or remove controls; a College Admin is allowed with a `reason` field (required, max 200), and the override is recorded in `meet_rosteroverride`.
 | POST | `/console/events/<id>/groups/new/` | Create group | FR-26 |
 | POST | `/console/groups/<id>/teams/` | Set which teams are in the group | FR-26 |
 | POST | `/console/events/<id>/matches/new/` | Create fixture (group or knockout stage). A knockout entry must be in its group's top N once the event has groups; one final per event; league entries meet once | FR-27, BR-06, BR-11 |
@@ -220,7 +220,7 @@ player=118&jersey_number=10&is_captain=on
 | Gender doesn't match event | `200` | "This is a women's event." (BR-03) |
 | Already on another team in this event | `200` | "Rohan Verma already plays for MECH in this event." (BR-04) |
 | Jersey taken | `200` | "Jersey 10 is already used in this team." (BR-05) |
-| Event completed, Sport Admin | `403` | "This event is completed; its rosters are locked." (BR-16) |
+| Event completed, Sport Admin | `403` | "This event is completed, so its rosters are locked." (BR-16) |
 
 ## 7. Route → requirement coverage
 

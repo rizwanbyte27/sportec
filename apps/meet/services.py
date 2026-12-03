@@ -12,18 +12,41 @@ services hold the rules). Every function:
    same kind of ValidationError the checks raise.
 """
 
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import ProtectedError
 from django.utils import timezone
 
 from apps.accounts.permissions import (
+    is_college_admin,
     require_admin,
     require_college_admin,
     require_event_permission,
 )
-from apps.meet.models import Department, Event, Player, RosterEntry, Team
-from apps.meet.rules import check_roster_entry, check_team
+from apps.meet.models import Department, Event, Player, RosterEntry, RosterOverride, Team
+from apps.meet.rules import check_roster_entry, check_team, event_is_completed
+
+ROSTER_LOCKED = "This event is completed, so its rosters are locked."
+
+
+def _override_reason(actor, event: Event, reason: str) -> str:
+    """
+    BR-16: '' while the event is open. Once it is completed only a College
+    Admin may change a roster, and must say why; returns that reason.
+    """
+    if not event_is_completed(event):
+        return ""
+    if not is_college_admin(actor):
+        raise PermissionDenied(ROSTER_LOCKED)
+    reason = reason.strip()
+    if not reason:
+        raise ValidationError(
+            {"reason": "This event is completed: give a reason for changing its roster."}
+        )
+    limit = RosterOverride._meta.get_field("reason").max_length
+    if len(reason) > limit:
+        raise ValidationError({"reason": f"Keep the reason to {limit} characters."})
+    return reason
 
 
 @transaction.atomic
@@ -74,11 +97,17 @@ def add_player(
     player: Player,
     jersey_number: int | None = None,
     is_captain: bool = False,
+    reason: str = "",
 ) -> RosterEntry:
-    """Put a player on an entry's roster, enforcing BR-02..05, BR-24, BR-25."""
+    """
+    Put a player on an entry's roster, enforcing BR-02..05, BR-24, BR-25, and
+    BR-16: a completed event's roster changes only by a College Admin, with a
+    `reason` recorded as a RosterOverride.
+    """
     # Lock the team row so the squad-size count (BR-24) can't be raced.
     team = Team.objects.select_for_update().select_related("event", "department").get(pk=team.pk)
     require_event_permission(actor, team.event)
+    reason = _override_reason(actor, team.event, reason)
     entry = RosterEntry(
         team=team,
         player=player,
@@ -97,14 +126,31 @@ def add_player(
                 "jersey or captain was just taken. Refresh and try again."
             }
         ) from exc
+    if reason:
+        RosterOverride.objects.create(
+            team=team,
+            player=player,
+            action=RosterOverride.Action.ADDED,
+            reason=reason,
+            made_by=actor,
+        )
     return entry
 
 
 @transaction.atomic
-def remove_player(*, actor, entry: RosterEntry) -> None:
-    """Take a player off a roster. (BR-16 roster lock is added with match data in Sprint 3.)"""
+def remove_player(*, actor, entry: RosterEntry, reason: str = "") -> None:
+    """Take a player off a roster; once the event is completed, see add_player (BR-16)."""
     require_event_permission(actor, entry.event)
+    reason = _override_reason(actor, entry.event, reason)
     entry.delete()
+    if reason:
+        RosterOverride.objects.create(
+            team=entry.team,
+            player=entry.player,
+            action=RosterOverride.Action.REMOVED,
+            reason=reason,
+            made_by=actor,
+        )
 
 
 @transaction.atomic
@@ -206,6 +252,8 @@ def delete_player(*, actor, player: Player) -> None:
     try:
         player.delete()
     except ProtectedError as exc:
-        raise ValidationError(
-            f"{player.full_name} is on a roster. Remove them from it first."
-        ) from exc
+        if player.roster_entries.exists():
+            message = f"{player.full_name} is on a roster. Remove them from it first."
+        else:  # BR-16: a late roster change named them; that record is kept
+            message = f"{player.full_name} is named in a recorded roster change, so they are kept."
+        raise ValidationError(message) from exc
