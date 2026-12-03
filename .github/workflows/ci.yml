@@ -77,3 +77,20 @@ jobs:
 
       - name: Tests
         run: pytest
+
+      # static/css/sportec.css is committed so Vercel needs no build step.
+      # Rebuild it here with the same pinned Tailwind version and fail if it differs,
+      # so a template change without a CSS rebuild can't reach production.
+      - name: Compiled CSS is up to date
+        env:
+          TAILWIND_VERSION: v4.3.5
+          TAILWIND_SHA256: e47695cee3f0d90623a91f3939b08bdee610eb5ad99340adff9d4145b284d6cc
+        run: |
+          curl -sSfL -o tailwindcss "https://github.com/tailwindlabs/tailwindcss/releases/download/${TAILWIND_VERSION}/tailwindcss-linux-x64"
+          echo "${TAILWIND_SHA256}  tailwindcss" | sha256sum --check --strict
+          chmod +x tailwindcss
+          ./tailwindcss -i frontend/input.css -o static/css/sportec.css --minify
+          git diff --exit-code -- static/css/sportec.css || {
+            echo "::error file=static/css/sportec.css::Compiled CSS is out of date. Run: tailwindcss -i frontend/input.css -o static/css/sportec.css --minify, then commit it."
+            exit 1
+          }

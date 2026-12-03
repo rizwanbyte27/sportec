@@ -21,10 +21,10 @@ db.sqlite3
 # Uploaded media (out of scope, but never commit user uploads).
 media/
 
-# ── Front-end build output ────────────────────────────
-# Compiled Tailwind CSS; built from static/src on deploy.
-static/dist/
-# Standalone Tailwind CLI binary (downloaded, ~40 MB).
+# ── Front-end build ───────────────────────────────────
+# Note: static/css/sportec.css (compiled Tailwind) IS committed on purpose, so
+# Vercel needs no build step; CI checks it is up to date.
+# Standalone Tailwind CLI binary (downloaded, ~100 MB).
 tailwindcss*.exe
 tailwindcss-*
 
@@ -45,5 +45,6 @@ Thumbs.db
 desktop.ini
 .DS_Store
 
-# ── Claude Code local settings (personal, may hold allow-lists) ──
+# ── Claude Code local settings (personal, machine-specific) ──
 .claude/settings.local.json
+.claude/launch.json
