@@ -334,3 +334,14 @@ def test_check_scores_reports_a_score_out_of_step(college_admin, capsys):
     with pytest.raises(CommandError, match="1 score column"):
         call_command("check_scores")
     assert "home_score is 5, events say 1" in capsys.readouterr().err
+
+
+def test_the_same_request_key_records_once(college_admin):
+    match = fixture(college_admin, "kabaddi")
+    key = "6f1c1f36-0000-4000-8000-000000000002"
+
+    first = record(college_admin, match, "kabaddi", "RAID_POINT", match.home_team, request_key=key)
+    again = record(college_admin, match, "kabaddi", "RAID_POINT", match.home_team, request_key=key)
+
+    assert (again.pk, again.already_recorded, first.already_recorded) == (first.pk, True, False)
+    assert score(match)[0] == 1

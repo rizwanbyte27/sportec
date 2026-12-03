@@ -259,6 +259,9 @@ class PlayerEvent(models.Model):
     # A copy of stat_type.code == "RUNS", so the database can enforce BR-23 with a
     # partial UNIQUE (a constraint can't look at another table). Set by the service.
     is_runs = models.BooleanField(default=False, editable=False)
+    # One key per rendered form: a double tap or resubmit sends the same key, and
+    # the service records it once (P5-11b review). NULL for events made in code.
+    request_key = models.UUIDField(null=True, blank=True, unique=True, editable=False)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )

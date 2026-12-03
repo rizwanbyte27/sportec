@@ -1,0 +1,67 @@
+{% extends "console/_layout.html" %}
+{% block title %}{{ stat_type.label }} · {{ match.home_team.label }} v {{ match.away_team.label }}{% endblock %}
+{% block page %}
+<nav aria-label="Breadcrumb" class="text-sm text-muted"><a href="{% url 'console:match_score' match.pk %}">{{ match.home_team.label }} v {{ match.away_team.label }}</a> › {{ stat_type.label }}</nav>
+<h1 class="mt-1 text-2xl font-extrabold sm:text-3xl">
+  {% if gains and gains.pk != team.pk %}{{ stat_type.label }} for {{ gains.label }}: which {{ team.label }} player?
+  {% elif gains %}{{ stat_type.label }} for {{ team.label }}: who?
+  {% else %}{{ stat_type.label }} · {{ team.label }}: who?{% endif %}
+</h1>
+<p class="mt-1 text-sm text-muted">{{ match.home_team.label }} {{ match.home_score }}{% if match.home_wickets is not None %}/{{ match.home_wickets }}{% endif %} – {{ match.away_score }}{% if match.away_wickets is not None %}/{{ match.away_wickets }}{% endif %} {{ match.away_team.label }} · {{ event }}</p>
+
+{# One form: each player button submits its own value, so a single tap records the event. #}
+<form method="post" action="{% url 'console:event_record' match.pk %}" class="mt-4 grid gap-4" novalidate>
+  {% csrf_token %}
+  <input type="hidden" name="stat_type" value="{{ stat_type.pk }}">
+  <input type="hidden" name="team" value="{{ team.pk }}">
+  <input type="hidden" name="request_key" value="{{ request_key }}">{# one key per page: a double tap records once #}
+
+  {% if multiplier %}
+  <fieldset class="card p-4">
+    <legend class="text-sm font-medium">Points</legend>
+    <div class="mt-2 grid grid-cols-4 gap-2">
+      {% for n in multiplier %}
+      <label class="btn-ghost h-14 has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:text-on-primary"><input type="radio" name="value" value="{{ n }}" class="sr-only" {% if forloop.first %}checked{% endif %}> ×{{ n }}</label>
+      {% endfor %}
+    </div>
+  </fieldset>
+  {% endif %}
+
+  {% if is_runs %}
+  <div class="card grid gap-1.5 p-4">
+    <label for="runs" class="text-sm font-medium">Runs this batter scored</label>
+    <input id="runs" type="number" name="value" min="0" max="999" inputmode="numeric" required>
+    <p class="text-sm text-muted">Entering it again for the same batter replaces it.</p>
+  </div>
+  {% endif %}
+
+  <section class="card p-4" aria-label="Players">
+    <div class="grid grid-cols-2 gap-2">
+      {% for entry in roster %}
+      <button type="submit" name="player" value="{{ entry.player_id }}" class="btn-primary h-14 px-2 leading-tight">{% if entry.jersey_number is not None %}<span class="num">{{ entry.jersey_number }}</span> · {% endif %}{{ entry.player.full_name }}</button>
+      {% empty %}
+      <p class="col-span-2 text-sm text-muted">{{ team.label }} has no players on its roster.</p>
+      {% endfor %}
+      {% if optional %}
+      <button type="submit" name="player" value="none" class="btn-ghost col-span-2 h-14">Not recorded</button>
+      {% endif %}
+    </div>
+  </section>
+
+  <details class="card p-4">
+    <summary class="min-h-11 cursor-pointer content-center text-sm font-medium">{% if time_field == "over_number" %}Add the over{% else %}Add the minute{% endif %} (optional)</summary>
+    <div class="mt-2 grid gap-1.5">
+      {% if time_field == "over_number" %}
+      <label for="when" class="text-sm font-medium">Over</label>
+      <input id="when" type="number" name="over_number" min="0" max="50" inputmode="numeric">
+      {% else %}
+      <label for="when" class="text-sm font-medium">Minute</label>
+      <input id="when" type="number" name="minute" min="0" max="200" inputmode="numeric">
+      {% endif %}
+      <p class="text-sm text-muted">Fill this in first, then tap the player.</p>
+    </div>
+  </details>
+</form>
+
+<a href="{% url 'console:match_score' match.pk %}" class="btn-ghost mt-4 w-full">Back to the match</a>
+{% endblock %}
