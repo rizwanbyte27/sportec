@@ -57,7 +57,7 @@ Sportec is a server-rendered Django app ([ADR 0001](adr/0001-django-monolith.md)
 |---|---|---|
 | Public fixtures | 50 per page, by date | `sport`, `gender`, `status` |
 | Console player list | 25 per page | `q` (name or roll number), `department` |
-| Everything else | None (small lists: ≤ 16 events, ≤ 15 departments, ≤ ~25 roster rows) | — |
+| Everything else | None (small lists: 18 events, 8 departments, ≤ ~25 roster rows) | — |
 
 Filters are query parameters so filtered views can be bookmarked and shared (e.g. `/fixtures/?sport=football&gender=F`).
 
@@ -72,7 +72,7 @@ Filters are query parameters so filtered views can be bookmarked and shared (e.g
 | GET | `/fixtures/` | All fixtures/results; filters `sport`, `gender`, `status`; paginated | FR-06 |
 | GET | `/live/` | All live matches | FR-08 |
 | GET | `/championship/` | Full department championship leaderboard | FR-01 |
-| GET | `/awards/` | Mr. Sportec and Ms. Sportec medal tables (rank, player, department, gold, silver, bronze, total, events played) | FR-40, BR-14, BR-15 |
+| GET | `/awards/` | Mr. Sportec and Ms. Sportec medal tables (rank, player, department, gold, silver, total, events played) | FR-40, BR-14, BR-15 |
 | GET | `/matches/<match_id>/` | Match page: score, status and **timeline** of player events | FR-41 |
 | GET | `/events/<sport_code>/<men\|women>/stats/` | Player stat leaderboards for that event (top scorer, best defender, best goalkeeper, highest run-scorer, best bowler, most sixes, top raider…) | FR-42, BR-22, BR-23 |
 | GET | `/live/fragment/?since=<iso-timestamp>&event=<id?>` | **HTMX:** live score cards changed since `since`, or `204` | FR-09 |
@@ -115,12 +115,12 @@ There is no sign-up and no public password reset in the MVP; a College Admin res
 | GET, POST | `/console/departments/` | College | List + add department | FR-20 |
 | GET, POST | `/console/departments/<id>/edit/` | College | Rename | FR-20 |
 | POST | `/console/departments/<id>/delete/` | College | Delete (blocked if it has teams/players) | FR-20 |
-| GET | `/console/events/` | College | All 16 events | FR-21 |
+| GET | `/console/events/` | College | All 18 events | FR-21 |
 | GET, POST | `/console/events/<id>/settings/` | College | Active on/off, qualifiers per group | FR-21, BR-11 |
 | GET, POST | `/console/sports/<sport_code>/rules/` | College | Win/draw/loss points, draws allowed | FR-30 |
 | GET, POST | `/console/admins/` | College | List + create admin | FR-13 |
 | GET, POST | `/console/admins/<id>/edit/` | College | Role, active, event assignments, reset password | FR-13 |
-| GET, POST | `/console/meet/` | College | Meet info + placement points | FR-29, FR-31 |
+| GET, POST | `/console/meet/` | College | Meet info + championship points | FR-29, FR-31 |
 
 ### 5.3 Players (shared pool)
 | Method | Path | Auth | Purpose | PRD |

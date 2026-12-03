@@ -15,13 +15,13 @@
 |---|---|---|
 | `User` | accounts | An admin login (College Admin or Sport Admin) |
 | `EventAssignment` | accounts | "This Sport Admin manages this event" |
-| `Sport` | meet | One of the 8 sports, with its scoring rules |
+| `Sport` | meet | One of the 9 sports, with its scoring rules |
 | `Department` | meet | A college department, e.g. Computer |
 | `Event` | meet | A sport × gender competition, e.g. Cricket (Women) |
 | `Team` | meet | One department's entry in one event |
 | `Player` | meet | A student |
 | `RosterEntry` | meet | "This player plays for this team" |
-| `MeetInfo` | meet | Single row: public meet details + championship placement points |
+| `MeetInfo` | meet | Single row: public meet details + championship points (winner / runner-up by category) |
 | `Group` | competition | A pool in an event's group stage, e.g. Group A |
 | `Match` | competition | A fixture between two teams, with live/final score |
 | `StatType` | meet | A kind of player event for one sport, e.g. Football "Goal" (scoring) or "Tackle" (not scoring) |
@@ -46,13 +46,13 @@ For **Football, Kabaddi and Cricket**, `match.home_score` / `away_score` (and cr
 ### How medals are derived (BR-14, BR-15)
 
 ```text
-completed event ──► placements (1st/2nd/3rd team)        [championship.py, already needed]
+completed event ──► winner and runner-up entries          [championship.py, already needed]
                       │
                       ▼
 roster entries of those teams ──► one medal per player per event
                       │
                       ▼
-group by player, split by gender ──► count gold/silver/bronze/total + events played
+group by player, split by gender ──► count gold/silver/total + events played
                       │
                       ▼
 sort: total ↓, gold ↓, silver ↓, events played ↓  ──► Mr. Sportec / Ms. Sportec
@@ -133,6 +133,7 @@ erDiagram
         bigint id PK
         varchar code UK "football, cricket, ..."
         varchar name
+        varchar category "OUTDOOR | INDOOR"
         varchar score_label "Goals, Points, Sets, Runs"
         bool allows_draw
         smallint win_points
@@ -151,6 +152,12 @@ erDiagram
         bigint id PK
         bigint sport_id FK
         varchar gender "M | F"
+        varchar discipline "blank, Singles, Doubles"
+        varchar entry_kind "TEAM | SINGLES | DOUBLES"
+        varchar format "GROUPS_KNOCKOUT | LEAGUE | KNOCKOUT"
+        smallint squad_min
+        smallint squad_max
+        smallint max_entries_per_department
         bool is_active
         smallint qualifiers_per_group "1 | 2"
     }
@@ -158,6 +165,7 @@ erDiagram
         bigint id PK
         bigint event_id FK
         bigint department_id FK
+        smallint entry_number "1..event limit"
         bigint group_id FK "nullable"
     }
     PLAYER {
@@ -186,7 +194,7 @@ erDiagram
     MATCH {
         bigint id PK
         bigint event_id FK
-        varchar stage "GROUP | R16 | QF | SF | THIRD | FINAL"
+        varchar stage "GROUP | LEAGUE | R16 | QF | SF | FINAL"
         bigint group_id FK "nullable"
         bigint home_team_id FK
         bigint away_team_id FK
@@ -213,10 +221,10 @@ erDiagram
         text rules
         text prizes
         text contacts
-        smallint points_first
-        smallint points_second
-        smallint points_third
-        smallint points_fourth
+        smallint outdoor_winner_points
+        smallint outdoor_runner_up_points
+        smallint indoor_winner_points
+        smallint indoor_runner_up_points
     }
 ```
 
@@ -243,10 +251,11 @@ Every table has a surrogate `id BIGINT` primary key (Django default). Natural ke
 | Column | Constraints |
 |---|---|
 | code | UNIQUE |
-| win_points, draw_points, loss_points | NOT NULL, CHECK ≥ 0 |
+| category | CHECK in (`OUTDOOR`, `INDOOR`) |
+| win_points, draw_points, loss_points | NOT NULL, CHECK ≥ 0; CHECK (win ≥ draw ≥ loss) |
 | — | CHECK (allows_draw OR draw_points = 0) |
 
-Seeded by a **data migration** with the 8 sports and PRD BR-08 defaults; there is no "add sport" screen (the sport list is fixed by the PRD).
+Seeded by a **data migration** with the 9 sports and PRD BR-08 defaults; there is no "add sport" screen (the sport list is fixed by the PRD).
 
 ### meet_department
 `name` UNIQUE, `short_code` UNIQUE.
@@ -256,18 +265,24 @@ Seeded by a **data migration** with the 8 sports and PRD BR-08 defaults; there i
 |---|---|
 | sport_id | FK → sport, ON DELETE PROTECT |
 | gender | CHECK in (`M`, `F`) |
+| discipline | blank, or e.g. `Singles` / `Doubles` when a sport has several |
+| entry_kind | CHECK in (`TEAM`, `SINGLES`, `DOUBLES`) |
+| format | CHECK in (`GROUPS_KNOCKOUT`, `LEAGUE`, `KNOCKOUT`) |
+| squad_min, squad_max | CHECK: SINGLES 1/1, DOUBLES 2/2, TEAM min ≥ 2 and max ≥ min (BR-24) |
+| max_entries_per_department | CHECK ≥ 1, and = 1 for TEAM events (BR-01) |
 | qualifiers_per_group | CHECK in (1, 2), default 2 |
-| — | **UNIQUE (sport_id, gender)** → at most 16 events |
+| — | **UNIQUE (sport_id, gender, discipline)** |
 
-Seeded by a data migration (16 rows, `is_active = true`); the College Admin can deactivate events not being held.
+Seeded by a data migration (18 rows, `is_active = true`) with rulebook squad sizes and formats; the College Admin can edit them or deactivate events not being held.
 
 ### meet_team
 | Column | Constraints |
 |---|---|
 | event_id | FK → event, ON DELETE PROTECT |
 | department_id | FK → department, ON DELETE PROTECT |
+| entry_number | 1 for team events; 1..`event.max_entries_per_department` for singles/doubles (service) |
 | group_id | FK → group, nullable, ON DELETE SET NULL |
-| — | **UNIQUE (event_id, department_id)** → BR-01 |
+| — | **UNIQUE (event_id, department_id, entry_number)** → BR-01 (with the event's limit checked in the service) |
 
 Display name is derived (`"COMP – Cricket (Women)"`), not stored.
 
@@ -292,7 +307,7 @@ Display name is derived (`"COMP – Cricket (Women)"`), not stored.
 | — | **UNIQUE (team_id, jersey_number)** → BR-05 (NULLs allowed to repeat) |
 | — | **Partial UNIQUE (team_id) WHERE is_captain** → one captain per team |
 
-**Roster lock (BR-16):** "locked" is not a stored flag. A roster is locked when its event is completed, which is derived from the event's `FINAL` and `THIRD` matches. The roster service refuses changes on a locked roster unless the user is a College Admin, and logs any such override (user, team, player, action, time) to the application log. Additions after the lock also carry `added_by` / `added_at`.
+**Roster lock (BR-16):** "locked" is not a stored flag. A roster is locked when its event is completed, which is derived from the event's `FINAL` match, or the last league match for a league event. The roster service refuses changes on a locked roster unless the user is a College Admin, and logs any such override (user, team, player, action, time) to the application log. Additions after the lock also carry `added_by` / `added_at`.
 
 > **Deliberate denormalisation.** `event_id` is a copy of `team.event_id`, which breaks third normal form. We accept it because it lets PostgreSQL enforce BR-04 ("one team per player per event") with a plain `UNIQUE` constraint. Without the copy, the rule could only be checked in Python, where two simultaneous requests could both pass the check (a race condition).
 
@@ -307,7 +322,9 @@ Display name is derived (`"COMP – Cricket (Women)"`), not stored.
 | home_team_id, away_team_id | FK → team, ON DELETE PROTECT |
 | winner_id | FK → team, nullable, ON DELETE PROTECT |
 | updated_by_id | FK → user, nullable, ON DELETE SET NULL |
-| stage | CHECK in (`GROUP`, `R16`, `QF`, `SF`, `THIRD`, `FINAL`) |
+| stage | CHECK in (`GROUP`, `LEAGUE`, `R16`, `QF`, `SF`, `FINAL`) |
+| result_type | CHECK in (`PLAYED`, `WALKOVER`, `DISQUALIFIED`), default `PLAYED` (BR-27) |
+| decided_by | blank, or e.g. `PENALTIES`, `EXTRA_TIME`, `SUPER_OVER`, `ARMAGEDDON` (BR-29) |
 | status | CHECK in (`SCHEDULED`, `LIVE`, `COMPLETED`), default `SCHEDULED` |
 | scores | NOT NULL default 0, CHECK ≥ 0; wickets 0–10 when not null; penalties ≥ 0 when not null |
 | — | CHECK (home_team_id <> away_team_id) → BR-06 |
@@ -318,7 +335,7 @@ Display name is derived (`"COMP – Cricket (Women)"`), not stored.
 Rules that span several rows (both teams in the same event and same group; draw allowed for this sport; winner consistent with the score) are enforced in `competition.services` — PostgreSQL `CHECK` constraints can only see one row.
 
 ### meet_meetinfo
-Single row (enforced with a `CHECK (id = 1)`), edited by the College Admin. Placement points default to 10 / 7 / 5 / 3 (BR-09), CHECK ≥ 0.
+Single row (enforced with a `CHECK (id = 1)`), edited by the College Admin. Championship points (BR-09): outdoor winner 5 / runner-up 3, indoor winner 3 / runner-up 1; CHECK winner ≥ runner-up in each category.
 
 ### meet_stattype
 | Column | Constraints |
@@ -378,10 +395,10 @@ Rules the database can't see (one row only) live in `competition.services.record
 | BR-06 two different teams, same event | ✔ | CHECK home ≠ away |
 | BR-07 draws / knockout winner / penalties | ✔ (needs sport rules) | CHECK knockout completed ⇒ winner |
 | BR-08 per-sport points & tie-breakers | `standings.py` | sport points CHECK ≥ 0 |
-| BR-09 placement points | `championship.py` | CHECK ≥ 0 |
+| BR-09 winner/runner-up points by category | `championship.py` | CHECK winner ≥ runner-up |
 | BR-10 corrections recompute | by design (ADR 0005) | — |
 | BR-11 only top N per group advance | ✔ when creating first knockout round | CHECK qualifiers in (1, 2) |
-| BR-12 3rd-place match | stage `THIRD` | CHECK stage values |
+| BR-12 (removed: no 3rd place) | — | — |
 | BR-13 unique roll number | ✔ friendly error | UNIQUE (roll_number) |
 | BR-14 medals from placements | `awards.py` (computed) | — |
 | BR-15 Mr./Ms. Sportec ranking | `awards.py` (computed) | — |
@@ -436,6 +453,7 @@ One generic score pair covers most sports; nullable columns handle the exception
 | Volleyball | Sets won | — |
 | Cricket | Runs | `*_wickets` |
 | Chess, Carrom, Tug of War | Points / games won (or 1–0 for a win) | — |
+| Table Tennis | Games won | — |
 
 The `Sport.score_label` drives the UI wording ("Goals", "Sets", "Runs").
 
@@ -447,7 +465,7 @@ The `Sport.score_label` drives the UI wording ("Goals", "Sets", "Runs").
 |---|---|---|
 | 1 | `accounts.0001_initial` — custom User (must exist before the first `migrate`) | Schema |
 | 2 | `meet.0001_initial` — sport, department, event, team, player, roster, meet info | Schema |
-| 3 | `meet.0002_seed_sports_events` — 8 sports with default rules, their stat types (BR-18), 16 events, the MeetInfo row | Data |
+| 3 | `meet.0002_seed_sports_events` — 9 sports with default rules, their stat types (BR-18), 18 events (rulebook squad sizes and formats), the 8 departments, the MeetInfo row | Data |
 | 4 | `accounts.0002_eventassignment` — after `meet` exists | Schema |
 | 5 | `competition.0001_initial` — group, match | Schema |
 | 6 | `competition.0002_playerevent` — player events (stat types are in `meet.0001` / seeded in `meet.0002`) | Schema |

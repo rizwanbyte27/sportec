@@ -1,0 +1,313 @@
+"""
+The "who and what" of the meet: sports and their rules, the kinds of player
+events each sport records, the events (sport x gender x discipline, e.g.
+Carrom Doubles (Women)), departments and the single row of public meet
+information. Rules follow the Sportec 2026 rulebook (PRD v1.5).
+
+Design: docs/DATABASE.md §3. Rules that fit in one row are enforced by the
+database (CHECK / UNIQUE) as well as by forms and services, so they hold even
+if application code has a bug.
+"""
+
+from django.core.validators import RegexValidator
+from django.db import models
+from django.db.models import F, Q
+from django.db.models.functions import Lower
+
+
+class Gender(models.TextChoices):
+    MEN = "M", "Men"
+    WOMEN = "F", "Women"
+
+
+class Category(models.TextChoices):
+    """Decides championship points (rulebook: outdoor 5/3, indoor 3/1)."""
+
+    OUTDOOR = "OUTDOOR", "Outdoor"
+    INDOOR = "INDOOR", "Indoor"
+
+
+class Sport(models.Model):
+    """One of the 9 sports, with its group/league points rules (PRD BR-08)."""
+
+    code = models.SlugField(max_length=20, unique=True, help_text="URL name, e.g. 'tug-of-war'.")
+    name = models.CharField(max_length=40, unique=True)
+    category = models.CharField(max_length=7, choices=Category.choices, default=Category.OUTDOOR)
+    score_label = models.CharField(max_length=20, help_text="What the score counts: Goals, Runs…")
+    allows_draw = models.BooleanField(default=False)
+    win_points = models.PositiveSmallIntegerField(default=2)
+    draw_points = models.PositiveSmallIntegerField(default=0)
+    loss_points = models.PositiveSmallIntegerField(default=0)
+    uses_wickets = models.BooleanField(default=False)
+    has_penalty_shootout = models.BooleanField(default=False)
+    display_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["display_order", "name"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(category__in=Category.values), name="meet_sport_category_valid"
+            ),
+            # A sport without draws can't award points for one.
+            models.CheckConstraint(
+                condition=Q(allows_draw=True) | Q(draw_points=0),
+                name="meet_sport_draw_points_need_draws",
+            ),
+            # A win is never worth less than a draw, nor a draw less than a loss.
+            models.CheckConstraint(
+                condition=Q(win_points__gte=F("draw_points"), draw_points__gte=F("loss_points")),
+                name="meet_sport_points_ordered",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+# Choices live at module level: a model's inner `class Meta` can't see classes
+# nested beside it (class bodies are not enclosing scopes), and Meta's
+# constraints need them.
+class EffectField(models.TextChoices):
+    NONE = "NONE", "No effect (stat only)"
+    SCORE = "SCORE", "Score"
+    WICKETS = "WICKETS", "Wickets"
+
+
+class EffectSide(models.TextChoices):
+    OWN = "OWN", "Own team"
+    OPPONENT = "OPPONENT", "Opponent"
+
+
+class PlayerRule(models.TextChoices):
+    REQUIRED = "REQUIRED", "Player required"
+    OPTIONAL = "OPTIONAL", "Player optional"
+    NONE = "NONE", "No player (team event)"
+
+
+class StatType(models.Model):
+    """
+    A kind of player event in one sport, e.g. Football "Goal" or Cricket "Six"
+    (PRD BR-18). It declares its own effect on the score, so the scoring code
+    has no per-sport if/else: change = effect_amount x event value, applied to
+    effect_field on the player's own team or the opponent (DATABASE.md §1).
+    """
+
+    EffectField = EffectField  # aliases, so callers can write StatType.EffectField.SCORE
+    EffectSide = EffectSide
+    PlayerRule = PlayerRule
+
+    sport = models.ForeignKey(Sport, on_delete=models.PROTECT, related_name="stat_types")
+    code = models.CharField(max_length=20)
+    label = models.CharField(max_length=40)
+    effect_field = models.CharField(
+        max_length=10, choices=EffectField.choices, default=EffectField.NONE
+    )
+    effect_amount = models.PositiveSmallIntegerField(default=0)
+    effect_side = models.CharField(
+        max_length=10, choices=EffectSide.choices, default=EffectSide.OWN
+    )
+    player_rule = models.CharField(
+        max_length=10, choices=PlayerRule.choices, default=PlayerRule.REQUIRED
+    )
+    value_min = models.PositiveSmallIntegerField(default=1)
+    value_max = models.PositiveSmallIntegerField(default=1)
+    display_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sport", "display_order"]
+        constraints = [
+            models.UniqueConstraint(fields=["sport", "code"], name="meet_stattype_unique_code"),
+            models.CheckConstraint(
+                condition=Q(effect_field__in=EffectField.values), name="meet_stattype_field_valid"
+            ),
+            models.CheckConstraint(
+                condition=Q(effect_side__in=EffectSide.values), name="meet_stattype_side_valid"
+            ),
+            models.CheckConstraint(
+                condition=Q(player_rule__in=PlayerRule.values), name="meet_stattype_rule_valid"
+            ),
+            # No effect <=> amount 0; an effect moves the score by 1-6 (a six is the most).
+            models.CheckConstraint(
+                condition=(Q(effect_field="NONE") & Q(effect_amount=0))
+                | (~Q(effect_field="NONE") & Q(effect_amount__gte=1, effect_amount__lte=6)),
+                name="meet_stattype_effect_amount",
+            ),
+            models.CheckConstraint(
+                condition=Q(value_min__lte=F("value_max"), value_max__lte=999),
+                name="meet_stattype_value_range",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.sport.name}: {self.label}"
+
+    @property
+    def changes_score(self) -> bool:
+        return self.effect_field != self.EffectField.NONE
+
+
+class EntryKind(models.TextChoices):
+    """What one entry in the event is (PRD BR-24)."""
+
+    TEAM = "TEAM", "Team"
+    SINGLES = "SINGLES", "Singles (one player)"
+    DOUBLES = "DOUBLES", "Doubles (a pair)"
+
+
+class Format(models.TextChoices):
+    """How the event is decided (PRD BR-26)."""
+
+    GROUPS_KNOCKOUT = "GROUPS_KNOCKOUT", "Groups, then knockouts"
+    LEAGUE = "LEAGUE", "League (everyone plays everyone; table decides)"
+    KNOCKOUT = "KNOCKOUT", "Knockout only"
+
+
+class Event(models.Model):
+    """
+    A competition: one sport, one gender, optionally one discipline,
+    e.g. "Cricket (Women)" or "Carrom Doubles (Men)". 18 are seeded.
+    """
+
+    sport = models.ForeignKey(Sport, on_delete=models.PROTECT, related_name="events")
+    gender = models.CharField(max_length=1, choices=Gender.choices)
+    discipline = models.CharField(
+        max_length=20, blank=True, help_text="Only when a sport has several, e.g. 'Doubles'."
+    )
+    entry_kind = models.CharField(max_length=7, choices=EntryKind.choices, default=EntryKind.TEAM)
+    format = models.CharField(max_length=15, choices=Format.choices, default=Format.GROUPS_KNOCKOUT)
+    squad_min = models.PositiveSmallIntegerField(
+        default=1, help_text="Fewest players an entry needs to play (e.g. 9 in football)."
+    )
+    squad_max = models.PositiveSmallIntegerField(
+        default=1, help_text="Most players on an entry's roster, subs included (e.g. 9 + 4 = 13)."
+    )
+    max_entries_per_department = models.PositiveSmallIntegerField(
+        default=1, help_text="1 for team events; more for singles/doubles (PRD BR-01)."
+    )
+    is_active = models.BooleanField(
+        default=True, help_text="Untick if this event is not being held this year."
+    )
+    qualifiers_per_group = models.PositiveSmallIntegerField(
+        default=2, help_text="Entries per group that reach the knockouts (PRD BR-11)."
+    )
+
+    class Meta:
+        ordering = ["sport__display_order", "discipline", "-gender"]  # Men before Women
+        constraints = [
+            models.UniqueConstraint(
+                fields=["sport", "gender", "discipline"], name="meet_event_unique"
+            ),
+            models.CheckConstraint(condition=Q(gender__in=Gender.values), name="meet_event_gender"),
+            models.CheckConstraint(
+                condition=Q(entry_kind__in=EntryKind.values), name="meet_event_entry_kind"
+            ),
+            models.CheckConstraint(condition=Q(format__in=Format.values), name="meet_event_format"),
+            models.CheckConstraint(
+                condition=Q(qualifiers_per_group__in=[1, 2]), name="meet_event_qualifiers"
+            ),
+            # Squad size must match what an entry is: 1 player, 2 players, or a team.
+            models.CheckConstraint(
+                condition=(Q(entry_kind="SINGLES") & Q(squad_min=1, squad_max=1))
+                | (Q(entry_kind="DOUBLES") & Q(squad_min=2, squad_max=2))
+                | (Q(entry_kind="TEAM") & Q(squad_min__gte=2, squad_max__gte=F("squad_min"))),
+                name="meet_event_squad_size",
+            ),
+            # A department fields one team; several entries only in singles/doubles.
+            models.CheckConstraint(
+                condition=Q(max_entries_per_department__gte=1)
+                & (~Q(entry_kind="TEAM") | Q(max_entries_per_department=1)),
+                name="meet_event_entries_per_department",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        name = f"{self.sport.name} {self.discipline}".strip()
+        return f"{name} ({self.get_gender_display()})"
+
+    @property
+    def gender_slug(self) -> str:
+        """URL part used by /events/<sport>/<men|women>/ (API_SPEC §3)."""
+        return "men" if self.gender == Gender.MEN else "women"
+
+
+short_code_validator = RegexValidator(
+    r"^[A-Z0-9]{2,8}$", "Use 2–8 capital letters or digits, e.g. COMP or EXTC."
+)
+
+
+class Department(models.Model):
+    """A college department that fields teams, e.g. Computer (COMP)."""
+
+    name = models.CharField(max_length=80)
+    short_code = models.CharField(max_length=8, validators=[short_code_validator])
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [
+            # "Computer" and "computer" are the same department.
+            models.UniqueConstraint(Lower("name"), name="meet_department_name_ci_unique"),
+            models.UniqueConstraint(fields=["short_code"], name="meet_department_code_unique"),
+            models.CheckConstraint(
+                condition=Q(short_code__regex=r"^[A-Z0-9]{2,8}$"),
+                name="meet_department_code_format",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.short_code})"
+
+
+class MeetInfo(models.Model):
+    """
+    The single row of public meet details and championship points (PRD FR-29,
+    FR-31, BR-09). Rulebook: winner/runner-up only, by sport category; there is
+    no 3rd-place match. CHECK (id = 1) makes a second row impossible.
+    """
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    name = models.CharField(max_length=80, default="Sportec 2027")
+    start_date = models.DateField(null=True, blank=True)
+    end_date = models.DateField(null=True, blank=True)
+    venue = models.CharField(max_length=120, blank=True)
+    rules = models.TextField(blank=True)
+    prizes = models.TextField(blank=True)
+    contacts = models.TextField(blank=True)
+    outdoor_winner_points = models.PositiveSmallIntegerField(default=5)
+    outdoor_runner_up_points = models.PositiveSmallIntegerField(default=3)
+    indoor_winner_points = models.PositiveSmallIntegerField(default=3)
+    indoor_runner_up_points = models.PositiveSmallIntegerField(default=1)
+
+    class Meta:
+        verbose_name = "meet info"
+        verbose_name_plural = "meet info"
+        constraints = [
+            models.CheckConstraint(condition=Q(id=1), name="meet_meetinfo_single_row"),
+            # Winning is never worth less than finishing runner-up.
+            models.CheckConstraint(
+                condition=Q(
+                    outdoor_winner_points__gte=F("outdoor_runner_up_points"),
+                    indoor_winner_points__gte=F("indoor_runner_up_points"),
+                ),
+                name="meet_meetinfo_points_ordered",
+            ),
+            models.CheckConstraint(
+                condition=Q(end_date__isnull=True)
+                | Q(start_date__isnull=True)
+                | Q(end_date__gte=F("start_date")),
+                name="meet_meetinfo_dates_ordered",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+    @classmethod
+    def load(cls) -> MeetInfo:
+        """Return the single row (the seed migration creates it)."""
+        return cls.objects.get(pk=1)
+
+    def points_for(self, category: str) -> tuple[int, int]:
+        """(winner, runner-up) championship points for a sport category."""
+        if category == Category.INDOOR:
+            return self.indoor_winner_points, self.indoor_runner_up_points
+        return self.outdoor_winner_points, self.outdoor_runner_up_points
