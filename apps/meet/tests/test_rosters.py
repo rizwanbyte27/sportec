@@ -23,6 +23,12 @@ def errors_of(exc_info) -> dict:
 
 
 @pytest.fixture
+def admin(college_admin):
+    """These tests are about the rules, not permissions: act as a College Admin."""
+    return college_admin
+
+
+@pytest.fixture
 def football():
     return event("football")  # Football (Men): team event, squad 9..13
 
@@ -33,46 +39,48 @@ def comp():
 
 
 @pytest.fixture
-def comp_football(football, comp):
-    return services.create_team(event=football, department=comp)
+def comp_football(admin, football, comp):
+    return services.create_team(actor=admin, event=football, department=comp)
 
 
 # ── BR-01: entries per department ─────────────────────
 
 
-def test_department_enters_a_team_event_once(football, comp):
-    team = services.create_team(event=football, department=comp)
+def test_department_enters_a_team_event_once(admin, football, comp):
+    team = services.create_team(actor=admin, event=football, department=comp)
 
     assert (team.entry_number, team.label) == (1, "COMP")
     with pytest.raises(ValidationError) as exc:
-        services.create_team(event=football, department=comp)
+        services.create_team(actor=admin, event=football, department=comp)
     assert "already has a team" in errors_of(exc)["department"][0]
 
 
-def test_individual_event_allows_four_entries_per_department(comp):
+def test_individual_event_allows_four_entries_per_department(admin, comp):
     chess = event("chess")
-    teams = [services.create_team(event=chess, department=comp) for _ in range(4)]
+    teams = [services.create_team(actor=admin, event=chess, department=comp) for _ in range(4)]
 
     assert [t.label for t in teams] == ["COMP 1", "COMP 2", "COMP 3", "COMP 4"]
     with pytest.raises(ValidationError) as exc:
-        services.create_team(event=chess, department=comp)
+        services.create_team(actor=admin, event=chess, department=comp)
     assert "at most 4 entries" in errors_of(exc)["entry_number"][0]
 
 
-def test_entry_numbers_fill_gaps(comp):
+def test_entry_numbers_fill_gaps(admin, comp):
     chess = event("chess")
-    first, second, third = (services.create_team(event=chess, department=comp) for _ in range(3))
+    first, second, third = (
+        services.create_team(actor=admin, event=chess, department=comp) for _ in range(3)
+    )
     second.delete()
 
-    assert services.create_team(event=chess, department=comp).entry_number == 2
+    assert services.create_team(actor=admin, event=chess, department=comp).entry_number == 2
 
 
-def test_inactive_event_cannot_take_entries(football, comp):
+def test_inactive_event_cannot_take_entries(admin, football, comp):
     football.is_active = False
     football.save()
 
     with pytest.raises(ValidationError) as exc:
-        services.create_team(event=football, department=comp)
+        services.create_team(actor=admin, event=football, department=comp)
     assert "not being held" in errors_of(exc)["event"][0]
 
 
@@ -86,92 +94,97 @@ def test_database_backstop_same_entry_number_twice(football, comp):
 # ── Adding players: the happy path ────────────────────
 
 
-def test_add_players_with_jerseys_and_a_captain(comp_football):
+def test_add_players_with_jerseys_and_a_captain(admin, comp_football):
     captain = PlayerFactory(full_name="Rohan Verma")
 
     entry = services.add_player(
-        team=comp_football, player=captain, jersey_number=10, is_captain=True
+        actor=admin, team=comp_football, player=captain, jersey_number=10, is_captain=True
     )
 
     assert entry.event == comp_football.event  # BR-04 copy set from the team
     assert entry.is_captain
 
 
-def test_roster_complete_only_at_the_rulebook_minimum(comp_football):
+def test_roster_complete_only_at_the_rulebook_minimum(admin, comp_football):
     for n in range(8):
-        services.add_player(team=comp_football, player=PlayerFactory(), jersey_number=n + 1)
+        services.add_player(
+            actor=admin, team=comp_football, player=PlayerFactory(), jersey_number=n + 1
+        )
     assert not roster_is_complete(comp_football)  # football needs 9 on the field
 
-    services.add_player(team=comp_football, player=PlayerFactory(), jersey_number=9)
+    services.add_player(actor=admin, team=comp_football, player=PlayerFactory(), jersey_number=9)
     assert roster_is_complete(comp_football)
 
 
 # ── BR-25: eligibility ────────────────────────────────
 
 
-def test_unconfirmed_player_is_refused(comp_football):
+def test_unconfirmed_player_is_refused(admin, comp_football):
     player = PlayerFactory(eligibility_confirmed=False, eligibility_confirmed_at=None)
 
     with pytest.raises(ValidationError) as exc:
-        services.add_player(team=comp_football, player=player)
+        services.add_player(actor=admin, team=comp_football, player=player)
     assert "eligibility isn't confirmed" in errors_of(exc)["player"][0]
 
 
-def test_confirm_eligibility_records_who_and_when(django_user_model, comp_football):
-    admin = django_user_model.objects.create_user(
-        "head@terna.ac.in", "s3cure-pass!", full_name="Head"
-    )
+def test_confirm_eligibility_records_who_and_when(admin, comp_football):
     player = PlayerFactory(eligibility_confirmed=False, eligibility_confirmed_at=None)
 
-    services.confirm_eligibility(player=player, confirmed_by=admin)
+    services.confirm_eligibility(actor=admin, player=player)
 
     player.refresh_from_db()
     assert player.eligibility_confirmed
     assert player.eligibility_confirmed_by == admin
     assert player.eligibility_confirmed_at is not None
-    services.add_player(team=comp_football, player=player)  # now allowed
+    services.add_player(actor=admin, team=comp_football, player=player)  # now allowed
 
 
 # ── BR-02 / BR-03: department and gender ──────────────
 
 
-def test_player_from_another_department_is_refused(comp_football):
+def test_player_from_another_department_is_refused(admin, comp_football):
     mech_player = PlayerFactory(full_name="Aditya K", department=department("MECH"))
 
     with pytest.raises(ValidationError) as exc:
-        services.add_player(team=comp_football, player=mech_player)
+        services.add_player(actor=admin, team=comp_football, player=mech_player)
     assert errors_of(exc)["player"] == ["Aditya K is in MECH; this entry is COMP's."]
 
 
-def test_woman_cannot_join_a_mens_event(comp_football):
+def test_woman_cannot_join_a_mens_event(admin, comp_football):
     with pytest.raises(ValidationError) as exc:
-        services.add_player(team=comp_football, player=PlayerFactory(gender=Gender.WOMEN))
+        services.add_player(
+            actor=admin, team=comp_football, player=PlayerFactory(gender=Gender.WOMEN)
+        )
     assert "men's event" in errors_of(exc)["player"][0]
 
 
 # ── BR-04: one entry per player per event ─────────────
 
 
-def test_player_cannot_be_in_two_entries_of_the_same_event(comp):
+def test_player_cannot_be_in_two_entries_of_the_same_event(admin, comp):
     singles = event("carrom", discipline="Singles")
-    first = services.create_team(event=singles, department=comp)
-    second = services.create_team(event=singles, department=comp)
+    first = services.create_team(actor=admin, event=singles, department=comp)
+    second = services.create_team(actor=admin, event=singles, department=comp)
     player = PlayerFactory(full_name="Harsh S")
-    services.add_player(team=first, player=player)
+    services.add_player(actor=admin, team=first, player=player)
 
     with pytest.raises(ValidationError) as exc:
-        services.add_player(team=second, player=player)
+        services.add_player(actor=admin, team=second, player=player)
     assert "already plays for COMP 1" in errors_of(exc)["player"][0]
 
 
-def test_player_can_play_singles_and_doubles(comp):
+def test_player_can_play_singles_and_doubles(admin, comp):
     # Different events, so BR-04 doesn't apply (BR-17: created once, reused).
     player = PlayerFactory()
-    singles = services.create_team(event=event("carrom", discipline="Singles"), department=comp)
-    doubles = services.create_team(event=event("carrom", discipline="Doubles"), department=comp)
+    singles = services.create_team(
+        actor=admin, event=event("carrom", discipline="Singles"), department=comp
+    )
+    doubles = services.create_team(
+        actor=admin, event=event("carrom", discipline="Doubles"), department=comp
+    )
 
-    services.add_player(team=singles, player=player)
-    services.add_player(team=doubles, player=player)
+    services.add_player(actor=admin, team=singles, player=player)
+    services.add_player(actor=admin, team=doubles, player=player)
 
     assert player.roster_entries.count() == 2
 
@@ -188,59 +201,67 @@ def test_database_backstop_one_entry_per_event(comp_football):
 # ── BR-24: squad size ─────────────────────────────────
 
 
-def test_fourteenth_footballer_is_refused(comp_football):
+def test_fourteenth_footballer_is_refused(admin, comp_football):
     for n in range(13):  # 9 + 4 subs
-        services.add_player(team=comp_football, player=PlayerFactory(), jersey_number=n + 1)
+        services.add_player(
+            actor=admin, team=comp_football, player=PlayerFactory(), jersey_number=n + 1
+        )
 
     with pytest.raises(ValidationError) as exc:
-        services.add_player(team=comp_football, player=PlayerFactory())
+        services.add_player(actor=admin, team=comp_football, player=PlayerFactory())
     assert "roster is full" in errors_of(exc)["team"][0]
 
 
 @pytest.mark.parametrize(("discipline", "size"), [("Singles", 1), ("Doubles", 2)])
-def test_carrom_entries_hold_exactly_their_size(comp, discipline, size):
-    entry = services.create_team(event=event("carrom", discipline=discipline), department=comp)
+def test_carrom_entries_hold_exactly_their_size(admin, comp, discipline, size):
+    entry = services.create_team(
+        actor=admin, event=event("carrom", discipline=discipline), department=comp
+    )
     for _ in range(size):
-        services.add_player(team=entry, player=PlayerFactory())
+        services.add_player(actor=admin, team=entry, player=PlayerFactory())
 
     with pytest.raises(ValidationError):
-        services.add_player(team=entry, player=PlayerFactory())
+        services.add_player(actor=admin, team=entry, player=PlayerFactory())
     assert roster_is_complete(entry)
 
 
 # ── BR-05 and captains ────────────────────────────────
 
 
-def test_jersey_number_unique_within_an_entry(comp_football):
+def test_jersey_number_unique_within_an_entry(admin, comp_football):
     services.add_player(
-        team=comp_football, player=PlayerFactory(full_name="Rohan V"), jersey_number=10
+        actor=admin, team=comp_football, player=PlayerFactory(full_name="Rohan V"), jersey_number=10
     )
 
     with pytest.raises(ValidationError) as exc:
-        services.add_player(team=comp_football, player=PlayerFactory(), jersey_number=10)
+        services.add_player(
+            actor=admin, team=comp_football, player=PlayerFactory(), jersey_number=10
+        )
     assert errors_of(exc)["jersey_number"] == ["Jersey 10 is already used by Rohan V."]
 
 
-def test_players_without_jerseys_are_allowed(comp_football):
-    services.add_player(team=comp_football, player=PlayerFactory())
-    services.add_player(team=comp_football, player=PlayerFactory())
+def test_players_without_jerseys_are_allowed(admin, comp_football):
+    services.add_player(actor=admin, team=comp_football, player=PlayerFactory())
+    services.add_player(actor=admin, team=comp_football, player=PlayerFactory())
 
     assert comp_football.roster.count() == 2
 
 
-def test_only_one_captain_per_entry(comp_football):
-    services.add_player(team=comp_football, player=PlayerFactory(), is_captain=True)
+def test_only_one_captain_per_entry(admin, comp_football):
+    services.add_player(actor=admin, team=comp_football, player=PlayerFactory(), is_captain=True)
 
     with pytest.raises(ValidationError) as exc:
-        services.add_player(team=comp_football, player=PlayerFactory(), is_captain=True)
+        services.add_player(
+            actor=admin, team=comp_football, player=PlayerFactory(), is_captain=True
+        )
     assert "already has a captain" in errors_of(exc)["is_captain"][0]
 
 
-def test_singles_entries_have_no_captain(comp):
-    entry = services.create_team(event=event("chess"), department=comp)
+def test_singles_entries_have_no_captain(admin, comp):
+    entry = services.create_team(actor=admin, event=event("chess"), department=comp)
 
     with pytest.raises(ValidationError) as exc:
-        services.add_player(team=entry, player=PlayerFactory(), is_captain=True)
+        services.add_player(actor=admin, team=entry, player=PlayerFactory(), is_captain=True)
     assert "not a team event" in errors_of(exc)["is_captain"][0]
 
 

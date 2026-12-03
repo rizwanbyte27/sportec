@@ -1,10 +1,10 @@
-"""Django admin site configuration for User (College Admin's emergency tool)."""
+"""Django admin site configuration for User and event assignments (College Admin only)."""
 
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.forms import AdminUserCreationForm, UserChangeForm
 
-from .models import User
+from .models import EventAssignment, User
 
 
 class UserCreationAdminForm(AdminUserCreationForm):
@@ -17,6 +17,15 @@ class UserChangeAdminForm(UserChangeForm):
     class Meta:
         model = User
         fields = ("email", "full_name", "role", "is_active", "is_staff")
+
+
+class EventAssignmentInline(admin.TabularInline):
+    """FR-13: the College Admin assigns events to a Sport Admin on the user's page."""
+
+    model = EventAssignment
+    extra = 0
+    verbose_name = "managed event"
+    verbose_name_plural = "Managed events (Sport Admins only; College Admins manage all)"
 
 
 @admin.register(User)
@@ -47,3 +56,4 @@ class UserAdmin(BaseUserAdmin):
         ),
     )
     readonly_fields = ("last_login", "date_joined")
+    inlines = [EventAssignmentInline]

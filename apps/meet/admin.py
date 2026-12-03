@@ -1,4 +1,9 @@
-"""Django admin (College Admin's backup tool) for meet setup data."""
+"""
+Django admin (College Admin's backup tool) for meet setup data.
+
+Not filtered per event: only College Admins can be staff (DB constraint on
+User), so everyone who reaches these pages may edit every event.
+"""
 
 from django.contrib import admin
 
@@ -153,5 +158,5 @@ class PlayerAdmin(admin.ModelAdmin):
     @admin.action(description="Confirm eligibility (active ERP, not year-drop)")
     def confirm_eligibility(self, request, queryset):
         for player in queryset.filter(eligibility_confirmed=False):
-            services.confirm_eligibility(player=player, confirmed_by=request.user)
+            services.confirm_eligibility(actor=request.user, player=player)
         self.message_user(request, "Eligibility confirmed for the selected players.")
