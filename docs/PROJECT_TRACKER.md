@@ -64,6 +64,8 @@ Re-planned 2026-12-03: Sprint 2 finished 4 days early. Player events move forwar
 | P5-11 | Player events + live scoring | High | Not Started | P5-08 | Score always equals the sum of event effects, incl. undo (recount test); events only while LIVE except corrections (BR-18–23) |
 | P5-12 | HTMX (vendored, checksum-pinned) + live poll endpoint | High | Not Started | P5-11 | `204` when nothing changed since `since`; cacheable 5 s (FR-09) |
 | P5-13 | Public pages: home, sport, event, team, fixtures, live, championship, awards, match timeline | High | Not Started | P5-09, P5-12 | Visitor sees one event end to end; light/dark and 375 px checked |
+| P5-15 | Fan features: my department (FR-43), today's schedule (FR-44), add to calendar (FR-45) | High | Not Started | P5-13 | Chosen department survives a browser restart and nothing about it reaches the server; `/today/` uses Indian time (a 23:30 and a 00:30 match land on the right days, test); `.ics` imports into Google Calendar with the right local time; no link for an unscheduled fixture |
+| P5-16 | Department page (FR-46), **conditional** | Medium | Not Started | P5-09, P5-13 | Build only if Sprint 3 is still at least 1 day ahead after P5-12, else move to the backlog. Shows every entry, roster without roll numbers, results and championship position; matches `/championship/` |
 | P5-14 | Stat leaderboards | Medium | Not Started | P5-11 | FR-42 tables match hand-counted fixtures (first on the cut list) |
 
 ## Phase 6–10 — Sprint 4: hardening and launch readiness (Dec 14–17)
@@ -83,6 +85,17 @@ Estimated ~3.5 days for 4 sprint days, so Sprint 4's mobile/dark-mode QA and bug
 | P7-04 | Gitleaks secret scan in CI + Dependabot for pip and GitHub Actions | Low | Not Started | 0.25 d | — | A test commit containing a fake key fails CI; Dependabot opens its first PR |
 | P10-02 | Project `CLAUDE.md` in the repo (stack, rules, commands, where decisions live), replacing what HANDOFF.md does untracked | Low | Not Started | 0.25 d | — | A new agent session follows the project's rules from the file alone |
 
+## Backlog: after handover (not in the MVP)
+
+Recorded so they aren't lost; each needs its own design when picked up.
+
+| Idea | PRD class | Why later |
+|---|---|---|
+| Search for a player or team | Should | With 8 departments, the department page (P5-16) and team pages cover most lookups |
+| Notifications when your department's match starts | Won't (this version) | Web push needs a service worker, push keys and a background sender; Vercel serverless has no long-running process |
+| Visual knockout bracket | Could | Cut in PRD §10; the round-by-round list carries the same information |
+| Installable app (home-screen icon) | Could | Manifest and icons are cheap; offline caching must never show a stale live score, so it needs careful design |
+
 ## Roadmap (MVP complete by 2026-12-20)
 
 18 days. The phases are shortened, not skipped. Tests are written alongside each milestone rather than saved for the end. There is **no buffer**, so any slip triggers the cut list in PRD §10.
@@ -96,7 +109,7 @@ Re-planned 2026-12-02 after PRD v1.4: Sprints 0 and 1 finished on Dec 2 (3 days 
 | 2 | ~~Dec 3 – Dec 7~~ **Done Dec 3** | **Frontend foundation** (Tailwind build, tokens, base layout, light/dark, error pages); auth + roles; departments, events, stat types, teams, players, rosters (with business-rule tests) | Admin can set up a full event's teams; Sport Admin blocked from other events |
 | 3a | Dec 4 – Dec 7 | Competition core: groups, fixtures, results, walkovers, standings, knockouts, championship, Mr./Ms. Sportec (P5-06 … P5-10) | One event run end to end in the console |
 | 3b | Dec 8 – Dec 10 | **Live**: player events + live scoring (score kept in sync), 15 s polling, timelines (P5-11, P5-12) | A goal updates score + timeline; undo reverts both |
-| 3c | Dec 11 – Dec 13 | Public pages, stat leaderboards (P5-13, P5-14) | A visitor follows an event end to end |
+| 3c | Dec 11 – Dec 13 | Public pages, fan features, stat leaderboards (P5-13, P5-15, P5-14; P5-16 if still ahead) | A visitor follows an event end to end and sees today's matches for their department |
 | 4 | Dec 14 – Dec 17 | Hardening P10-01, P7-01 … P7-04, P9-01, P9-02, P10-02; mobile/dark-mode QA; bug fixes | Acceptance criteria 1–6 pass; every High hardening task done |
 | Buffer | Dec 18 – Dec 19 | Slack for slips; cut list in PRD §10 still applies | — |
 | — | Dec 20 | **MVP complete and deployed** (build only) | Handed to admins, who then enter real data |
@@ -126,6 +139,7 @@ Re-planned 2026-12-02 after PRD v1.4: Sprints 0 and 1 finished on Dec 2 (3 days 
 | 2026-12-03 | Neon was found missing `accounts.0002` (since PR #7) and `competition.0001`; both applied. Production builds now fail on unapplied migrations, and Vercel Preview uses its own Neon branch `preview` ([ADR 0009](adr/0009-migration-guard.md)). |
 | 2026-12-03 | P5-08: each sport's decider for a level match fixed in BR-29 (PRD v1.7). Kabaddi uses five raids each, scored like football penalties, so `*_penalties` became `*_tiebreak`; extra time dropped (no sport uses it). Score taps lock the match row. |
 | 2026-12-03 | Sprint 4 gains 8 hardening tasks from a 15-layer SaaS playbook check (README, login rate limit, backups + restore, read-only match admin, independent security review, Sentry + uptime, gitleaks + Dependabot, project CLAUDE.md). Multi-tenant, payment and cache layers judged not applicable. 3 of the 8 are new scope, approved by the developer. |
+| 2026-12-03 | PRD v1.8: the developer's fan-feature list triaged. In: my department, today's schedule, add to calendar (FR-43–45, P5-15, ~1 day) and a conditional department page (FR-46, P5-16, ~0.5 day), paid for by Sprint 3's lead (P5-06…P5-08 done Dec 3, planned for Dec 4–7). Already planned: live-now banner (FR-08), sport filter (FR-02/06), stat leaderboards (P5-14). Backlog: search, notifications, visual bracket, installable app. |
 | 2026-12-02 | Deploy spike finding: when `pyproject.toml` exists, Vercel installs deps from it and ignores `requirements.txt` (first build failed: no module named django). Tool config moved to `ruff.toml` + `pytest.ini`; `pyproject.toml` removed. Second finding: Vercel's requirements parser doesn't support `-r` includes, so production deps now live directly in `requirements.txt`; `requirements/dev.txt` includes it. `requirements/base.txt` removed. |
 | 2026-12-02 | Spike passed on Vercel (production URL sportec-mauve.vercel.app). Vercel function region moved from iad1 (Washington) to **sin1 (Singapore)**, next to Neon. Measured `/health/` from the developer's network in India, 8 requests each: before median ≈ 2,093 ms; after median ≈ 411 ms (min 156 ms, first request 1,244 ms = cold start). Small sample, one network; proper load test in Phase 8. |
 | 2026-12-02 | Sprint 1 complete (planned Dec 5–6). `main` protected by ruleset `protect-main`: no deletion, no force push, PR required (0 approvals, squash only), required check `Lint and test`, branches must be up to date. |

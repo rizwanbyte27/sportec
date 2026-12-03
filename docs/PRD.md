@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Approved v1.6** (2026-12-03) — v1.1 adds per-sport points, penalties and meet info; v1.2 adds live scores (polling) and defers the player page; v1.3 adds Mr./Ms. Sportec medal leaderboards and roster lock; v1.4 adds per-player match events and stat leaderboards; v1.5 applies the Sportec 2026 rulebook (18 events, singles/doubles entries, formats, squad sizes, winner/runner-up points, no 3rd place); v1.6 serves four College-only settings (FR-13, FR-21, FR-29–31) from the Django admin instead of console screens; **v1.7 names each sport's decider for a level match (BR-29), adding kabaddi's five raids each** |
+| **Status** | **Approved v1.8** (2026-12-03) — v1.1 adds per-sport points, penalties and meet info; v1.2 adds live scores (polling) and defers the player page; v1.3 adds Mr./Ms. Sportec medal leaderboards and roster lock; v1.4 adds per-player match events and stat leaderboards; v1.5 applies the Sportec 2026 rulebook (18 events, singles/doubles entries, formats, squad sizes, winner/runner-up points, no 3rd place); v1.6 serves four College-only settings (FR-13, FR-21, FR-29–31) from the Django admin instead of console screens; v1.7 names each sport's decider for a level match (BR-29), adding kabaddi's five raids each; **v1.8 adds my department, today's schedule and add-to-calendar (FR-43–45) and a conditional department page (FR-46)** |
 | **Phase** | 1 — Idea validation & requirements |
 | **Last updated** | 2026-12-02 |
 
@@ -74,6 +74,10 @@ One branded portal for the whole meet: **every sport, both genders, groups → k
 | FR-41 | **Match timeline**: each match page lists its player events in order (e.g. "23' Goal — Rohan Verma (COMP)", "Over 14: Six — Sahil Shaikh (IT)"), refreshing with the live score. |
 | FR-42 | **Player stat leaderboards per event**: Football — top scorer (goals, then assists), best goalkeeper (saves), best defender (tackles); Cricket — **highest run-scorer** (total runs, then highest single innings), **best bowler** (wickets), most sixes, most fours; Kabaddi — top raider (raid + bonus points), top defender (tackle points); Volleyball — most points (spikes + aces + blocks); Throwball — most points. |
 | FR-09 | Pages showing live matches **auto-refresh scores every ~15 seconds** without a full page reload (polling a lightweight, cacheable endpoint). No WebSockets in the MVP. |
+| FR-43 | **My department:** a visitor can pick their department once; the browser remembers it (local storage, no login, nothing stored on the server) and fixture lists highlight and sort that department's matches first. Changeable or clearable at any time. |
+| FR-44 | **Today's schedule:** one page lists every match of the current day (Indian time) across all sports, in time order, live matches marked. |
+| FR-45 | **Add to calendar:** each fixture with a date and time offers a calendar file (`.ics`: title, start, venue, link back to the match page) that Google, Apple and Outlook calendars accept. Fixtures without a time have no link. |
+| FR-46 | **Department page:** one page per department with its entries in every event, their rosters (no roll numbers), its results and its championship position. *Conditional:* built only if Sprint 3 is still at least 1 day ahead after P5-12; otherwise moves to Should. |
 
 ### 7.2 Authentication & authorization
 
@@ -166,10 +170,10 @@ One branded portal for the whole meet: **every sport, both genders, groups → k
 
 | Priority | Features |
 |---|---|
-| **Must** (MVP) | Public portal (FR-01–09, except FR-05), live match status and auto-refreshing scores, Mr./Ms. Sportec leaderboards (FR-40), player events, match timelines and stat leaderboards (FR-32, FR-33, FR-41, FR-42), admin auth & roles (FR-10–13), management (FR-20–31), business rules, group tables, knockout rounds (list view), department championship |
-| **Should** | Result audit log view, search players, CSV import of players |
-| **Could** | Weighted award formulas (e.g. a combined "best defender" score) on top of FR-42's simple counts; cricket ball-by-ball, balls faced, strike rate and bowling economy; player profile page (FR-05); real-time WebSocket push; automatic group draw, auto-generated round-robin fixtures, photo uploads |
-| **Won't (this version)** | Ball-by-ball cricket, player self-registration, inter-college mode, mobile app, notifications |
+| **Must** (MVP) | Public portal (FR-01–09, except FR-05), live match status and auto-refreshing scores, Mr./Ms. Sportec leaderboards (FR-40), player events, match timelines and stat leaderboards (FR-32, FR-33, FR-41, FR-42), my department, today's schedule and add-to-calendar (FR-43–45), department page (FR-46, conditional), admin auth & roles (FR-10–13), management (FR-20–31), business rules, group tables, knockout rounds (list view), department championship |
+| **Should** | Result audit log view, search players and teams, CSV import of players |
+| **Could** | Weighted award formulas (e.g. a combined "best defender" score) on top of FR-42's simple counts; cricket ball-by-ball, balls faced, strike rate and bowling economy; player profile page (FR-05); real-time WebSocket push; automatic group draw, auto-generated round-robin fixtures, photo uploads; visual knockout bracket; installable app (web manifest; offline caching only with care, so live scores are never stale) |
+| **Won't (this version)** | Ball-by-ball cricket, player self-registration, inter-college mode, mobile app, notifications (web push needs a service worker, push keys and a background sender) |
 
 ## 10. MVP scope
 
@@ -186,6 +190,7 @@ One branded portal for the whole meet: **every sport, both genders, groups → k
 - Mr./Ms. Sportec (FR-40, BR-14–16) was added in v1.3 at an estimated ~0.5 day, because it reuses the placement logic the championship already needs. It is absorbed into Sprint 3 with no further cut; if Sprint 3 slips, the cut list below applies.
 - Player events and stat leaderboards (FR-32, FR-33, FR-41, FR-42, BR-18–22) were added in v1.4 at an estimated **2.5–3.5 days**, plus ~0.5 day for per-batter runs and the cricket leaderboards (BR-23). This uses up the 3-day lead Sprint 1 built; the schedule now has **no buffer**. Feasible because each sport has 1–2 Sport Admins (one keeps the score, one records stats); when one admin runs a match alone, they record scoring events and skip tackles.
 - Cut order if the schedule slips: visual polish → remaining filters → stat leaderboards (FR-42; events and timelines stay) → non-scoring events (assists, saves, tackles, volleyball/throwball stats).
+- **v1.8 (2026-12-03):** FR-43–45 (~1 day) and FR-46 (~0.5 day, conditional) are paid for by Sprint 3's lead: P5-06…P5-08 finished on Dec 3 instead of Dec 7. They sit on public pages P5-13 builds anyway. Search stays *Should*; notifications stay *Won't*; a visual bracket and an installable app are *Could*, for after the meet.
 - **v1.7 (2026-12-03):** BR-29 names each sport's decider; kabaddi's five raids each (confirmed by the organiser from the rulebook) records its own score like a penalty shoot-out. No sport uses extra time.
 - **v1.6:** FR-13 (admin accounts and event assignments), FR-21 (event settings), FR-29/FR-31 (meet info, championship points) and FR-30 (sport points) are met through the **Django admin** (`/django-admin/`, College Admin only by DB constraint) instead of dedicated console screens. Only the College Admin uses them, and they change a handful of times per meet. Saves ~1 day for Sprint 3. Departments (FR-20) and everything Sport Admins use stay in the console.
 - Business rules, permissions and tests are never cut.
