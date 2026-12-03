@@ -392,6 +392,9 @@ Seeded by the same data migration as the sports (BR-18):
 | is_runs | NOT NULL default false; copy of `stat_type.code = 'RUNS'`, written only by the service (BR-23 index) |
 | created_by_id | FK → user, nullable, ON DELETE SET NULL |
 | created_at | NOT NULL |
+| — | partial UNIQUE (match_id, player_id) WHERE is_runs → BR-23 |
+
+*Implemented in P5-11a* (`apps/competition/events.py`): recording or deleting an event moves the match's cached score in the same transaction, with the match row locked. Events change only while the match is LIVE, or as a correction once COMPLETED (a scoring correction re-settles the result; one that levels a knockout reopens the match). A walkover or disqualification has no score, so its events are frozen. `python manage.py check_scores` lists any event-scored match whose stored score differs from a recount (changes nothing; exits with an error).
 
 BR-23 ("one Runs entry per batter per match") is a **partial unique index**: `UNIQUE (match_id, player_id) WHERE stat_type is RUNS`. Because a partial index can't reference another table, the RUNS rows are marked with a denormalised boolean `is_runs` on `playerevent` (copied from the stat type by the service), and the index is `UNIQUE (match_id, player_id) WHERE is_runs`.
 

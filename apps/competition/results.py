@@ -112,6 +112,8 @@ def undo_start(*, actor, match: Match) -> Match:
     scored = (match.home_score, match.away_score, match.home_wickets or 0, match.away_wickets or 0)
     if any(scored) or match.home_tiebreak is not None:
         raise ValidationError(f"{match} already has a score, so it stays live.")
+    if match.events.exists():  # e.g. a save or a tackle at 0-0 (P5-11)
+        raise ValidationError(f"{match} already has player events, so it stays live.")
     match.status = Status.SCHEDULED
     match.home_wickets = match.away_wickets = None
     match.updated_by = actor
