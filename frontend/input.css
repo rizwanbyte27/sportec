@@ -114,5 +114,7 @@
 @utility num { @apply font-mono tabular-nums; }
 @utility eyebrow { @apply text-xs tracking-[0.08em] uppercase text-muted; }
 @utility nav-link { @apply block min-h-11 rounded-lg px-3 py-2.5 font-medium text-text no-underline hover:bg-surface-2 aria-[current=page]:bg-sec aria-[current=page]:text-on-sec; }
+/* Event tab: underlined when current. */
+@utility tab { @apply inline-flex min-h-11 shrink-0 items-center border-b-2 border-transparent px-3 font-medium text-muted no-underline hover:text-text aria-[current=page]:border-primary aria-[current=page]:text-text; }
 /* Table cell: tighter on phones so action buttons stay on screen. */
 @utility cell { @apply px-3 py-3 sm:px-5; }

@@ -56,10 +56,10 @@ Re-planned 2026-12-03: Sprint 2 finished 4 days early. Player events move forwar
 
 | ID | Task | Priority | Status | Depends on | Validation criteria |
 |---|---|---|---|---|---|
-| P5-06 | `competition` models: Group, GroupEntry, Match (+ constraints, migration) | High | In Progress | P5-05 | DB refuses home = away, a group match without a group, a completed knockout without a winner, a winner outside the match (tests) |
-| P5-07 | Groups + fixtures: services and console screens | High | Not Started | P5-06 | Both teams from the same event (and group); qualifiers only into the first knockout round (BR-06, BR-11); Sport Admin 403 outside own events |
+| P5-06 | `competition` models: Group, GroupEntry, Match (+ constraints, migration) | High | Completed | P5-05 | DB refuses home = away, a group match without a group, a completed knockout without a winner, a winner outside the match (tests) |
+| P5-07 | Groups + fixtures: services and console screens | High | Completed | P5-06 | Both teams from the same event (and group), a group pairing once, stage fits the format (BR-06, BR-26); Sport Admin 403 outside own events. BR-11 moved to P5-09: it needs the group tables |
 | P5-08 | Results: start/finish/correct, walkover/DQ, knockout deciders, manual score controls for sports without events | High | Not Started | P5-07 | Draw refused where the sport disallows it and in knockouts; walkover records a winner without a score (BR-07, BR-27, BR-29) |
-| P5-09 | Computed standings, placements, championship, Mr./Ms. Sportec | High | Not Started | P5-08 | Pure-function tests for every tie-breaker; a corrected result changes the table (BR-08–10, 14, 15, 26, 28) |
+| P5-09 | Computed standings, placements, championship, Mr./Ms. Sportec | High | Not Started | P5-08 | Pure-function tests for every tie-breaker; a corrected result changes the table; only the top N of each group enter the first knockout round (BR-08–11, 14, 15, 26, 28) |
 | P5-10 | Roster lock + team-with-matches delete guard | High | Not Started | P5-08 | Sport Admin refused after the event completes; College Admin override logged (BR-16) |
 | P5-11 | Player events + live scoring | High | Not Started | P5-08 | Score always equals the sum of event effects, incl. undo (recount test); events only while LIVE except corrections (BR-18–23) |
 | P5-12 | HTMX (vendored, checksum-pinned) + live poll endpoint | High | Not Started | P5-11 | `204` when nothing changed since `since`; cacheable 5 s (FR-09) |

@@ -2,7 +2,7 @@
 
 from django.urls import path
 
-from . import views
+from . import views, views_competition
 
 app_name = "console"
 
@@ -22,4 +22,13 @@ urlpatterns = [
     path("teams/<int:pk>/roster/", views.roster, name="roster"),
     path("teams/<int:pk>/roster/add/", views.roster_add, name="roster_add"),
     path("roster/<int:pk>/remove/", views.roster_remove, name="roster_remove"),
+    # Groups and fixtures (P5-07)
+    path("events/<int:pk>/groups/", views_competition.event_groups, name="event_groups"),
+    path("events/<int:pk>/groups/new/", views_competition.group_add, name="group_add"),
+    path("groups/<int:pk>/teams/", views_competition.group_entries, name="group_entries"),
+    path("groups/<int:pk>/delete/", views_competition.group_delete, name="group_delete"),
+    path("events/<int:pk>/fixtures/", views_competition.event_fixtures, name="event_fixtures"),
+    path("events/<int:pk>/matches/new/", views_competition.match_add, name="match_add"),
+    path("matches/<int:pk>/edit/", views_competition.match_edit, name="match_edit"),
+    path("matches/<int:pk>/delete/", views_competition.match_delete, name="match_delete"),
 ]

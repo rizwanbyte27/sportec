@@ -1,0 +1,19 @@
+{% extends "console/_layout.html" %}
+{% block title %}Edit {{ match.home_team.label }} v {{ match.away_team.label }} · {{ event }}{% endblock %}
+{% block page %}
+<nav aria-label="Breadcrumb" class="text-sm text-muted"><a href="{% url 'console:event_fixtures' event.pk %}">{{ event }} fixtures</a> › Edit</nav>
+<h1 class="mt-1 flex flex-wrap items-center gap-2 text-3xl font-extrabold"><span class="dept text-base">{{ match.home_team.label }}</span> v <span class="dept text-base">{{ match.away_team.label }}</span></h1>
+<p class="mt-1 text-muted">{{ event }} · {% if match.group %}Group {{ match.group.name }}{% else %}{{ match.get_stage_display }}{% endif %}</p>
+
+<section class="card mt-6 max-w-xl p-5">
+  <form method="post" class="grid gap-4" novalidate>
+    {% csrf_token %}
+    {% include "partials/_form_errors.html" %}
+    {% for field in form %}{% include "partials/_field.html" %}{% endfor %}
+    <div class="flex flex-wrap gap-3">
+      <button type="submit" class="btn-primary">Save</button>
+      <a href="{% url 'console:event_fixtures' event.pk %}" class="btn-ghost">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

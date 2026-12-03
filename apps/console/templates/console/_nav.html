@@ -6,8 +6,9 @@
   <a href="{% url 'console:departments' %}" class="nav-link" {% if current|slice:":10" == "department" %}aria-current="page"{% endif %}>Departments</a>
   {% endif %}
   <p class="eyebrow mt-4 px-3">{% if user.is_college_admin %}Events{% else %}My events{% endif %}</p>
-  {% for event in nav_events %}
-    <a href="{% url 'console:event_workspace' event.pk %}" class="nav-link" {% if current == "event_workspace" and request.resolver_match.kwargs.pk == event.pk %}aria-current="page"{% endif %}>{{ event }}</a>
+  {# Highlighted on any page of that event (entries, groups, fixtures, a roster). #}
+  {% for item in nav_events %}
+    <a href="{% url 'console:event_workspace' item.pk %}" class="nav-link" {% if event.pk == item.pk %}aria-current="page"{% endif %}>{{ item }}</a>
   {% empty %}
     <p class="px-3 text-sm text-muted">No events assigned yet.</p>
   {% endfor %}
