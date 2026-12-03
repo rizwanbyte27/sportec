@@ -60,11 +60,28 @@ Re-planned 2026-12-03: Sprint 2 finished 4 days early. Player events move forwar
 | P5-07 | Groups + fixtures: services and console screens | High | Completed | P5-06 | Both teams from the same event (and group), a group pairing once, stage fits the format (BR-06, BR-26); Sport Admin 403 outside own events. BR-11 moved to P5-09: it needs the group tables |
 | P5-08 | Results: start/finish/correct, walkover/DQ, knockout deciders, manual score controls for sports without events | High | Completed | P5-07 | Draw refused where the sport disallows it and in knockouts; walkover records a winner without a score; each sport's decider (BR-07, BR-27, BR-29); 30 service + 15 screen tests; checked at 375 px |
 | P5-09 | Computed standings, placements, championship, Mr./Ms. Sportec | High | Not Started | P5-08 | Pure-function tests for every tie-breaker; a corrected result changes the table; only the top N of each group enter the first knockout round (BR-08–11, 14, 15, 26, 28) |
-| P5-10 | Roster lock + team-with-matches delete guard | High | Not Started | P5-08 | Sport Admin refused after the event completes; College Admin override logged (BR-16) |
+| P5-10 | Roster lock (the team-with-fixtures delete guard shipped early in PR #12) | High | Not Started | P5-08 | Sport Admin refused after the event completes; College Admin override logged (BR-16) |
 | P5-11 | Player events + live scoring | High | Not Started | P5-08 | Score always equals the sum of event effects, incl. undo (recount test); events only while LIVE except corrections (BR-18–23) |
 | P5-12 | HTMX (vendored, checksum-pinned) + live poll endpoint | High | Not Started | P5-11 | `204` when nothing changed since `since`; cacheable 5 s (FR-09) |
 | P5-13 | Public pages: home, sport, event, team, fixtures, live, championship, awards, match timeline | High | Not Started | P5-09, P5-12 | Visitor sees one event end to end; light/dark and 375 px checked |
 | P5-14 | Stat leaderboards | Medium | Not Started | P5-11 | FR-42 tables match hand-counted fixtures (first on the cut list) |
+
+## Phase 6–10 — Sprint 4: hardening and launch readiness (Dec 14–17)
+
+Added 2026-12-03 after checking the project against a 15-layer SaaS playbook. Layers that assume a paid multi-tenant product (tenant IDs, payment webhooks, Redis caching) don't apply to a single-college app and are left out on purpose. Items 3, 4 and 7 were already open issues; 1 and 8 come from Phase 10; 2, 5 and 6 are new scope.
+
+Estimated ~3.5 days for 4 sprint days, so Sprint 4's mobile/dark-mode QA and bug fixes lean on the Dec 18–19 buffer. **If time runs short, cut from the bottom** (Low first).
+
+| ID | Task | Priority | Status | Est. | Depends on | Validation criteria |
+|---|---|---|---|---|---|---|
+| P10-01 | README.md: what it is, screenshots, stack, architecture diagram, local setup, env vars, tests, deploy, known limitations | High | Not Started | 0.5 d | P5-13 | A fresh clone runs by following the README alone (tried in a clean folder) |
+| P7-01 | Login rate limit (open issue #3) | High | Not Started | 0.5 d | — | 6th wrong password in 15 min from one IP or for one email is refused with 429; counts live in the database, so they survive redeploys and serverless instances; "wrong password" and "no such user" read the same (tests) |
+| P9-01 | Automated Neon backups + one practice restore (open issue #4, NFR-06) | High | Not Started | 0.5 d | — | Scheduled `pg_dump` (or Neon's history) documented in a runbook; a backup actually restored into a separate database and its row counts checked |
+| P7-02 | Django admin: matches read-only (no edit or delete), so results change only through the rule-checked console | High | Not Started | 0.25 d | P5-08 | Admin can view matches but has no change or delete; console flows unchanged (test). Found 2026-12-03 when an admin bulk delete removed live matches |
+| P7-03 | Independent security review against the playbook's 10b list, run in a **fresh session**, not the one that wrote the code | High | Not Started | 0.5–1 d | P5-13 | Written findings with file, severity and fix; every High fixed or accepted in the decision log; `<script>` pasted into every text field stays inert |
+| P9-02 | Error tracking (Sentry free tier) + uptime check on `/health/` | Medium | Not Started | 0.5 d | — | A deliberate error in a preview reaches Sentry with a readable trace and no personal data; stopping the check target sends an alert email |
+| P7-04 | Gitleaks secret scan in CI + Dependabot for pip and GitHub Actions | Low | Not Started | 0.25 d | — | A test commit containing a fake key fails CI; Dependabot opens its first PR |
+| P10-02 | Project `CLAUDE.md` in the repo (stack, rules, commands, where decisions live), replacing what HANDOFF.md does untracked | Low | Not Started | 0.25 d | — | A new agent session follows the project's rules from the file alone |
 
 ## Roadmap (MVP complete by 2026-12-20)
 
@@ -80,7 +97,7 @@ Re-planned 2026-12-02 after PRD v1.4: Sprints 0 and 1 finished on Dec 2 (3 days 
 | 3a | Dec 4 – Dec 7 | Competition core: groups, fixtures, results, walkovers, standings, knockouts, championship, Mr./Ms. Sportec (P5-06 … P5-10) | One event run end to end in the console |
 | 3b | Dec 8 – Dec 10 | **Live**: player events + live scoring (score kept in sync), 15 s polling, timelines (P5-11, P5-12) | A goal updates score + timeline; undo reverts both |
 | 3c | Dec 11 – Dec 13 | Public pages, stat leaderboards (P5-13, P5-14) | A visitor follows an event end to end |
-| 4 | Dec 14 – Dec 17 | Security review, backups, mobile/dark-mode QA, bug fixes, README | Acceptance criteria 1–6 pass |
+| 4 | Dec 14 – Dec 17 | Hardening P10-01, P7-01 … P7-04, P9-01, P9-02, P10-02; mobile/dark-mode QA; bug fixes | Acceptance criteria 1–6 pass; every High hardening task done |
 | Buffer | Dec 18 – Dec 19 | Slack for slips; cut list in PRD §10 still applies | — |
 | — | Dec 20 | **MVP complete and deployed** (build only) | Handed to admins, who then enter real data |
 
@@ -108,6 +125,7 @@ Re-planned 2026-12-02 after PRD v1.4: Sprints 0 and 1 finished on Dec 2 (3 days 
 | 2026-12-02 | Neon project `sportec`: Postgres 18, AWS Singapore, default branch `production`. Migrations run from the laptop over the direct (non-pooler) URL; Vercel uses the pooled URL. |
 | 2026-12-03 | Neon was found missing `accounts.0002` (since PR #7) and `competition.0001`; both applied. Production builds now fail on unapplied migrations, and Vercel Preview uses its own Neon branch `preview` ([ADR 0009](adr/0009-migration-guard.md)). |
 | 2026-12-03 | P5-08: each sport's decider for a level match fixed in BR-29 (PRD v1.7). Kabaddi uses five raids each, scored like football penalties, so `*_penalties` became `*_tiebreak`; extra time dropped (no sport uses it). Score taps lock the match row. |
+| 2026-12-03 | Sprint 4 gains 8 hardening tasks from a 15-layer SaaS playbook check (README, login rate limit, backups + restore, read-only match admin, independent security review, Sentry + uptime, gitleaks + Dependabot, project CLAUDE.md). Multi-tenant, payment and cache layers judged not applicable. 3 of the 8 are new scope, approved by the developer. |
 | 2026-12-02 | Deploy spike finding: when `pyproject.toml` exists, Vercel installs deps from it and ignores `requirements.txt` (first build failed: no module named django). Tool config moved to `ruff.toml` + `pytest.ini`; `pyproject.toml` removed. Second finding: Vercel's requirements parser doesn't support `-r` includes, so production deps now live directly in `requirements.txt`; `requirements/dev.txt` includes it. `requirements/base.txt` removed. |
 | 2026-12-02 | Spike passed on Vercel (production URL sportec-mauve.vercel.app). Vercel function region moved from iad1 (Washington) to **sin1 (Singapore)**, next to Neon. Measured `/health/` from the developer's network in India, 8 requests each: before median ≈ 2,093 ms; after median ≈ 411 ms (min 156 ms, first request 1,244 ms = cold start). Small sample, one network; proper load test in Phase 8. |
 | 2026-12-02 | Sprint 1 complete (planned Dec 5–6). `main` protected by ruleset `protect-main`: no deletion, no force push, PR required (0 approvals, squash only), required check `Lint and test`, branches must be up to date. |
