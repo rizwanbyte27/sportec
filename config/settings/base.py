@@ -47,6 +47,7 @@ LOCAL_APPS = [
     "apps.meet",
     "apps.competition",
     "apps.console",
+    "apps.public",
 ]
 INSTALLED_APPS = DJANGO_APPS + LOCAL_APPS
 

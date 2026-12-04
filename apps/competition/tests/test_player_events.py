@@ -293,12 +293,19 @@ def test_a_correction_cannot_swap_out_a_winner_already_in_the_next_round(college
 
 def test_a_stat_only_correction_leaves_the_result_alone(college_admin):
     match = finished(college_admin, "football", (2, 1))
-    before = (match.status, match.winner_id, match.updated_at)
+    before = (match.status, match.winner_id, match.home_score, match.updated_at)
 
-    record(college_admin, match, "football", "ASSIST", match.home_team)
+    assist = record(college_admin, match, "football", "ASSIST", match.home_team)
 
     match.refresh_from_db()
-    assert (match.status, match.winner_id, match.updated_at) == before
+    assert (match.status, match.winner_id, match.home_score) == before[:3]
+    # P5-12: the timeline changed, so live pages polling for changes must see it.
+    assert match.updated_at > before[3]
+
+    touched = match.updated_at
+    events.delete_event(actor=college_admin, event=assist)
+    match.refresh_from_db()
+    assert match.updated_at > touched  # a deletion leaves no row: only this shows it
 
 
 # ── The cache always equals a recount (BR-20) ──────────

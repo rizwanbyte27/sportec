@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Live now{% endblock %}
+{% block description %}Live scores from every match being played right now at the Terna Engineering College annual sports meet.{% endblock %}
+{% block content %}
+<div class="container-page py-8 sm:py-12">
+  <h1 class="text-4xl font-extrabold sm:text-5xl">Live now</h1>
+  <p class="mt-2 text-muted">Scores update by themselves about every {{ poll_seconds }} seconds.</p>
+  <div class="mt-6" aria-live="polite">{% include "public/_live_section.html" %}</div>
+</div>
+{% endblock %}

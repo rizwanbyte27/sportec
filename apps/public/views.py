@@ -1,0 +1,113 @@
+"""
+Public pages (API_SPEC §3). P5-12 adds live scores; P5-13 adds the rest.
+
+Live updates (FR-09, ADR 0003): the live section polls
+`/live/fragment/?since=<newest change it has seen>` every 15 s.
+
+- Nothing changed since `since`: 204, and HTMX leaves the page alone.
+- Something changed (a score, a match starting or finishing, any player event):
+  200 with the whole live section re-rendered, including its own polling
+  attributes carrying the new `since`. No JavaScript of ours is needed.
+
+Settle window: a save stamps `updated_at` a moment before it commits, so two
+updates in flight (or two serverless instances with clocks a few ms apart) can
+commit out of timestamp order, and a poll could hand out a `since` newer than an
+update that hasn't committed yet. So a 204 also needs the newest change to be
+SETTLE_SECONDS old: for that long after any change every poll gets a full 200,
+and the next poll (at most POLL_SECONDS later) is sure to include a straggler.
+
+Every visitor whose page is up to date sends the same `since`, so identical
+polls can be answered by Vercel's edge cache for 5 s without running Django
+(`Cache-Control: public, s-maxage=5`). These views must therefore never read
+the session or the user: the response is the same for everyone.
+"""
+
+from datetime import datetime, timedelta
+
+from django.db.models import Max
+from django.http import Http404, HttpResponse
+from django.shortcuts import get_object_or_404, render
+from django.utils import timezone
+from django.utils.cache import patch_cache_control
+from django.utils.dateparse import parse_datetime
+
+from apps.competition.models import Match
+from apps.meet.models import Event
+
+EDGE_CACHE_SECONDS = 5
+POLL_SECONDS = 15
+SETTLE_SECONDS = 20  # > POLL_SECONDS, so at least one full poll follows every change
+
+
+def _since(raw: str) -> datetime | None:
+    """The `since` a poll sends, or None when missing or not a timezone-aware time."""
+    try:
+        moment = parse_datetime(raw or "")
+    except ValueError:
+        return None
+    if moment is None or moment.tzinfo is None:
+        return None
+    return moment
+
+
+def _event_filter(raw: str | None) -> Event | None:
+    if raw in (None, ""):
+        return None
+    if not raw.isdigit():
+        raise Http404("No such event.")
+    return get_object_or_404(Event, pk=raw, is_active=True)
+
+
+def _live_section(event: Event | None) -> dict:
+    """The live matches and the newest change: two queries, however many matches."""
+    matches = Match.objects.all()
+    if event is not None:
+        matches = matches.filter(event=event)
+    newest = matches.aggregate(newest=Max("updated_at"))["newest"]
+    live = (
+        matches.filter(status=Match.Status.LIVE)
+        .select_related(
+            "event__sport",
+            "group",
+            "home_team__department",
+            "home_team__event",
+            "away_team__department",
+            "away_team__event",
+        )
+        .order_by("event__sport__display_order", "event__gender", "pk")
+    )
+    return {
+        "matches": list(live),
+        "newest": newest,
+        "since": newest.isoformat() if newest else "",
+        "filter_event": event,
+        "poll_seconds": POLL_SECONDS,
+    }
+
+
+def _settled(newest: datetime | None, since: datetime) -> bool:
+    """Nothing changed after `since`, and the last change is old enough to trust (see above)."""
+    if newest is None:
+        return True
+    quiet_since = timezone.now() - timedelta(seconds=SETTLE_SECONDS)
+    return newest <= since and newest < quiet_since
+
+
+def _shared_cache(response):
+    patch_cache_control(response, public=True, s_maxage=EDGE_CACHE_SECONDS)
+    return response
+
+
+def live(request):
+    """FR-08: every match being played now, refreshing itself."""
+    return _shared_cache(render(request, "public/live.html", _live_section(None)))
+
+
+def live_fragment(request):
+    """FR-09: the live section if anything changed since `since`, else 204."""
+    event = _event_filter(request.GET.get("event"))
+    section = _live_section(event)
+    since = _since(request.GET.get("since", ""))
+    if since is not None and _settled(section["newest"], since):
+        return _shared_cache(HttpResponse(status=204))
+    return _shared_cache(render(request, "public/_live_section.html", section))
