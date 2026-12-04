@@ -1,40 +1,23 @@
-{# P5-11b: player-event buttons and the timeline, for sports scored by events. Needs match, event_columns, timeline. #}
-{# Each button sits under the team whose score it changes: an own goal or a wicket names the team it is recorded for. #}
-<div class="mt-4 grid grid-cols-2 gap-3">
+{# P5-11b, P5-18: event panels and the timeline, for sports scored by events. Needs match, event_columns, timeline, open_panel. #}
+{# Each panel sits under the team whose score it changes: an own goal or a wicket names the team it is recorded for. #}
+{# One column per team from 640 px; on a phone the teams stack, so an open panel gets the full width. #}
+<div class="mt-4 grid gap-4 sm:grid-cols-2">
   {% for column in event_columns %}
-  <section class="grid content-start gap-2" aria-label="{{ column.team.label }} score buttons">
-    {% for button in column.scoring %}
-      {% if button.values %}
-      <div>
-        <p class="text-center text-xs font-semibold text-muted">{{ button.label }}</p>
-        <div class="mt-1 flex gap-1">
-        {% for value, key in button.values %}
-          <form method="post" action="{% url 'console:event_record' match.pk %}" class="flex-1">
-            {% csrf_token %}
-            <input type="hidden" name="stat_type" value="{{ button.stat_type.pk }}"><input type="hidden" name="team" value="{{ button.team.pk }}"><input type="hidden" name="value" value="{{ value }}"><input type="hidden" name="request_key" value="{{ key }}">
-            <button type="submit" class="btn-primary h-14 w-full px-0 text-lg">+{{ value }}<span class="sr-only"> {{ button.label }} {{ column.team.label }}</span></button>
-          </form>
-        {% endfor %}
-        </div>
-      </div>
-      {% else %}
-      <a href="{% url 'console:event_new' match.pk %}?team={{ button.team.pk }}&amp;type={{ button.stat_type.pk }}" class="btn-primary h-14 w-full px-2 text-center leading-tight">{{ button.label }}<span class="sr-only"> for {{ column.team.label }}</span></a>
-      {% endif %}
-    {% endfor %}
+  <section class="grid content-start gap-2" aria-label="{{ column.team.label }} scoring">
+    <p class="text-center"><span class="dept text-sm">{{ column.team.label }}</span></p>
+    {% for panel in column.scoring %}{% include "console/_event_panel.html" %}{% endfor %}
   </section>
   {% endfor %}
 </div>
 
 {% if event_columns.0.more %}
-<details class="card mt-3 p-4">
+<details class="card mt-3 p-4" {% for column in event_columns %}{% for panel in column.more %}{% if open_panel == panel.id %}open{% endif %}{% endfor %}{% endfor %}>
   <summary class="min-h-11 cursor-pointer content-center font-medium">More stats</summary>
-  <div class="mt-2 grid grid-cols-2 gap-3">
+  <div class="mt-2 grid gap-4 sm:grid-cols-2">
     {% for column in event_columns %}
     <div class="grid content-start gap-2">
       <p class="text-center"><span class="dept text-sm">{{ column.team.label }}</span></p>
-      {% for button in column.more %}
-      <a href="{% url 'console:event_new' match.pk %}?team={{ button.team.pk }}&amp;type={{ button.stat_type.pk }}" class="btn-ghost w-full px-2 text-center leading-tight">{{ button.label }}<span class="sr-only"> for {{ column.team.label }}</span></a>
-      {% endfor %}
+      {% for panel in column.more %}{% include "console/_event_panel.html" %}{% endfor %}
     </div>
     {% endfor %}
   </div>
@@ -44,12 +27,6 @@
 <section class="card mt-4 p-4 sm:p-6" aria-labelledby="timeline-{{ match.pk }}">
   <h2 id="timeline-{{ match.pk }}" class="text-xl font-semibold">Timeline</h2>
   {% if timeline %}
-    {% with latest=timeline.0 %}
-    <form method="post" action="{% url 'console:event_undo' latest.event.pk %}" class="mt-3">
-      {% csrf_token %}<input type="hidden" name="match" value="{{ match.pk }}">
-      <button type="submit" class="btn-ghost min-h-11 w-full text-left leading-tight">↶ Undo: {{ latest.text }}</button>
-    </form>
-    {% endwith %}
     <ol class="mt-3 grid gap-1 text-sm">
     {% for row in timeline %}
       <li class="border-t border-outline pt-1">
@@ -67,6 +44,6 @@
     {% endfor %}
     </ol>
   {% else %}
-    <p class="mt-2 text-sm text-muted">Nothing recorded yet. Tap a button above for each goal, point or wicket.</p>
+    <p class="mt-2 text-sm text-muted">Nothing recorded yet. Open a button above, pick the player, then Update score.</p>
   {% endif %}
 </section>

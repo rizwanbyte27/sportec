@@ -27,7 +27,8 @@
   </aside>
 
   <main id="main" class="min-w-0 p-4 sm:p-8" tabindex="-1">
-    {% if messages %}
+    {# A refused panel shows its reason inside itself (P5-18), so the top copy is skipped. #}
+    {% if messages and not open_panel %}
     <div class="mb-4 grid gap-2 sm:mb-6" role="status">
       {% for message in messages %}
       <p class="rounded-lg border p-3 text-sm {% if message.level_tag == 'error' %}border-error bg-error-cont text-on-error-cont{% elif message.level_tag == 'warning' %}border-outline bg-warning-cont text-on-warning-cont{% elif message.level_tag == 'info' %}border-outline bg-surface-2{% else %}border-success bg-success-cont text-on-success-cont{% endif %}">{{ message }}</p>
