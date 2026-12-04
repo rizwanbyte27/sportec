@@ -1,19 +1,25 @@
-{# Site header (public pages). Links are added as their pages exist, so there are no dead links in between (P5-13a/b/c). #}
+{# Site header (public pages): the Sportec badge and name, the five public pages, admin login and theme. #}
+{# Below 1024 px the links get their own row, which scrolls sideways if it doesn't fit: no link hides behind a menu. #}
+{% load static %}
 {% with here=request.resolver_match.url_name %}
 <header class="border-b border-outline bg-surface">
-  <nav class="container-page flex min-h-16 flex-wrap items-center gap-x-4 gap-y-1 py-2" aria-label="Main">
-    <a href="{% url 'web:home' %}" class="flex items-center gap-2.5 font-display text-2xl font-extrabold text-text no-underline">
-      <span class="grid size-9 place-items-center rounded-lg bg-primary text-lg text-on-primary shadow-[inset_0_-4px_0_var(--c-accent)]" aria-hidden="true">S</span>
+  <nav class="container-page flex min-h-16 flex-wrap items-center gap-x-3 gap-y-1 py-2 sm:gap-x-4" aria-label="Main">
+    <a href="{% url 'web:home' %}" class="flex items-center gap-2 font-display text-xl font-extrabold whitespace-nowrap text-text no-underline sm:gap-2.5 sm:text-2xl">
+      {# White tile: the badge has a white background, so in dark mode it reads as an app icon, not a white box. #}
+      <img src="{% static 'img/sportec-badge.png' %}" alt="" width="40" height="40" class="size-10 rounded-lg bg-white p-0.5">
       SPORTEC 2027
     </a>
-    <ul class="order-last flex w-full gap-1 sm:order-none sm:w-auto">
-      <li><a href="{% url 'web:home' %}" class="nav-link" {% if here == "home" %}aria-current="page"{% endif %}>Home</a></li>
-      <li><a href="{% url 'web:live' %}" class="nav-link inline-flex items-center gap-2" {% if here == "live" %}aria-current="page"{% endif %}>Live{% if live_count %} <span class="badge bg-error-cont text-on-error-cont"><span aria-hidden="true">●</span> {{ live_count }}<span class="sr-only"> matches live</span></span>{% endif %}</a></li>
-      {# Sport admins score on their phones: the login link must be there on small screens too. #}
-      <li class="ml-auto sm:hidden"><a href="{% url 'login' %}" class="nav-link text-sm">Admin login</a></li>
+    {# Five links need about 1000 px beside the brand and buttons: below lg they get their own row. #}
+    <ul class="order-last -mx-1 flex w-full gap-1 overflow-x-auto px-1 lg:order-none lg:mx-0 lg:w-auto lg:px-0">
+      <li><a href="{% url 'web:home' %}" class="nav-link whitespace-nowrap" {% if here == "home" %}aria-current="page"{% endif %}>Home</a></li>
+      <li><a href="{% url 'web:live' %}" class="nav-link inline-flex items-center gap-2 whitespace-nowrap" {% if here == "live" %}aria-current="page"{% endif %}>Live{% if live_count %} <span class="badge bg-error-cont text-on-error-cont"><span aria-hidden="true">●</span> {{ live_count }}<span class="sr-only"> matches live</span></span>{% endif %}</a></li>
+      <li><a href="{% url 'web:fixtures' %}" class="nav-link whitespace-nowrap" {% if here == "fixtures" %}aria-current="page"{% endif %}>Fixtures</a></li>
+      <li><a href="{% url 'web:championship' %}" class="nav-link whitespace-nowrap" {% if here == "championship" %}aria-current="page"{% endif %}>Championship</a></li>
+      <li><a href="{% url 'web:awards' %}" class="nav-link whitespace-nowrap" {% if here == "awards" %}aria-current="page"{% endif %}>Awards</a></li>
     </ul>
     <div class="flex-1"></div>
-    <a href="{% url 'login' %}" class="btn-ghost hidden min-h-11 px-3 text-sm sm:inline-flex">Admin login</a>
+    {# Sport admins score on their phones: the login link stays in the top row on every screen size. #}
+    <a href="{% url 'login' %}" class="btn-ghost min-h-11 px-3 text-sm" aria-label="Admin login"><span class="sm:hidden">Admin</span><span class="hidden sm:inline">Admin login</span></a>
     {% include "partials/_theme_toggle.html" %}
   </nav>
 </header>

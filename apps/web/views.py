@@ -174,3 +174,21 @@ def team_detail(request, pk):
     """FR-04: a team's department, event, roster (no roll numbers) and matches."""
     context = pages.team_context(pk)
     return _shared_cache(render(request, "web/team.html", context), PAGE_CACHE_SECONDS)
+
+
+def fixtures(request):
+    """FR-06: every fixture and result, filtered by sport, gender and status, 50 a page."""
+    context = pages.fixtures_context(request.GET)
+    return _shared_cache(render(request, "web/fixtures.html", context), PAGE_CACHE_SECONDS)
+
+
+def championship(request):
+    """FR-01, BR-09: every department's points, and how each event's points were won."""
+    context = pages.championship_context()
+    return _shared_cache(render(request, "web/championship.html", context), PAGE_CACHE_SECONDS)
+
+
+def awards(request):
+    """FR-40, BR-14, BR-15: the Mr. and Ms. Sportec medal tables in full."""
+    context = pages.awards_context()
+    return _shared_cache(render(request, "web/awards.html", context), PAGE_CACHE_SECONDS)

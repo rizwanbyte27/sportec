@@ -21,4 +21,7 @@ urlpatterns = [
         name="event_discipline",
     ),
     path("teams/<int:pk>/", views.team_detail, name="team"),
+    path("fixtures/", views.fixtures, name="fixtures"),
+    path("championship/", views.championship, name="championship"),
+    path("awards/", views.awards, name="awards"),
 ]

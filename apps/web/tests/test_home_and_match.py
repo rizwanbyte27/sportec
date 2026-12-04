@@ -97,7 +97,7 @@ def test_home_shows_live_first_then_championship_leaders_and_lists(client, colle
     ctx, html = response.context, response.content.decode()
 
     assert [m.pk for m in ctx["matches"]] == [kabaddi_live.pk]  # live now
-    assert html.index("Live now") < html.index("Department championship")  # FR-08
+    assert html.index("Live now") < html.index("General championship")  # FR-08
     # Only departments with points (no "0 points, joint 3rd" rows on the home page).
     assert [(r.department.short_code, r.points) for r in ctx["championship"]] == [
         ("COMP", 5),
