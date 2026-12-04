@@ -367,6 +367,7 @@ Seeded by the same data migration as the sports (BR-18):
 | Sport | Code | Effect | Player | Value |
 |---|---|---|---|---|
 | Football | GOAL | SCORE +1, own | optional | 1 |
+| | PENALTY_GOAL (v1.10, migration `meet.0006`) | SCORE +1, own | optional | 1 |
 | | OWN_GOAL | SCORE +1, **opponent** | optional | 1 |
 | | ASSIST, SAVE, TACKLE | none | required | 1 |
 | Cricket | FOUR | SCORE +4, own | optional | 1 |

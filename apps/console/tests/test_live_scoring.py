@@ -67,10 +67,11 @@ def test_football_screen_puts_each_button_under_the_score_it_changes(admin_clien
     home, away = columns
     assert [(b["label"], b["team"].label) for b in home["scoring"]] == [
         ("Goal", "COMP"),
+        ("Penalty goal", "COMP"),  # PRD v1.10
         ("Own goal · by MECH", "MECH"),  # under COMP (it gains), recorded for MECH
     ]
     assert [b["label"] for b in home["more"]] == ["Assist", "Save", "Tackle"]
-    assert away["scoring"][1]["team"].label == "COMP"
+    assert away["scoring"][2]["team"].label == "COMP"  # MECH's own-goal button
 
 
 def test_cricket_wicket_sits_under_the_batting_side(admin_client, college_admin):
@@ -357,3 +358,35 @@ def test_live_again_is_shown_as_a_warning(admin_client, college_admin):
         html.index("the match is live again") - 300 : html.index("the match is live again")
     ]
     assert "bg-warning-cont" in warning
+
+
+def test_a_penalty_goal_counts_and_shows_in_the_timeline(admin_client, college_admin):
+    match = live(college_admin, "football")
+    scorer = match.home_team.roster.get().player
+
+    response = post_event(
+        admin_client,
+        match,
+        stat("football", "PENALTY_GOAL"),
+        match.home_team,
+        player=scorer.pk,
+        minute="67",
+    )
+
+    assert "Recorded: 67&#x27; · Penalty goal · COMP Ace (COMP)." in response.content.decode()
+    match.refresh_from_db()
+    assert match.home_score == 1
+    assert (match.home_tiebreak, match.away_tiebreak) == (None, None)  # not a shoot-out kick
+
+
+def test_penalty_goal_and_shoot_out_are_told_apart(admin_client, college_admin):
+    # Review fix: on a level knockout, shoot-out kicks must not be recorded as goals.
+    match = live(college_admin, "football")
+
+    picker = admin_client.get(picker_url(match, match.home_team, stat("football", "PENALTY_GOAL")))
+    goal_picker = admin_client.get(picker_url(match, match.home_team, stat("football", "GOAL")))
+    screen = score_page(admin_client, match).content.decode()
+
+    assert "Shoot-out kicks go in the" in picker.content.decode()
+    assert "Shoot-out kicks go in the" not in goal_picker.content.decode()
+    assert "Shoot-out kicks are not goals" in screen

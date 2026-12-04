@@ -8,6 +8,9 @@
   {% else %}{{ stat_type.label }} · {{ team.label }}: who?{% endif %}
 </h1>
 <p class="mt-1 text-sm text-muted">{{ match.home_team.label }} {{ match.home_score }}{% if match.home_wickets is not None %}/{{ match.home_wickets }}{% endif %} – {{ match.away_score }}{% if match.away_wickets is not None %}/{{ match.away_wickets }}{% endif %} {{ match.away_team.label }} · {{ event }}</p>
+{% if stat_type.code == "PENALTY_GOAL" %}
+<p class="mt-3 rounded-lg bg-warning-cont p-3 text-sm text-on-warning-cont">A penalty <strong>during the match</strong>. Shoot-out kicks go in the “Penalty shoot-out” panel on the match screen, not here.</p>
+{% endif %}
 
 {# One form: each player button submits its own value, so a single tap records the event. #}
 <form method="post" action="{% url 'console:event_record' match.pk %}" class="mt-4 grid gap-4" novalidate>
