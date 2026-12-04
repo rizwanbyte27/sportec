@@ -91,9 +91,11 @@ HX-Request: true
 
 | Case | Response |
 |---|---|
-| Nothing changed since `since` | `204 No Content` (HTMX leaves the page as it is) |
-| Something changed | `200` + HTML of the live cards + header `X-Live-Updated-At: <newest updated_at>` (the page sends it as the next `since`) |
+| Nothing changed since `since`, and the newest change is at least 20 s old (the settle window: a late-committing update with an older timestamp is never missed) | `204 No Content` (HTMX leaves the page as it is) |
+| Something changed | `200` + the whole live section, re-rendered. Its own `hx-get` carries the new `since` (the newest `updated_at`) and it replaces itself (`hx-swap="outerHTML"`), so the next poll asks for changes after it. No header or script needed (P5-12) |
 | `since` missing or invalid | `200` + all live cards (first load) |
+
+"Changed" means any match of the scope updated after `since`: a score, a start or finish, or any player event (every record or delete touches the match's `updated_at`, stat-only ones too). Pages poll with `hx-trigger="every 15s [document.visibilityState === 'visible']"`, so hidden tabs stop polling. `event` must be an active event's id (`404` otherwise).
 
 Response header: `Cache-Control: public, s-maxage=5` so Vercel's edge can answer identical polls for 5 s without running Django ([ARCHITECTURE §9](ARCHITECTURE.md)).
 

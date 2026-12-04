@@ -27,3 +27,10 @@ Live scores must refresh about every 15 s without a full reload (PRD FR-09). The
 - ✅ Live scores cost ~1–1.5 days instead of 3–4.
 - ✅ Polling load is predictable and cacheable (see ARCHITECTURE §Scalability).
 - ❌ Up to ~15 s delay; acceptable per NFR-09.
+
+## Implementation note (P5-12, 2026-12-04)
+- **HTMX 2.0.11** is vendored as `static/js/htmx.min.js`, byte for byte from the `htmx.org` npm package: the downloaded tarball matched npm's published SHA-512 integrity, and a test pins the file's SHA-256 so any change fails CI. `.gitattributes` marks it `-text` so line-ending conversion can never alter it.
+- The live section **replaces itself**: its `hx-get` carries the newest `since`, so no response header or script is needed. Polling pauses in hidden tabs. `aria-live` sits on a stable wrapper, because a region that replaces itself isn't announced reliably.
+- **Settle window (review fix):** timestamps are taken before commit, so updates can commit out of timestamp order (or with a few ms of clock difference between serverless instances). A 204 therefore also needs the newest change to be 20 s old, longer than the 15 s poll, so the next poll after any change is a full answer that includes stragglers. Cost: one or two extra full responses per viewer after each change, still edge-cached.
+- **Alpine.js is not used.** The theme toggle is a small script and menus are `<details>`; a library we don't need would only add weight and risk. Revisit only if a real need appears.
+- If a Content-Security-Policy is added later (P7-03), HTMX's `[ … ]` trigger filters evaluate JavaScript and need `htmx.config.allowEval` or a nonce-based policy: check before enabling CSP.

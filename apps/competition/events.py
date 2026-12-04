@@ -128,6 +128,15 @@ def _resettle_if_completed(match: Match, old_winner: Team | None) -> None:
     _refuse_if_winner_plays_on(match, old_winner)
 
 
+def _touch(match: Match, actor) -> None:
+    """
+    A stat-only change leaves the score alone but changes the timeline: move
+    the match's updated_at, so live pages polling for changes (P5-12) see it.
+    """
+    match.updated_by = actor
+    match.save(update_fields=["updated_by", "updated_at"])
+
+
 def _after_save(match: Match) -> None:
     if match.stage == Stage.GROUP:  # BR-11: the knockouts may already be drawn
         check_knockouts_still_qualify(match.event)
@@ -200,8 +209,9 @@ def record_event(
             existing.value, existing.over_number = value, over_number
             existing.created_by = actor
             existing.save(update_fields=["value", "over_number", "created_by"])
+            _touch(match, actor)  # stat only: no score change, but the timeline changed
             existing.already_recorded = False
-            return existing  # stat only: no score change
+            return existing
 
     old_winner = match.winner
     change = effect(match, stat_type, team.pk, value)
@@ -223,6 +233,8 @@ def record_event(
         match.updated_by = actor
         match.save()
         _after_save(match)
+    else:
+        _touch(match, actor)
     event.already_recorded = False
     return event
 
@@ -246,6 +258,8 @@ def delete_event(*, actor, event: PlayerEvent) -> Match:
         match.updated_by = actor
         match.save()
         _after_save(match)
+    else:
+        _touch(match, actor)
     return match
 
 

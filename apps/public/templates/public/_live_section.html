@@ -1,0 +1,14 @@
+{# The live section (P5-12). It replaces itself on every change: its hx-get carries the newest `since`, #}
+{# so the next poll asks "anything after this?". A 204 swaps nothing and polling carries on. #}
+{# Wrap it in a stable element with aria-live: a region that replaces itself isn't announced reliably. #}
+<section id="live-section"
+  hx-get="{% url 'public:live_fragment' %}?since={{ since|urlencode }}{% if filter_event %}&amp;event={{ filter_event.pk }}{% endif %}"
+  hx-trigger="every {{ poll_seconds }}s [document.visibilityState === 'visible']"
+  hx-swap="outerHTML"
+  class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+  {% for match in matches %}
+    {% include "partials/_live_card.html" %}
+  {% empty %}
+    <p class="card p-5 text-muted sm:col-span-2 xl:col-span-3">No matches are being played right now. Scores appear here as soon as a match starts.</p>
+  {% endfor %}
+</section>
