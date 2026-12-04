@@ -1,0 +1,173 @@
+"""
+The data behind the public pages (P5-13). Views stay thin; this module reads.
+
+Nothing here is per-visitor: every page is the same for everyone, so it can be
+edge-cached. Roll numbers and admin data are never selected (NFR-03).
+Placements are computed once per page and reused for the championship and both
+medal tables.
+"""
+
+from collections import defaultdict
+from datetime import datetime, time
+
+from django.db.models import Count, F, Q
+from django.http import Http404
+from django.utils import timezone
+
+from apps.competition import awards, events, standings
+from apps.competition.models import DRAWABLE_STAGES, Match, PlayerEvent, ResultType, Status
+from apps.meet.models import Department, Event, MeetInfo, Sport
+
+HOME_LIST_SIZE = 5
+
+MATCH_RELATED = (
+    "event__sport",
+    "group",
+    "winner",
+    "home_team__department",
+    "home_team__event",
+    "away_team__department",
+    "away_team__event",
+)
+
+
+# ── Event status (the home page's sports grid) ────────────────────────────
+
+
+def event_statuses(event_ids, finished_ids: set[int]) -> dict[int, str]:
+    """
+    One word per event, from a single grouped query: Not started, Groups, League,
+    Knockouts, Live (any match being played now), or Finished (placed: BR-26).
+    """
+    seen: dict[int, set[tuple[str, str]]] = defaultdict(set)
+    for row in (
+        Match.objects.filter(event_id__in=event_ids)
+        .values("event_id", "stage", "status")
+        .annotate(n=Count("id"))
+    ):
+        seen[row["event_id"]].add((row["stage"], row["status"]))
+
+    statuses = {}
+    for event_id in event_ids:
+        rows = seen.get(event_id, set())
+        if event_id in finished_ids:
+            statuses[event_id] = "Finished"
+        elif any(status == Status.LIVE for _, status in rows):
+            statuses[event_id] = "Live"
+        elif any(stage not in DRAWABLE_STAGES for stage, _ in rows):
+            statuses[event_id] = "Knockouts"
+        elif any(stage == Match.Stage.LEAGUE for stage, _ in rows):
+            statuses[event_id] = "League"
+        elif rows:
+            statuses[event_id] = "Groups"
+        else:
+            statuses[event_id] = "Not started"
+    return statuses
+
+
+# ── Home (FR-01, FR-08, FR-40) ────────────────────────────────────────────
+
+
+def _start_of_today() -> datetime:
+    """Midnight today in the site's time zone (Asia/Kolkata), as an aware datetime."""
+    return timezone.make_aware(datetime.combine(timezone.localdate(), time.min))
+
+
+def _leaders(rows):
+    """Everyone sharing first place (BR-15 can leave a tie), or [] before any medal."""
+    return [row for row in rows if row.rank == 1]
+
+
+def home_context() -> dict:
+    found = standings.placements()
+    active = list(Event.objects.filter(is_active=True).select_related("sport"))
+    statuses = event_statuses([e.pk for e in active], {p.event.pk for p in found})
+
+    by_sport: dict[int, list] = defaultdict(list)
+    for event in active:
+        by_sport[event.sport_id].append({"event": event, "status": statuses[event.pk]})
+    sports = [
+        {"sport": sport, "events": by_sport[sport.pk]}
+        for sport in Sport.objects.order_by("display_order")
+        if by_sport[sport.pk]
+    ]
+
+    table = standings.championship(found)
+    public = Match.objects.filter(event__is_active=True).select_related(*MATCH_RELATED)
+    return {
+        "meet": MeetInfo.load(),
+        "counts": {
+            "sports": len(sports),
+            "events": len(active),
+            "departments": Department.objects.count(),
+            "matches": Match.objects.filter(event__is_active=True).count(),
+        },
+        # Only departments that have scored: a row of "0 points, joint 3rd" says nothing.
+        "championship": [row for row in table if row.points][:HOME_LIST_SIZE],
+        "championship_started": any(row.points for row in table),
+        "mr_sportec": _leaders(awards.sportec_awards("M", found)),
+        "ms_sportec": _leaders(awards.sportec_awards("F", found)),
+        "sports": sports,
+        # From today (Indian time) onwards, plus untimed ones: a fixture left unstarted
+        # from an earlier day would otherwise sit at the top for good. Those still show
+        # on the event and fixtures pages.
+        "up_next": list(
+            public.filter(status=Status.SCHEDULED)
+            .filter(Q(scheduled_at__isnull=True) | Q(scheduled_at__gte=_start_of_today()))
+            .order_by(F("scheduled_at").asc(nulls_last=True), "pk")[:HOME_LIST_SIZE]
+        ),
+        # Recently finished: updated_at is when the result was last saved (a later
+        # correction moves a match up the list, which is fine for "recent").
+        "recent": list(
+            public.filter(status=Status.COMPLETED).order_by("-updated_at")[:HOME_LIST_SIZE]
+        ),
+    }
+
+
+# ── Match page (FR-41) ────────────────────────────────────────────────────
+
+
+def public_match_or_404(pk) -> Match:
+    match = (
+        Match.objects.filter(event__is_active=True)
+        .select_related(*MATCH_RELATED)
+        .filter(pk=pk)
+        .first()
+    )
+    if match is None:
+        raise Http404("No such match.")
+    return match
+
+
+def result_line(match: Match) -> str:
+    """What happened, in words: "COMP won", "MECH won on penalty shoot-out, 4–3", "Draw"."""
+    if match.status != Status.COMPLETED:
+        return ""
+    if match.result_type != ResultType.PLAYED:
+        return f"{match.winner.label} goes through · {match.get_result_type_display().lower()}"
+    if match.winner is None:
+        return "Draw"
+    line = f"{match.winner.label} won"
+    if match.decided_by:
+        line += f" on {match.get_decided_by_display().lower()}"
+        if match.home_tiebreak is not None:
+            line += f", {match.home_tiebreak}–{match.away_tiebreak}"
+    return line
+
+
+def match_context(match: Match) -> dict:
+    # Recording order, not minute order: the minute is optional, so sorting by it would
+    # scatter events that have none. A late correction therefore appears at the end.
+    rows = (
+        PlayerEvent.objects.filter(match=match)
+        .select_related("stat_type", "player", "team__department", "team__event")
+        .order_by("created_at", "pk")
+    )
+    return {
+        "match": match,
+        "timeline": [events.describe(row) for row in rows],
+        "result": result_line(match),
+        "since": match.updated_at.isoformat(),
+        # A finished match rarely changes; its page cache is enough.
+        "polling": match.status != Status.COMPLETED,
+    }

@@ -67,7 +67,7 @@ Filters are query parameters so filtered views can be bookmarked and shared (e.g
 |---|---|---|---|
 | GET | `/` | Home: meet info, live now, upcoming, recent results, championship top 5, current Mr./Ms. Sportec leaders, sport list | FR-01, FR-08, FR-40 |
 | GET | `/sports/<sport_code>/` | Sport page: men's and women's events with status | FR-02 |
-| GET | `/events/<sport_code>/<men\|women>/` | Event page: group tables, fixtures, results, knockout rounds | FR-03 |
+| GET | `/events/<sport_code>/<men\|women>/[<discipline>/]` | Event page: group tables, fixtures, results, knockout rounds. The discipline segment appears only for sports with several events per gender (carrom: `/events/carrom/men/doubles/`), since sport + gender alone can't tell those apart | FR-03 |
 | GET | `/teams/<team_id>/` | Team page: department, event, roster (no roll numbers) | FR-04 |
 | GET | `/fixtures/` | All fixtures/results; filters `sport`, `gender`, `status`; paginated | FR-06 |
 | GET | `/live/` | All live matches | FR-08 |
@@ -78,7 +78,8 @@ Filters are query parameters so filtered views can be bookmarked and shared (e.g
 *My department (FR-43) has no route on purpose:* the choice is kept in the visitor's browser (`localStorage`) and applied by a small script on fixture lists. No cookie, no login, nothing sent to the server, so pages stay identical for everyone and remain cacheable.
 | GET | `/championship/` | Full department championship leaderboard | FR-01 |
 | GET | `/awards/` | Mr. Sportec and Ms. Sportec medal tables (rank, player, department, gold, silver, total, events played) | FR-40, BR-14, BR-15 |
-| GET | `/matches/<match_id>/` | Match page: score, status and **timeline** of player events | FR-41 |
+| GET | `/matches/<match_id>/` | Match page: score, status and **timeline** of player events; `404` for a match of an inactive event | FR-41 |
+| GET | `/matches/<match_id>/fragment/?since=` | **HTMX:** the match page's score and timeline if the match changed since `since`, else an empty `200` + `HX-Reswap: none` (same rules and settle window as the live fragment). Polled only while the match isn't finished | FR-41, FR-09 |
 | GET | `/events/<sport_code>/<men\|women>/stats/` | Player stat leaderboards for that event (top scorer, best defender, best goalkeeper, highest run-scorer, best bowler, most sixes, top raider…) | FR-42, BR-22, BR-23 |
 | GET | `/live/fragment/?since=<iso-timestamp>&event=<id?>` | **HTMX:** the live section if anything changed since `since`, else an empty `200` with `HX-Reswap: none` | FR-09 |
 
@@ -230,3 +231,5 @@ player=118&jersey_number=10&is_captain=on
 Every *Must* requirement in PRD §9 maps to at least one route above. FR-05 (player page) is intentionally absent: it was deferred in PRD v1.2.
 
 **Live scoring layout (P5-11b):** on the match screen each event button sits under the team whose score it changes. An own goal and a wicket are recorded for the *other* team (the player's), and their picker shows that team's roster. A completed match shows the same controls folded under "Correct player events".
+
+**Public page caching (P5-13):** every public page is the same for everyone and sends `Cache-Control: public, s-maxage=30`; the live parts inside poll on their own (≈15 s). No public view reads or sets a cookie (tested), and no public page shows roll numbers or admin data (tested).

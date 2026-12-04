@@ -63,9 +63,14 @@ def rank_medals(
     return ordered
 
 
-def sportec_awards(gender: str) -> list[MedalRow]:
-    """Mr. Sportec (gender "M") or Ms. Sportec ("F"): every medal holder, ranked."""
-    found = [p for p in placements() if p.event.gender == gender]
+def sportec_awards(gender: str, found: list[Placement] | None = None) -> list[MedalRow]:
+    """
+    Mr. Sportec (gender "M") or Ms. Sportec ("F"): every medal holder, ranked.
+    `found`: placements already computed by the caller (the home page reuses them).
+    """
+    if found is None:
+        found = placements()
+    found = [p for p in found if p.event.gender == gender]
     team_ids = {t.pk for p in found for t in (p.winner, p.runner_up)}
 
     rosters: dict[int, list[Player]] = defaultdict(list)

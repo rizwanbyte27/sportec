@@ -1,0 +1,42 @@
+{# The match page's score and timeline (P5-13a, FR-41). Replaces itself while the match isn't finished, #}
+{# with the same "anything after `since`?" polling as the live section (P5-12). Needs: match_context(). #}
+<div id="match-section" class="grid gap-6"
+  {% if polling %}hx-get="{% url 'web:match_fragment' match.pk %}?since={{ since|urlencode }}"
+  hx-trigger="every {{ poll_seconds }}s [document.visibilityState === 'visible']"
+  hx-swap="outerHTML"{% endif %}>
+  <section class="card p-5 sm:p-8" aria-label="Score">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <p class="text-sm text-muted">{% if match.group %}Group {{ match.group.name }}{% else %}{{ match.get_stage_display }}{% endif %}{% if match.venue %} · {{ match.venue }}{% endif %}{% if match.scheduled_at %} · {{ match.scheduled_at|date:"D j M, H:i" }}{% endif %}</p>
+      {% if match.status == "LIVE" %}<span class="badge bg-error-cont text-on-error-cont"><span aria-hidden="true">●</span> Live</span>
+      {% elif match.status == "COMPLETED" %}<span class="badge bg-success-cont text-on-success-cont">Finished</span>
+      {% else %}<span class="badge bg-surface-2">Scheduled</span>{% endif %}
+    </div>
+    <div class="mt-6 grid grid-cols-[1fr_auto_1fr] items-center gap-3 text-center">
+      <p><span class="dept text-base">{{ match.home_team.label }}</span><span class="mt-2 block text-sm text-muted">{{ match.home_team.department.name }}</span></p>
+      {% if match.status == "SCHEDULED" %}
+      <p class="text-2xl font-bold text-muted">v</p>
+      {% elif match.result_type != "PLAYED" %}
+      {# BR-27: a walkover or disqualification has no score; the stored 0-0 is a placeholder. #}
+      <p class="text-xl font-bold">{{ match.get_result_type_display }}</p>
+      {% else %}
+      <p class="num text-4xl font-extrabold whitespace-nowrap sm:text-6xl">{{ match.home_score }}{% if match.home_wickets is not None %}<span class="text-2xl text-muted">/{{ match.home_wickets }}</span>{% endif %}<span class="text-muted" aria-hidden="true"> – </span>{{ match.away_score }}{% if match.away_wickets is not None %}<span class="text-2xl text-muted">/{{ match.away_wickets }}</span>{% endif %}</p>
+      {% endif %}
+      <p><span class="dept text-base">{{ match.away_team.label }}</span><span class="mt-2 block text-sm text-muted">{{ match.away_team.department.name }}</span></p>
+    </div>
+    {% if match.result_type == "PLAYED" %}<p class="mt-2 text-center text-sm text-muted">{{ match.event.sport.score_label }}</p>{% endif %}
+    {% if result %}<p class="mt-4 text-center text-lg font-semibold">{{ result }}</p>{% endif %}
+  </section>
+
+  <section class="card p-5 sm:p-6" aria-labelledby="timeline-heading">
+    <h2 id="timeline-heading" class="text-2xl font-extrabold">Timeline</h2>
+    {% if timeline %}
+    <ol class="mt-3 grid gap-1">
+      {% for line in timeline %}<li class="border-t border-outline pt-2 first:border-t-0 first:pt-0">{{ line }}</li>{% endfor %}
+    </ol>
+    {% elif match.event.sport.stat_types.exists %}
+    <p class="mt-2 text-muted">{% if match.status == "SCHEDULED" %}Goals, points and wickets appear here as they happen.{% else %}Nothing recorded yet.{% endif %}</p>
+    {% else %}
+    <p class="mt-2 text-muted">{{ match.event.sport.name }} records the result only, with no player events.</p>
+    {% endif %}
+  </section>
+</div>

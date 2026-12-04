@@ -30,7 +30,7 @@
 
   {# Public pages use the top nav + footer; the console replaces the whole body with its sidebar layout. #}
   {% block body %}
-  {% include "partials/_nav.html" %}
+  {% block site_nav %}{% include "partials/_nav.html" %}{% endblock %}
 
   <main id="main" class="flex-1" tabindex="-1">
     {% block content %}{% endblock %}

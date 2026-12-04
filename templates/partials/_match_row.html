@@ -1,0 +1,13 @@
+{# One fixture or result as a list row (P5-13). Needs: match. The whole row links to the match page. #}
+<li class="border-t border-outline first:border-t-0">
+  <a href="{% url 'web:match' match.pk %}" class="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-1 px-4 py-3 text-text no-underline hover:bg-surface-2 sm:grid-cols-[7rem_1fr_auto] sm:px-5">
+    <span class="num text-sm text-muted">{% if match.status == "LIVE" %}<span class="badge bg-error-cont text-on-error-cont"><span aria-hidden="true">●</span> Live</span>{% elif match.scheduled_at %}{{ match.scheduled_at|date:"D j M, H:i" }}{% elif match.status == "COMPLETED" %}Finished{% else %}Time not fixed{% endif %}</span>
+    <span class="min-w-0">
+      <span class="whitespace-nowrap"><span class="dept">{{ match.home_team.label }}</span>
+      {% if match.status == "SCHEDULED" %}<span class="text-muted">v</span>{% elif match.result_type != "PLAYED" %}<span class="text-muted">v</span>{% else %}<span class="num font-bold">{{ match.home_score }}–{{ match.away_score }}</span>{% endif %}
+      <span class="dept">{{ match.away_team.label }}</span></span>
+      <span class="block text-sm text-muted">{{ match.event }} · {% if match.group %}Group {{ match.group.name }}{% else %}{{ match.get_stage_display }}{% endif %}{% if match.venue %} · {{ match.venue }}{% endif %}</span>
+    </span>
+    <span class="col-span-2 text-sm sm:col-span-1">{% if match.status == "COMPLETED" %}{% if match.result_type != "PLAYED" %}{{ match.winner.label }} through · {{ match.get_result_type_display|lower }}{% elif match.winner %}{{ match.winner.label }} won{% if match.decided_by %} · {{ match.get_decided_by_display|lower }}{% endif %}{% else %}Draw{% endif %}{% endif %}</span>
+  </a>
+</li>
