@@ -1,9 +1,11 @@
 """
 P5-12: live scores refresh themselves (FR-08, FR-09, NFR-09).
 
-The contract: /live/fragment/?since=<newest change seen> answers 204 when
-nothing changed, or 200 with the whole live section (whose next poll carries
-the new `since`). A 204 also needs the newest change to be SETTLE_SECONDS old
+The contract: /live/fragment/?since=<newest change seen> answers "unchanged"
+(an empty 200 with `HX-Reswap: none`: Vercel's edge caches 200s, never 204s)
+when nothing changed, or "changed" (200 with the whole live section, whose next
+poll carries the new `since`). "Unchanged" also needs the newest change to be
+SETTLE_SECONDS old
 (see apps/web/views.py), so tests that expect one first move every match's
 `updated_at` into the past with `settle()`. Responses are shared by everyone, so
 they must never depend on, or set, a cookie.
@@ -58,12 +60,30 @@ def since_of(response) -> str:
     return response.context["since"]
 
 
+def unchanged(response) -> bool:
+    """Nothing to swap: an empty 200 that tells HTMX to leave the page alone."""
+    return (
+        response.status_code == 200
+        and response.get("HX-Reswap") == "none"
+        and response.content == b""
+    )
+
+
+def changed(response) -> bool:
+    """A full answer: the live section, to be swapped in."""
+    return (
+        response.status_code == 200
+        and "HX-Reswap" not in response
+        and b'id="live-section"' in response.content
+    )
+
+
 def settle():
     """Make every change a minute old: past the settle window, as if time had passed."""
     Match.objects.update(updated_at=F("updated_at") - timedelta(seconds=60))
 
 
-# ── The 204 / 200 contract ─────────────────────────────
+# ── The unchanged / changed contract ─────────────────────────────
 
 
 def test_first_poll_returns_the_live_cards(client, college_admin):
@@ -71,22 +91,21 @@ def test_first_poll_returns_the_live_cards(client, college_admin):
 
     response = client.get(FRAGMENT)
 
-    assert response.status_code == 200
+    assert changed(response)
     assert [m.pk for m in response.context["matches"]] == [match.pk]
     html = response.content.decode()
     assert 'hx-swap="outerHTML"' in html
     assert "every 15s [document.visibilityState === 'visible']" in html
 
 
-def test_nothing_changed_is_204(client, college_admin):
+def test_nothing_changed_is_unchanged(client, college_admin):
     live_match(college_admin)
     settle()
     since = since_of(client.get(FRAGMENT))
 
     response = client.get(FRAGMENT, {"since": since})
 
-    assert response.status_code == 204
-    assert response.content == b""
+    assert unchanged(response)
 
 
 def test_a_goal_after_since_returns_the_new_score_and_a_newer_since(client, college_admin):
@@ -96,13 +115,13 @@ def test_a_goal_after_since_returns_the_new_score_and_a_newer_since(client, coll
     goal(college_admin, match)
     response = client.get(FRAGMENT, {"since": since})
 
-    assert response.status_code == 200
+    assert changed(response)
     assert response.context["matches"][0].home_score == 1
     assert since_of(response) > since
     # Inside the settle window a poll is answered in full, even with the newest `since`.
-    assert client.get(FRAGMENT, {"since": since_of(response)}).status_code == 200
+    assert changed(client.get(FRAGMENT, {"since": since_of(response)}))
     settle()
-    assert client.get(FRAGMENT, {"since": since_of(client.get(FRAGMENT))}).status_code == 204
+    assert unchanged(client.get(FRAGMENT, {"since": since_of(client.get(FRAGMENT))}))
 
 
 def test_a_stat_only_event_counts_as_a_change(client, college_admin):
@@ -111,7 +130,7 @@ def test_a_stat_only_event_counts_as_a_change(client, college_admin):
 
     goal(college_admin, match, code="SAVE")  # no score change, but the timeline changed
 
-    assert client.get(FRAGMENT, {"since": since}).status_code == 200
+    assert changed(client.get(FRAGMENT, {"since": since}))
 
 
 def test_a_finished_match_leaves_the_live_section(client, college_admin):
@@ -122,7 +141,7 @@ def test_a_finished_match_leaves_the_live_section(client, college_admin):
     results.finish_match(actor=college_admin, match=match)
     response = client.get(FRAGMENT, {"since": since})
 
-    assert response.status_code == 200
+    assert changed(response)
     assert response.context["matches"] == []
     assert "No matches are being played right now" in response.content.decode()
 
@@ -132,7 +151,7 @@ def test_missing_or_bad_since_gives_the_full_section(client, college_admin):
 
     for since in ("", "yesterday", "2026-12-14T10:15:30", "2026-13-45T99:99:99Z"):
         response = client.get(FRAGMENT, {"since": since})
-        assert response.status_code == 200, since  # naive or invalid: a full answer
+        assert changed(response), since  # naive or invalid: a full answer
         assert len(response.context["matches"]) == 1
 
 
@@ -147,8 +166,8 @@ def test_event_filter_ignores_changes_in_other_events(client, college_admin):
 
     goal(college_admin, kabaddi, code="RAID_POINT")
 
-    assert client.get(FRAGMENT, {"event": football.event_id, "since": since}).status_code == 204
-    assert client.get(FRAGMENT, {"since": since}).status_code == 200  # the all-events view sees it
+    assert unchanged(client.get(FRAGMENT, {"event": football.event_id, "since": since}))
+    assert changed(client.get(FRAGMENT, {"since": since}))  # the all-events view sees it
 
 
 def test_bad_event_filter_is_404(client):
@@ -171,12 +190,12 @@ def test_responses_are_shared_and_never_per_visitor(client, college_admin, logge
         assert not response.cookies  # no Set-Cookie
 
 
-def test_204_is_cacheable_too(client, college_admin):
+def test_unchanged_is_cacheable_too(client, college_admin):
     live_match(college_admin)
     settle()
     response = client.get(FRAGMENT, {"since": since_of(client.get(FRAGMENT))})
 
-    assert response.status_code == 204
+    assert unchanged(response)
     assert response["Cache-Control"] == "public, s-maxage=5"
 
 
@@ -204,19 +223,21 @@ def test_a_late_commit_is_picked_up_by_the_next_poll(client, college_admin):
 
     response = client.get(FRAGMENT, {"since": since})
 
-    assert response.status_code == 200  # within the settle window: a full answer
+    assert changed(response)  # within the settle window: a full answer
     scores = {match.pk: match.home_score for match in response.context["matches"]}
     assert scores[a.pk] == 1
 
 
-def test_once_settled_the_late_commit_is_already_shown_and_polls_are_204(client, college_admin):
+def test_once_settled_the_late_commit_is_already_shown_and_polls_are_unchanged(
+    client, college_admin
+):
     a, since = late_commit(client, college_admin)
     shown = client.get(FRAGMENT, {"since": since})  # the poll inside the window
     settle()
 
     response = client.get(FRAGMENT, {"since": since_of(shown)})
 
-    assert response.status_code == 204
+    assert unchanged(response)
 
 
 def test_no_admin_data_in_the_fragment(client, college_admin):

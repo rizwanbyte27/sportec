@@ -4,7 +4,9 @@ Public pages (API_SPEC §3). P5-12 adds live scores; P5-13 adds the rest.
 Live updates (FR-09, ADR 0003): the live section polls
 `/live/fragment/?since=<newest change it has seen>` every 15 s.
 
-- Nothing changed since `since`: 204, and HTMX leaves the page alone.
+- Nothing changed since `since`: an empty 200 with `HX-Reswap: none`, so HTMX
+  leaves the page alone. Not a 204: measured on production (2026-12-04),
+  Vercel's edge caches 200s but never 204s, and this is the common answer.
 - Something changed (a score, a match starting or finishing, any player event):
   200 with the whole live section re-rendered, including its own polling
   attributes carrying the new `since`. No JavaScript of ours is needed.
@@ -12,7 +14,7 @@ Live updates (FR-09, ADR 0003): the live section polls
 Settle window: a save stamps `updated_at` a moment before it commits, so two
 updates in flight (or two serverless instances with clocks a few ms apart) can
 commit out of timestamp order, and a poll could hand out a `since` newer than an
-update that hasn't committed yet. So a 204 also needs the newest change to be
+update that hasn't committed yet. So "nothing changed" also needs the newest change to be
 SETTLE_SECONDS old: for that long after any change every poll gets a full 200,
 and the next poll (at most POLL_SECONDS later) is sure to include a straggler.
 
@@ -93,6 +95,16 @@ def _settled(newest: datetime | None, since: datetime) -> bool:
     return newest <= since and newest < quiet_since
 
 
+def _no_change() -> HttpResponse:
+    """
+    Tell HTMX to swap nothing. An empty 200 would otherwise replace the section
+    with nothing (it swaps outerHTML); `HX-Reswap: none` overrides that.
+    """
+    response = HttpResponse(b"", content_type="text/html; charset=utf-8")
+    response["HX-Reswap"] = "none"
+    return response
+
+
 def _shared_cache(response):
     patch_cache_control(response, public=True, s_maxage=EDGE_CACHE_SECONDS)
     return response
@@ -104,10 +116,10 @@ def live(request):
 
 
 def live_fragment(request):
-    """FR-09: the live section if anything changed since `since`, else 204."""
+    """FR-09: the live section if anything changed since `since`, else a "no change" answer."""
     event = _event_filter(request.GET.get("event"))
     section = _live_section(event)
     since = _since(request.GET.get("since", ""))
     if since is not None and _settled(section["newest"], since):
-        return _shared_cache(HttpResponse(status=204))
+        return _shared_cache(_no_change())
     return _shared_cache(render(request, "web/_live_section.html", section))
