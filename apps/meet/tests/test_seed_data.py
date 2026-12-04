@@ -168,7 +168,7 @@ def test_event_url_slug():
 @pytest.mark.parametrize(
     ("sport", "codes"),
     [
-        ("football", ["GOAL", "OWN_GOAL", "ASSIST", "SAVE", "TACKLE"]),
+        ("football", ["GOAL", "PENALTY_GOAL", "OWN_GOAL", "ASSIST", "SAVE", "TACKLE"]),  # v1.10
         ("cricket", ["FOUR", "SIX", "WICKET", "TEAM_RUNS", "EXTRA", "RUNS"]),
         ("kabaddi", ["RAID_POINT", "BONUS_POINT", "TACKLE_POINT"]),
         ("volleyball", ["SPIKE", "ACE", "BLOCK"]),
@@ -194,6 +194,15 @@ def test_goal_adds_one_to_own_score_and_scorer_is_optional():
     assert (goal.effect_field, goal.effect_amount, goal.effect_side) == ("SCORE", 1, "OWN")
     assert goal.player_rule == "OPTIONAL"  # BR-19: "scorer not recorded" is allowed
     assert goal.changes_score
+
+
+def test_penalty_goal_scores_like_a_goal():
+    # PRD v1.10: a penalty kick during the match. Shoot-out kicks are not events.
+    penalty, goal = _stat("football", "PENALTY_GOAL"), _stat("football", "GOAL")
+    fields = ("effect_field", "effect_amount", "effect_side", "player_rule", "value_max")
+
+    assert penalty.label == "Penalty goal"
+    assert [getattr(penalty, f) for f in fields] == [getattr(goal, f) for f in fields]
 
 
 def test_own_goal_scores_for_the_opponent():

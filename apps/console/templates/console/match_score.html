@@ -51,7 +51,7 @@
 {# Folded while play goes on (the score is often level mid-match); opens itself once started. #}
 <details class="card mt-4 p-4 sm:p-6" {% if match.home_tiebreak is not None %}open{% endif %}>
   <summary class="cursor-pointer text-xl font-semibold">Level at the end? {{ decider_label }}</summary>
-  <p class="mt-1 text-sm text-muted">A level {{ match.get_stage_display|lower }} needs a winner: record the {{ decider_label|lower }} here.</p>
+  <p class="mt-1 text-sm text-muted">A level {{ match.get_stage_display|lower }} needs a winner: record the {{ decider_label|lower }} here.{% if sport.code == "football" %} Shoot-out kicks are not goals: don't record them as Penalty goals.{% endif %}</p>
   <div class="mt-3 grid grid-cols-2 gap-4 text-center">
     <div>
       <p class="num text-4xl font-extrabold">{{ match.home_tiebreak|default_if_none:"–" }}</p>

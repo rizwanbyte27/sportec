@@ -50,3 +50,28 @@ def test_500_page_renders_without_any_context():
 
     assert "Something went wrong" in html
     assert "Back to the home page" in html
+
+
+@pytest.mark.django_db
+def test_public_footer_credits_the_developer(client):
+    # PRD v1.10: "Built by Rizwan Khan" with GitHub and LinkedIn, on public pages.
+    html = client.get("/").content.decode()
+
+    assert "Built by <strong" in html and "Rizwan Khan</strong>" in html
+    assert 'href="https://github.com/rizwanbyte27"' in html
+    assert 'href="https://www.linkedin.com/in/rizwan-khan-00570824a/"' in html
+    assert "mailto:" not in html  # no email on the public site (spam)
+
+
+@pytest.mark.django_db
+def test_console_has_no_public_footer(client):
+    from apps.accounts.models import Role, User
+
+    admin = User.objects.create_user(
+        "college@terna.ac.in", "s3cure-pass!", full_name="College Admin", role=Role.COLLEGE_ADMIN
+    )
+    client.force_login(admin)
+
+    html = client.get("/console/").content.decode()
+
+    assert "Built by" not in html
