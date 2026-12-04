@@ -47,7 +47,7 @@ LOCAL_APPS = [
     "apps.meet",
     "apps.competition",
     "apps.console",
-    "apps.public",
+    "apps.web",  # public pages; not named "public": Vercel drops folders called that
 ]
 INSTALLED_APPS = DJANGO_APPS + LOCAL_APPS
 

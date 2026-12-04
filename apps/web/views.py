@@ -100,7 +100,7 @@ def _shared_cache(response):
 
 def live(request):
     """FR-08: every match being played now, refreshing itself."""
-    return _shared_cache(render(request, "public/live.html", _live_section(None)))
+    return _shared_cache(render(request, "web/live.html", _live_section(None)))
 
 
 def live_fragment(request):
@@ -110,4 +110,4 @@ def live_fragment(request):
     since = _since(request.GET.get("since", ""))
     if since is not None and _settled(section["newest"], since):
         return _shared_cache(HttpResponse(status=204))
-    return _shared_cache(render(request, "public/_live_section.html", section))
+    return _shared_cache(render(request, "web/_live_section.html", section))

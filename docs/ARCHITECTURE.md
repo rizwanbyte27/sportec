@@ -59,7 +59,7 @@ One Django codebase serves everything, running as a serverless function. Public 
 ```mermaid
 flowchart TB
     subgraph Web["Presentation"]
-        PUB["public<br/>views + templates<br/>(home, sport, event, team, live)"]
+        PUB["web<br/>views + templates<br/>(home, sport, event, team, live)"]
         CON["console<br/>admin console views<br/>(setup, rosters, fixtures, live scoring)"]
         DJA["Django admin site<br/>(College Admin backup)"]
     end
@@ -88,7 +88,7 @@ flowchart TB
 | `accounts` | Custom user, roles, event assignments, the single permission check |
 | `meet` | The "who": sports & per-sport rules, departments, events, teams, players, rosters, meet info |
 | `competition` | The "what happened": groups, matches, live scoring, results, standings, championship |
-| `public` | Read-only pages + HTMX live fragments |
+| `web` | Read-only public pages + HTMX live fragments. Not named `public`: Vercel's Python bundler leaves folders called `public` out of the server function (see the tracker's decision log, 2026-12-04) |
 | `console` | Admin screens built from the Stitch admin dashboard design |
 
 ## 4. Request lifecycle (layers)
@@ -233,7 +233,7 @@ sportec/                         ← Git repository root
 │   ├── accounts/                ← models.py, permissions.py, services.py, tests/
 │   ├── meet/                    ← models.py, services.py, tests/
 │   ├── competition/             ← models.py, services.py, standings.py, championship.py, awards.py, tests/
-│   ├── public/                  ← views.py, urls.py, templates/public/
+│   ├── web/                     ← views.py, urls.py, templates/web/ (public pages)
 │   └── console/                 ← views.py, forms.py, urls.py, templates/console/
 ├── templates/                   ← base.html, partials/, 403/404/500 pages
 ├── frontend/input.css           ← Tailwind source: design tokens, light/dark, shared utilities

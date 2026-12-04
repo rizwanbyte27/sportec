@@ -4,7 +4,7 @@ P5-12: live scores refresh themselves (FR-08, FR-09, NFR-09).
 The contract: /live/fragment/?since=<newest change seen> answers 204 when
 nothing changed, or 200 with the whole live section (whose next poll carries
 the new `since`). A 204 also needs the newest change to be SETTLE_SECONDS old
-(see apps/public/views.py), so tests that expect one first move every match's
+(see apps/web/views.py), so tests that expect one first move every match's
 `updated_at` into the past with `settle()`. Responses are shared by everyone, so
 they must never depend on, or set, a cookie.
 """
@@ -26,7 +26,7 @@ from apps.meet.tests.factories import PlayerFactory, department, event
 
 pytestmark = pytest.mark.django_db
 
-FRAGMENT = reverse("public:live_fragment")
+FRAGMENT = reverse("web:live_fragment")
 
 # The vendored file, byte for byte as published in htmx.org 2.0.11 on npm (whose
 # tarball matched npm's SHA-512 integrity when it was downloaded on 2026-12-04).
@@ -165,7 +165,7 @@ def test_responses_are_shared_and_never_per_visitor(client, college_admin, logge
     if logged_in:
         client.force_login(college_admin)
 
-    for response in (client.get(FRAGMENT), client.get(reverse("public:live"))):
+    for response in (client.get(FRAGMENT), client.get(reverse("web:live"))):
         assert response["Cache-Control"] == "public, s-maxage=5"
         assert "Cookie" not in response.get("Vary", "")  # same answer for everyone
         assert not response.cookies  # no Set-Cookie
@@ -246,7 +246,7 @@ def test_live_page_shows_live_matches_and_loads_htmx(client, college_admin):
     live_match(college_admin, "football")
     live_match(college_admin, "kabaddi", start=False)  # scheduled: not live
 
-    response = client.get(reverse("public:live"))
+    response = client.get(reverse("web:live"))
 
     assert response.status_code == 200
     assert len(response.context["matches"]) == 1

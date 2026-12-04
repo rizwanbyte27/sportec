@@ -12,7 +12,7 @@ urlpatterns = [
     path("health/", health, name="health"),
     path("accounts/", include("apps.accounts.urls")),
     path("console/", include("apps.console.urls")),
-    path("", include("apps.public.urls")),
+    path("", include("apps.web.urls")),
     # Not the default /admin/, so automated scanners probing /admin/ find nothing (API_SPEC §5.6).
     path("django-admin/", admin.site.urls),
 ]
