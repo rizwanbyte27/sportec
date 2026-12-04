@@ -127,16 +127,9 @@ def group_delete(request, pk):
 
 
 def _standings(table: standings.Table, lines: tuple[int, ...]) -> dict:
-    """What a table card shows: rows, who is through, and a decider form when level."""
-    places = max(lines)
-    settled = table.finished and not any(table.needs_decider(line) for line in lines)
+    """The shared table summary, plus a decider form when entries are level on a line."""
     level = services.level_on_a_line(table, lines) if table.finished else []
-    return {
-        "table": table,
-        "places": places,
-        "through": {row.team.pk for row in table.rows[:places]} if settled else set(),
-        "settled": settled,
-        "needs_decider": table.finished and not settled,
+    return vars(standings.summarise(table, lines)) | {
         "decider_form": DeciderForm(rows=level) if level else None,
     }
 

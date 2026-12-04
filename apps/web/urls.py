@@ -12,4 +12,13 @@ urlpatterns = [
     path("matches/<int:pk>/fragment/", views.match_fragment, name="match_fragment"),
     path("live/", views.live, name="live"),
     path("live/fragment/", views.live_fragment, name="live_fragment"),
+    path("sports/<slug:code>/", views.sport_detail, name="sport"),
+    path("events/<slug:sport>/<slug:gender>/", views.event_detail, name="event"),
+    # Only carrom has several events per gender (Singles, Doubles): API_SPEC §3.
+    path(
+        "events/<slug:sport>/<slug:gender>/<slug:discipline>/",
+        views.event_detail,
+        name="event_discipline",
+    ),
+    path("teams/<int:pk>/", views.team_detail, name="team"),
 ]

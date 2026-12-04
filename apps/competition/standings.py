@@ -166,6 +166,33 @@ def league_table(event: Event) -> Table:
 LEAGUE_LINES = (1, 2)  # a league decides its winner and its runner-up
 
 
+@dataclass
+class TableSummary:
+    """
+    What a table card shows, the same in the console and on the public site:
+    the rows, and who is through once that is settled. Kept here, beside the
+    rules, so the two sites can never disagree on who qualified.
+    """
+
+    table: Table
+    places: int  # rows that go through (or win and finish second, in a league)
+    through: set[int]  # team ids marked through; empty until settled
+    settled: bool
+    needs_decider: bool  # played out, but level on a line with no decider yet
+
+
+def summarise(table: Table, lines: tuple[int, ...]) -> TableSummary:
+    places = max(lines)
+    settled = table.finished and not any(table.needs_decider(line) for line in lines)
+    return TableSummary(
+        table=table,
+        places=places,
+        through={row.team.pk for row in table.rows[:places]} if settled else set(),
+        settled=settled,
+        needs_decider=table.finished and not settled,
+    )
+
+
 # ── Placements (BR-26) ────────────────────────────────────────────────────
 
 

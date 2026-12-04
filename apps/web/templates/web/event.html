@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{# P5-13b: one event end to end (FR-03): tables, knockout rounds, matches and entries. #}
+{% block title %}{{ event }}{% endblock %}
+{% block description %}{{ event }} at Sportec 2027: tables, knockout rounds, fixtures, results and entries.{% endblock %}
+{% block content %}
+<div class="container-page grid gap-10 py-8 sm:py-12">
+  <div>
+    <p class="text-sm text-muted"><a href="{% url 'web:home' %}">Home</a> › <a href="{{ event.sport.get_absolute_url }}">{{ event.sport.name }}</a></p>
+    <h1 class="mt-1 text-4xl font-extrabold sm:text-5xl">{{ event }}</h1>
+    <p class="mt-3 flex flex-wrap items-center gap-3 text-muted">{% include "web/_status_badge.html" %} {{ event.get_format_display }}</p>
+    {% if placement %}
+    <dl class="card mt-6 grid gap-4 p-5 sm:grid-cols-2">
+      <div><dt class="eyebrow">Winner</dt><dd class="mt-1 text-xl font-bold"><a href="{{ placement.winner.get_absolute_url }}"><span class="dept">{{ placement.winner.label }}</span></a> {{ placement.winner.department.name }}</dd></div>
+      <div><dt class="eyebrow">Runner-up</dt><dd class="mt-1 text-xl font-bold"><a href="{{ placement.runner_up.get_absolute_url }}"><span class="dept">{{ placement.runner_up.label }}</span></a> {{ placement.runner_up.department.name }}</dd></div>
+    </dl>
+    {% endif %}
+  </div>
+
+  {% if not placement %}
+  <section aria-labelledby="live-heading">
+    <h2 id="live-heading" class="text-3xl font-extrabold">Live now</h2>
+    <div class="mt-4" aria-live="polite">{% include "web/_live_section.html" %}</div>
+  </section>
+  {% endif %}
+
+  {% if league %}
+  <section class="card overflow-x-auto p-5" aria-labelledby="table-heading">
+    <h2 id="table-heading" class="text-2xl font-extrabold">Table</h2>
+    {% with s=league group=None %}{% include "web/_table_card.html" %}{% endwith %}
+  </section>
+  {% elif groups or event.format == "GROUPS_KNOCKOUT" and not rounds %}
+  {# An event may skip its group stage and go straight to knockouts: then say nothing about groups. #}
+  <section aria-labelledby="groups-heading">
+    <h2 id="groups-heading" class="text-3xl font-extrabold">Groups</h2>
+    {% if groups %}
+    <div class="mt-4 grid items-start gap-6 lg:grid-cols-2">
+      {% for card in groups %}
+      <section class="card overflow-x-auto p-5" aria-labelledby="group-{{ card.group.pk }}">
+        <h3 id="group-{{ card.group.pk }}" class="text-xl font-bold">Group {{ card.group.name }}</h3>
+        {% with s=card.s group=card.group %}{% include "web/_table_card.html" %}{% endwith %}
+      </section>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="mt-2 text-muted">Groups aren't drawn yet.</p>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {% if event.format != "LEAGUE" %}
+  <section aria-labelledby="rounds-heading">
+    <h2 id="rounds-heading" class="text-3xl font-extrabold">Knockout rounds</h2>
+    {% for label, matches in rounds %}
+    <section class="card mt-4" aria-labelledby="round-{{ forloop.counter }}">
+      <h3 id="round-{{ forloop.counter }}" class="px-5 pt-5 text-xl font-bold">{{ label }}</h3>
+      <ul class="mt-3">{% for match in matches %}{% include "partials/_match_row.html" %}{% endfor %}</ul>
+    </section>
+    {% empty %}
+    <p class="mt-2 text-muted">No knockout matches yet.</p>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  {% if league %}
+  <section class="card" aria-labelledby="league-matches-heading">
+    <h2 id="league-matches-heading" class="px-5 pt-5 text-2xl font-extrabold">Matches</h2>
+    {% if league_matches %}
+    <ul class="mt-3">{% for match in league_matches %}{% include "partials/_match_row.html" %}{% endfor %}</ul>
+    {% else %}
+    <p class="px-5 pt-2 pb-5 text-muted">Fixtures appear here once they're drawn.</p>
+    {% endif %}
+  </section>
+  {% else %}
+  {% for card in groups %}{% if card.matches %}
+  <section class="card" aria-labelledby="group-matches-{{ card.group.pk }}">
+    <h2 id="group-matches-{{ card.group.pk }}" class="px-5 pt-5 text-2xl font-extrabold">Group {{ card.group.name }} matches</h2>
+    <ul class="mt-3">{% for match in card.matches %}{% include "partials/_match_row.html" %}{% endfor %}</ul>
+  </section>
+  {% endif %}{% endfor %}
+  {% endif %}
+
+  <section aria-labelledby="entries-heading">
+    <h2 id="entries-heading" class="text-3xl font-extrabold">Entries</h2>
+    {% if teams %}
+    <ul class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {% for team in teams %}
+      <li><a href="{{ team.get_absolute_url }}" class="card flex min-h-11 items-center gap-3 p-4 text-text no-underline hover:bg-surface-2"><span class="dept">{{ team.label }}</span> {{ team.department.name }}</a></li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="mt-2 text-muted">No entries yet.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

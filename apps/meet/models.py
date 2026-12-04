@@ -14,6 +14,7 @@ from django.core.validators import RegexValidator
 from django.db import models
 from django.db.models import F, Q
 from django.db.models.functions import Lower
+from django.urls import reverse
 
 
 class Gender(models.TextChoices):
@@ -62,6 +63,9 @@ class Sport(models.Model):
 
     def __str__(self) -> str:
         return self.name
+
+    def get_absolute_url(self) -> str:
+        return reverse("web:sport", args=[self.code])
 
 
 # Choices live at module level: a model's inner `class Meta` can't see classes
@@ -223,6 +227,14 @@ class Event(models.Model):
     def __str__(self) -> str:
         return f"{self.short_name} ({self.get_gender_display()})"
 
+    def get_absolute_url(self) -> str:
+        """The public event page. Only sports with several events per gender (carrom)
+        need the discipline in the URL to tell them apart (API_SPEC §3)."""
+        parts = [self.sport.code, self.gender_slug]
+        if self.discipline:
+            return reverse("web:event_discipline", args=[*parts, self.discipline.lower()])
+        return reverse("web:event", args=parts)
+
     @property
     def short_name(self) -> str:
         """'Carrom Doubles': the event without its category, for lists already split by it."""
@@ -348,6 +360,9 @@ class Team(models.Model):
 
     def __str__(self) -> str:
         return f"{self.label} – {self.event}"
+
+    def get_absolute_url(self) -> str:
+        return reverse("web:team", args=[self.pk])
 
     def clean(self):
         from apps.meet.rules import check_team  # local import: rules imports models

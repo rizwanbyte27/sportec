@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{# P5-13b: a sport's events, men's and women's, with status, groups and entries (FR-02). #}
+{% block title %}{{ sport.name }}{% endblock %}
+{% block description %}{{ sport.name }} at Sportec 2027: every event with its groups, entries and status.{% endblock %}
+{% block content %}
+<div class="container-page grid gap-8 py-8 sm:py-12">
+  <div>
+    <p class="text-sm text-muted"><a href="{% url 'web:home' %}">Home</a></p>
+    <h1 class="mt-1 text-4xl font-extrabold sm:text-5xl">{{ sport.name }}</h1>
+  </div>
+  <ul class="grid items-start gap-6 lg:grid-cols-2">
+    {% for row in events %}
+    <li class="card grid gap-4 p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-2xl font-extrabold"><a href="{{ row.event.get_absolute_url }}">{{ row.event.get_gender_display }}{% if row.event.discipline %} {{ row.event.discipline }}{% endif %}</a></h2>
+        {% include "web/_status_badge.html" with status=row.status %}
+      </div>
+      <p class="text-muted">{{ row.event.get_format_display }} · {{ row.entries }} entr{{ row.entries|pluralize:"y,ies" }}</p>
+      {% if row.placement %}
+      <p>Won by <span class="dept">{{ row.placement.winner.label }}</span>, runner-up <span class="dept">{{ row.placement.runner_up.label }}</span></p>
+      {% endif %}
+      {% if row.groups %}
+      <dl class="grid gap-1 text-sm">
+        {% for name, teams in row.groups %}
+        <div class="flex flex-wrap gap-x-2"><dt class="font-semibold">Group {{ name }}:</dt><dd>{% for team in teams %}{{ team.label }}{% if not forloop.last %}, {% endif %}{% endfor %}</dd></div>
+        {% endfor %}
+      </dl>
+      {% endif %}
+      <p><a href="{{ row.event.get_absolute_url }}" class="font-semibold">Tables, matches and entries <span aria-hidden="true">→</span></a></p>
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{% endblock %}

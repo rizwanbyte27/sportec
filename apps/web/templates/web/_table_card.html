@@ -1,0 +1,13 @@
+{# A group or league table on the public event page (P5-13b). The table itself is shared with the #}
+{# console (partials/_table.html), so both sites always agree on who is through. #}
+{# Needs: s (standings.summarise), event, group (empty for a league). #}
+{% include "partials/_table.html" %}
+{% if not s.table.finished %}
+<p class="mt-3 text-sm text-muted">{{ s.table.matches_left }} match{{ s.table.matches_left|pluralize:"es" }} to play{% if group %}; the top {{ s.places }} go through{% endif %}.</p>
+{% elif s.needs_decider %}
+<p class="mt-3 text-sm font-semibold">Level on the qualifying line: a decider will settle it.</p>
+{% elif group %}
+<p class="mt-3 text-sm text-muted">Played out: the top {{ s.places }} go through.</p>
+{% else %}
+<p class="mt-3 text-sm text-muted">Played out: winner and runner-up decided.</p>
+{% endif %}
