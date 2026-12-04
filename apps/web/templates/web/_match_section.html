@@ -12,7 +12,7 @@
       {% else %}<span class="badge bg-surface-2">Scheduled</span>{% endif %}
     </div>
     <div class="mt-6 grid grid-cols-[1fr_auto_1fr] items-center gap-3 text-center">
-      <p><span class="dept text-base">{{ match.home_team.label }}</span><span class="mt-2 block text-sm text-muted">{{ match.home_team.department.name }}</span></p>
+      <p><a href="{{ match.home_team.get_absolute_url }}" class="text-text no-underline"><span class="dept text-base">{{ match.home_team.label }}</span><span class="mt-2 block text-sm text-muted">{{ match.home_team.department.name }}</span></a></p>
       {% if match.status == "SCHEDULED" %}
       <p class="text-2xl font-bold text-muted">v</p>
       {% elif match.result_type != "PLAYED" %}
@@ -21,7 +21,7 @@
       {% else %}
       <p class="num text-4xl font-extrabold whitespace-nowrap sm:text-6xl">{{ match.home_score }}{% if match.home_wickets is not None %}<span class="text-2xl text-muted">/{{ match.home_wickets }}</span>{% endif %}<span class="text-muted" aria-hidden="true"> – </span>{{ match.away_score }}{% if match.away_wickets is not None %}<span class="text-2xl text-muted">/{{ match.away_wickets }}</span>{% endif %}</p>
       {% endif %}
-      <p><span class="dept text-base">{{ match.away_team.label }}</span><span class="mt-2 block text-sm text-muted">{{ match.away_team.department.name }}</span></p>
+      <p><a href="{{ match.away_team.get_absolute_url }}" class="text-text no-underline"><span class="dept text-base">{{ match.away_team.label }}</span><span class="mt-2 block text-sm text-muted">{{ match.away_team.department.name }}</span></a></p>
     </div>
     {% if match.result_type == "PLAYED" %}<p class="mt-2 text-center text-sm text-muted">{{ match.event.sport.score_label }}</p>{% endif %}
     {% if result %}<p class="mt-4 text-center text-lg font-semibold">{{ result }}</p>{% endif %}

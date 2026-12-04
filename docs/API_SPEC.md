@@ -66,9 +66,9 @@ Filters are query parameters so filtered views can be bookmarked and shared (e.g
 | Method | Path | Returns | PRD |
 |---|---|---|---|
 | GET | `/` | Home: meet info, live now, upcoming, recent results, championship top 5, current Mr./Ms. Sportec leaders, sport list | FR-01, FR-08, FR-40 |
-| GET | `/sports/<sport_code>/` | Sport page: men's and women's events with status | FR-02 |
-| GET | `/events/<sport_code>/<men\|women>/[<discipline>/]` | Event page: group tables, fixtures, results, knockout rounds. The discipline segment appears only for sports with several events per gender (carrom: `/events/carrom/men/doubles/`), since sport + gender alone can't tell those apart | FR-03 |
-| GET | `/teams/<team_id>/` | Team page: department, event, roster (no roll numbers) | FR-04 |
+| GET | `/sports/<sport_code>/` | Sport page: men's and women's events with status, entries, groups and the winner once placed; `404` for an unknown sport or one with no active events | FR-02 |
+| GET | `/events/<sport_code>/<men\|women>/[<discipline>/]` | Event page: group tables, fixtures, results, knockout rounds. The discipline segment appears only for sports with several events per gender (carrom: `/events/carrom/men/doubles/`), since sport + gender alone can't tell those apart. The segment matches the discipline case-insensitively; `/events/carrom/men/` is a `404`, never a guess. `404` for an inactive event | FR-03 |
+| GET | `/teams/<team_id>/` | Team page: department, event, roster (names, jersey numbers, captain; no roll numbers) and the entry's matches; `404` when its event is inactive | FR-04 |
 | GET | `/fixtures/` | All fixtures/results; filters `sport`, `gender`, `status`; paginated | FR-06 |
 | GET | `/live/` | All live matches | FR-08 |
 | GET | `/today/` | Every match of the current day (Asia/Kolkata), all sports, in time order; live first | FR-44 |

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{# P5-13b: one entry's department, event, roster and matches (FR-04). Never a roll number (NFR-03). #}
+{% block title %}{{ team.label }} · {{ team.event }}{% endblock %}
+{% block description %}{{ team.department.name }} in {{ team.event }} at Sportec 2027: roster and matches.{% endblock %}
+{% block content %}
+<div class="container-page grid gap-8 py-8 sm:py-12">
+  <div>
+    <p class="text-sm text-muted"><a href="{% url 'web:home' %}">Home</a> › <a href="{{ team.event.sport.get_absolute_url }}">{{ team.event.sport.name }}</a> › <a href="{{ team.event.get_absolute_url }}">{{ team.event }}</a></p>
+    <h1 class="mt-1 text-4xl font-extrabold sm:text-5xl"><span class="dept text-2xl align-middle">{{ team.label }}</span> {{ team.department.name }}</h1>
+    <p class="mt-2 text-muted">{{ team.event }}</p>
+  </div>
+  <div class="grid items-start gap-6 lg:grid-cols-[22rem_1fr]">
+    <section class="card p-5" aria-labelledby="roster-heading">
+      <h2 id="roster-heading" class="text-2xl font-extrabold">{% if team.event.entry_kind == "TEAM" %}Squad{% else %}Player{{ roster|length|pluralize }}{% endif %}</h2>
+      {% if roster %}
+      <ul class="mt-3 grid gap-1">
+        {% for entry in roster %}
+        <li class="flex items-center gap-3 border-t border-outline pt-2 first:border-t-0 first:pt-0">
+          <span class="num w-8 text-right text-muted">{% if entry.jersey_number is not None %}{{ entry.jersey_number }}{% endif %}</span>
+          <span>{{ entry.player.full_name }}{% if entry.is_captain %} <abbr title="Captain" class="badge bg-surface-2">C</abbr>{% endif %}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="mt-2 text-muted">The roster isn't in yet.</p>
+      {% endif %}
+    </section>
+    <section class="card" aria-labelledby="matches-heading">
+      <h2 id="matches-heading" class="px-5 pt-5 text-2xl font-extrabold">Matches</h2>
+      {% if matches %}
+      <ul class="mt-3">{% for match in matches %}{% include "partials/_match_row.html" %}{% endfor %}</ul>
+      {% else %}
+      <p class="px-5 pt-2 pb-5 text-muted">No matches yet.</p>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

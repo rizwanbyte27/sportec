@@ -153,3 +153,24 @@ def live_fragment(request):
     if since is not None and _settled(section["newest"], since):
         return _shared_cache(_no_change())
     return _shared_cache(render(request, "web/_live_section.html", section))
+
+
+def sport_detail(request, code):
+    """FR-02: a sport's events (men's and women's) with status, groups and entries."""
+    context = pages.sport_context(code)
+    return _shared_cache(render(request, "web/sport.html", context), PAGE_CACHE_SECONDS)
+
+
+def event_detail(request, sport, gender, discipline=""):
+    """FR-03: an event's tables, knockout rounds, matches and entries."""
+    event = pages.public_event_or_404(sport, gender, discipline)
+    context = pages.event_context(event)
+    if not context["placement"]:  # a finished event has nothing left to go live
+        context |= _live_section(event)
+    return _shared_cache(render(request, "web/event.html", context), PAGE_CACHE_SECONDS)
+
+
+def team_detail(request, pk):
+    """FR-04: a team's department, event, roster (no roll numbers) and matches."""
+    context = pages.team_context(pk)
+    return _shared_cache(render(request, "web/team.html", context), PAGE_CACHE_SECONDS)

@@ -15,15 +15,24 @@ from django.http import Http404
 from django.utils import timezone
 
 from apps.competition import awards, events, standings
-from apps.competition.models import DRAWABLE_STAGES, Match, PlayerEvent, ResultType, Status
-from apps.meet.models import Department, Event, MeetInfo, Sport
+from apps.competition.models import (
+    DRAWABLE_STAGES,
+    GroupEntry,
+    Match,
+    PlayerEvent,
+    ResultType,
+    Stage,
+    Status,
+)
+from apps.meet.models import Department, Event, Format, Gender, MeetInfo, RosterEntry, Sport, Team
 
 HOME_LIST_SIZE = 5
 
 MATCH_RELATED = (
     "event__sport",
     "group",
-    "winner",
+    "winner__department",  # the match row prints winner.label, which needs both
+    "winner__event",
     "home_team__department",
     "home_team__event",
     "away_team__department",
@@ -171,3 +180,132 @@ def match_context(match: Match) -> dict:
         # A finished match rarely changes; its page cache is enough.
         "polling": match.status != Status.COMPLETED,
     }
+
+
+# ── Sport, event and team pages (P5-13b: FR-02, FR-03, FR-04) ─────────────
+
+GENDERS = {"men": Gender.MEN, "women": Gender.WOMEN}
+KNOCKOUT_ORDER = [stage for stage in Stage if stage not in DRAWABLE_STAGES]  # R16 … Final
+
+
+def _in_play_order(matches):
+    """Timed fixtures first, by time; untimed ones after, in the order they were drawn."""
+    return matches.order_by(F("scheduled_at").asc(nulls_last=True), "pk")
+
+
+def placement_of(event: Event, league=None, matches=None) -> standings.Placement | None:
+    """The event's winner and runner-up once decided (BR-26), else None."""
+    if event.format == Format.LEAGUE:
+        return standings.placement_from_league(event, league or standings.league_table(event))
+    finals = [
+        m
+        for m in (matches if matches is not None else event.matches.select_related(*MATCH_RELATED))
+        if m.stage == Stage.FINAL and m.status == Status.COMPLETED
+    ]
+    return standings.placement_from_final(finals[0]) if finals else None
+
+
+def sport_context(code: str) -> dict:
+    sport = Sport.objects.filter(code=code).first()
+    active = list(sport.events.filter(is_active=True).select_related("sport")) if sport else []
+    if not active:  # unknown, or nothing held this year: nothing to show
+        raise Http404("No such sport.")
+
+    found = {p.event.pk: p for p in standings.placements() if p.event.sport_id == sport.pk}
+    statuses = event_statuses([e.pk for e in active], set(found))
+    entries = Team.objects.filter(event__in=active).select_related("department", "event")
+    groups: dict[int, dict[str, list]] = defaultdict(lambda: defaultdict(list))
+    for row in (
+        GroupEntry.objects.filter(group__event__in=active)
+        .select_related("group", "team__department", "team__event")
+        .order_by("team__department__short_code", "team__entry_number")
+    ):
+        groups[row.group.event_id][row.group.name].append(row.team)
+    counts = defaultdict(int)
+    for team in entries:
+        counts[team.event_id] += 1
+
+    return {
+        "sport": sport,
+        "events": [
+            {
+                "event": event,
+                "status": statuses[event.pk],
+                "entries": counts[event.pk],
+                "groups": sorted(groups[event.pk].items()),
+                "placement": found.get(event.pk),
+            }
+            for event in active
+        ],
+    }
+
+
+def public_event_or_404(sport: str, gender: str, discipline: str = "") -> Event:
+    if gender not in GENDERS:
+        raise Http404("No such event.")
+    events = Event.objects.filter(sport__code=sport, gender=GENDERS[gender], is_active=True)
+    # No discipline in the URL means the event has none: /events/carrom/men/ is ambiguous
+    # (Singles or Doubles), so it is a 404 rather than a guess.
+    if discipline:
+        events = events.filter(discipline__iexact=discipline)
+    else:
+        events = events.filter(discipline="")
+    event = events.select_related("sport").first()
+    if event is None:
+        raise Http404("No such event.")
+    return event
+
+
+def event_context(event: Event) -> dict:
+    matches = list(_in_play_order(event.matches.select_related(*MATCH_RELATED)))
+    by_group = defaultdict(list)
+    for match in matches:
+        if match.group_id:
+            by_group[match.group_id].append(match)
+
+    league = None
+    if event.format == Format.LEAGUE:
+        league = standings.summarise(standings.league_table(event), standings.LEAGUE_LINES)
+    groups = [
+        {
+            "group": group,
+            "s": standings.summarise(standings.group_table(group), (event.qualifiers_per_group,)),
+            "matches": by_group[group.pk],
+        }
+        for group in event.groups.all()
+    ]
+    rounds = [
+        (label, [m for m in matches if m.stage == stage])
+        for stage, label in ((s, s.label) for s in KNOCKOUT_ORDER)
+    ]
+    placement = placement_of(event, league.table if league else None, matches)
+    return {
+        "event": event,
+        "status": event_statuses([event.pk], {event.pk} if placement else set())[event.pk],
+        "placement": placement,
+        "league": league,
+        "league_matches": [m for m in matches if m.stage == Stage.LEAGUE],
+        "groups": groups,
+        "rounds": [(label, ms) for label, ms in rounds if ms],
+        "teams": list(event.teams.select_related("department", "event")),
+    }
+
+
+def team_context(pk) -> dict:
+    team = (
+        Team.objects.filter(pk=pk, event__is_active=True)
+        .select_related("department", "event__sport")
+        .first()
+    )
+    if team is None:
+        raise Http404("No such team.")
+    # Names, jersey and captain only: never a roll number (NFR-03).
+    roster = (
+        RosterEntry.objects.filter(team=team)
+        .select_related("player")
+        .only("jersey_number", "is_captain", "player__full_name", "team_id", "player_id")
+    )
+    matches = _in_play_order(
+        Match.objects.filter(Q(home_team=team) | Q(away_team=team)).select_related(*MATCH_RELATED)
+    )
+    return {"team": team, "roster": list(roster), "matches": list(matches)}

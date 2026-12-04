@@ -80,6 +80,10 @@ class EventAdmin(admin.ModelAdmin):
         "qualifiers_per_group",
         "is_active",
     )
+    # What an event *is*: changing these would make it a different event under the same
+    # rosters and results, and a discipline that isn't a slug ("Mixed Doubles") would
+    # break the public event URL on every page that links it (P5-13b review).
+    readonly_fields = ("sport", "gender", "discipline", "entry_kind")
 
     def has_add_permission(self, request):
         return False  # all 18 events are seeded; deactivate instead of adding/deleting
