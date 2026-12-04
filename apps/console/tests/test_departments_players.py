@@ -190,6 +190,37 @@ def test_college_admin_confirms_eligibility(as_college, college_admin):
     assert player.eligibility_confirmed_by == college_admin
 
 
+def test_confirming_returns_to_the_same_list(as_college):
+    # Bug report 2026-12-04: after Confirm, the list showed only that player (a search
+    # for their roll number), so confirming several players meant searching again.
+    comp = department("COMP")
+    players = [
+        PlayerFactory(department=comp, eligibility_confirmed=False, eligibility_confirmed_at=None)
+        for _ in range(3)
+    ]
+    PlayerFactory(department=department("MECH"))  # filtered out by the department
+
+    response = as_college.post(
+        f"/console/players/{players[0].pk}/confirm/",
+        {"back": f"department={comp.pk}&page=1&evil=https://example.com"},
+    )
+
+    assert response.url == f"/console/players/?department={comp.pk}&page=1#player-{players[0].pk}"
+    listed = as_college.get(response.url.split("#")[0]).context["page"].object_list
+    assert {p.pk for p in listed} == {p.pk for p in players}
+    assert as_college.post(f"/console/players/{players[1].pk}/confirm/").url == (
+        f"/console/players/#player-{players[1].pk}"  # no list given: the whole list
+    )
+
+
+def test_the_confirm_button_carries_the_current_list(as_college):
+    PlayerFactory(full_name="Arjun Rao", eligibility_confirmed=False, eligibility_confirmed_at=None)
+
+    html = as_college.get("/console/players/?q=arjun").content.decode()
+
+    assert 'name="back" value="q=arjun"' in html
+
+
 def test_editing_a_rostered_players_gender_shows_why(as_college, college_admin):
     team = services.create_team(
         actor=college_admin, event=event("football"), department=department("COMP")
