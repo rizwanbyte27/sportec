@@ -15,6 +15,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db.models import Count, Q
+from django.http import QueryDict
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
@@ -224,7 +225,22 @@ def player_confirm(request, pk):
         lambda: services.confirm_eligibility(actor=request.user, player=player),
         f"Eligibility confirmed for {player.full_name}.",
     )
-    return redirect(_player_search(player))
+    return redirect(_back_to_player_list(request.POST.get("back", ""), player))
+
+
+LIST_PARAMS = ("q", "department", "page")
+
+
+def _back_to_player_list(back: str, player: Player) -> str:
+    """
+    The list the admin confirmed from (same search, department and page), scrolled
+    to the player's row, so several players can be confirmed in a row. Only the
+    list's own query parameters are kept, and the path is fixed: `back` can't send
+    the admin anywhere else.
+    """
+    asked = QueryDict(back)
+    kept = urlencode([(key, asked[key]) for key in LIST_PARAMS if asked.get(key)])
+    return f"{reverse('console:players')}{'?' + kept if kept else ''}#player-{player.pk}"
 
 
 # ── Event workspace and rosters (API_SPEC §5.4: College Admin or assigned Sport Admin) ──
