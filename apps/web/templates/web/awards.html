@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{# P5-13c: Mr. and Ms. Sportec in full (FR-40, BR-14, BR-15). Names only: never a roll number (NFR-03). #}
+{% block title %}Mr. and Ms. Sportec{% endblock %}
+{% block description %}The Mr. Sportec and Ms. Sportec medal tables: every medal holder at the Terna Engineering College annual sports meet.{% endblock %}
+{% block content %}
+<div class="container-page grid gap-8 py-8 sm:py-12">
+  <div>
+    <h1 class="text-4xl font-extrabold sm:text-5xl">Mr. and Ms. Sportec</h1>
+    <p class="mt-2 max-w-2xl text-muted">Every player on an event's winning entry gets gold, and every player on the runner-up gets silver. Ranked by most medals, then most golds, then most silvers, then most events played; players still level share their place.</p>
+  </div>
+  <div class="grid items-start gap-6 xl:grid-cols-2">
+    {% include "web/_medal_table.html" with rows=mr_sportec id="mr" title="Mr. Sportec" %}
+    {% include "web/_medal_table.html" with rows=ms_sportec id="ms" title="Ms. Sportec" %}
+  </div>
+</div>
+{% endblock %}

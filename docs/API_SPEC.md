@@ -69,14 +69,14 @@ Filters are query parameters so filtered views can be bookmarked and shared (e.g
 | GET | `/sports/<sport_code>/` | Sport page: men's and women's events with status, entries, groups and the winner once placed; `404` for an unknown sport or one with no active events | FR-02 |
 | GET | `/events/<sport_code>/<men\|women>/[<discipline>/]` | Event page: group tables, fixtures, results, knockout rounds. The discipline segment appears only for sports with several events per gender (carrom: `/events/carrom/men/doubles/`), since sport + gender alone can't tell those apart. The segment matches the discipline case-insensitively; `/events/carrom/men/` is a `404`, never a guess. `404` for an inactive event | FR-03 |
 | GET | `/teams/<team_id>/` | Team page: department, event, roster (names, jersey numbers, captain; no roll numbers) and the entry's matches; `404` when its event is inactive | FR-04 |
-| GET | `/fixtures/` | All fixtures/results; filters `sport`, `gender`, `status`; paginated | FR-06 |
+| GET | `/fixtures/` | All fixtures/results of active events under day headings; filters `sport` (a sport code), `gender` (`men`, `women`), `status` (`scheduled`, `live`, `finished`). Schedule order (by time, untimed last); `status=finished` is newest first. An unknown filter value is ignored, not an error; `?page=` out of range or not a number gives the nearest real page. Page links keep the filters | FR-06 |
 | GET | `/live/` | All live matches | FR-08 |
 | GET | `/today/` | Every match of the current day (Asia/Kolkata), all sports, in time order; live first | FR-44 |
 | GET | `/matches/<match_id>/calendar.ics` | `text/calendar` file for one fixture (title, start, venue, match link); `404` when the fixture has no time yet | FR-45 |
 | GET | `/departments/<short_code>/` | Department page: its entries per event, rosters (no roll numbers), results, championship position. *Conditional (FR-46)* | FR-46 |
 
 *My department (FR-43) has no route on purpose:* the choice is kept in the visitor's browser (`localStorage`) and applied by a small script on fixture lists. No cookie, no login, nothing sent to the server, so pages stay identical for everyone and remain cacheable.
-| GET | `/championship/` | Full department championship leaderboard | FR-01 |
+| GET | `/championship/` | The **General championship** (the department points table; the site's name for it): full leaderboard (every department, 0 points included; level departments share a place) and how each finished event's points were won | FR-01, BR-09 |
 | GET | `/awards/` | Mr. Sportec and Ms. Sportec medal tables (rank, player, department, gold, silver, total, events played) | FR-40, BR-14, BR-15 |
 | GET | `/matches/<match_id>/` | Match page: score, status and **timeline** of player events; `404` for a match of an inactive event | FR-41 |
 | GET | `/matches/<match_id>/fragment/?since=` | **HTMX:** the match page's score and timeline if the match changed since `since`, else an empty `200` + `HX-Reswap: none` (same rules and settle window as the live fragment). Polled only while the match isn't finished | FR-41, FR-09 |

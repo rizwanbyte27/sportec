@@ -9,7 +9,9 @@ medal tables.
 
 from collections import defaultdict
 from datetime import datetime, time
+from itertools import groupby
 
+from django.core.paginator import Paginator
 from django.db.models import Count, F, Q
 from django.http import Http404
 from django.utils import timezone
@@ -309,3 +311,83 @@ def team_context(pk) -> dict:
         Match.objects.filter(Q(home_team=team) | Q(away_team=team)).select_related(*MATCH_RELATED)
     )
     return {"team": team, "roster": list(roster), "matches": list(matches)}
+
+
+# ── Fixtures, championship and awards (P5-13c: FR-06, FR-01, FR-40) ──────
+
+FIXTURES_PER_PAGE = 50  # API_SPEC §2
+STATUSES = {"scheduled": Status.SCHEDULED, "live": Status.LIVE, "finished": Status.COMPLETED}
+
+
+def _day(match: Match):
+    """The match's day in Indian time, or None when it has no time yet."""
+    return timezone.localdate(match.scheduled_at) if match.scheduled_at else None
+
+
+def fixtures_context(params) -> dict:
+    """
+    Every match of an active event, filtered by sport, gender and status (FR-06,
+    reduced in PRD §10). The filters live in the URL, so a filtered list can be
+    shared and is still the same page for everyone (edge-cacheable). A value we
+    don't recognise is ignored rather than an error: a stale bookmark still works.
+    """
+    sports = list(Sport.objects.filter(events__is_active=True).distinct())
+    chosen = {
+        "sport": params.get("sport", "") if params.get("sport") in {s.code for s in sports} else "",
+        "gender": params.get("gender", "") if params.get("gender") in GENDERS else "",
+        "status": params.get("status", "") if params.get("status") in STATUSES else "",
+    }
+
+    matches = Match.objects.filter(event__is_active=True).select_related(*MATCH_RELATED)
+    if chosen["sport"]:
+        matches = matches.filter(event__sport__code=chosen["sport"])
+    if chosen["gender"]:
+        matches = matches.filter(event__gender=GENDERS[chosen["gender"]])
+    if chosen["status"]:
+        matches = matches.filter(status=STATUSES[chosen["status"]])
+    if chosen["status"] == "finished":  # results: newest first
+        matches = matches.order_by(F("scheduled_at").desc(nulls_last=True), "-pk")
+    else:  # the schedule: by time, untimed fixtures last
+        matches = _in_play_order(matches)
+
+    # get_page, not page: a missing, junk or too-high ?page= gives a real page, not a 404.
+    page = Paginator(matches, FIXTURES_PER_PAGE).get_page(params.get("page"))
+    return {
+        "sports": sports,
+        "chosen": chosen,
+        "filtered": any(chosen.values()),
+        "page": page,
+        "days": [(day, list(rows)) for day, rows in groupby(page.object_list, key=_day)],
+    }
+
+
+def championship_context() -> dict:
+    found = standings.placements()
+    meet = MeetInfo.load()
+    points = []
+    for placement in sorted(
+        # The Event model's own order: sport, discipline, men before women.
+        found,
+        key=lambda p: (
+            p.event.sport.display_order,
+            p.event.discipline,
+            p.event.gender != Gender.MEN,
+        ),
+    ):
+        winner_points, runner_up_points = meet.points_for(placement.event.sport.category)
+        points.append(
+            {
+                "placement": placement,
+                "winner_points": winner_points,
+                "runner_up_points": runner_up_points,
+            }
+        )
+    return {"meet": meet, "championship": standings.championship(found), "points": points}
+
+
+def awards_context() -> dict:
+    found = standings.placements()  # once for both tables
+    return {
+        "mr_sportec": awards.sportec_awards("M", found),
+        "ms_sportec": awards.sportec_awards("F", found),
+    }

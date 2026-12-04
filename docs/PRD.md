@@ -62,7 +62,7 @@ One branded portal for the whole meet: **every sport, both genders, groups → k
 
 | ID | Requirement |
 |---|---|
-| FR-01 | Home page shows meet overview and info (dates, venue, rules, prizes, contacts), sport list, upcoming/recent matches and the department championship leaderboard. |
+| FR-01 | Home page shows meet overview and info (dates, venue, rules, prizes, contacts), sport list, upcoming/recent matches and the department championship leaderboard (shown on the site as the **General championship**). |
 | FR-02 | Sport page lists its events (men's/women's) with teams, groups and status. |
 | FR-03 | Event page shows group tables, fixtures, results and the knockout bracket. |
 | FR-04 | Team page shows department, event and roster. |

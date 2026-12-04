@@ -40,7 +40,7 @@
 
   <div class="grid items-start gap-6 lg:grid-cols-[1fr_24rem]">
     <section class="card overflow-x-auto" aria-labelledby="champ-heading">
-      <h2 id="champ-heading" class="px-5 pt-5 text-2xl font-extrabold">Department championship</h2>
+      <h2 id="champ-heading" class="px-5 pt-5 text-2xl font-extrabold">General championship</h2>
       {% if championship_started %}
       <table class="mt-3 w-full text-left text-sm">
         <thead class="bg-surface-2"><tr>
@@ -65,12 +65,14 @@
       {% else %}
       <p class="px-5 pt-2 text-muted">No event has finished yet. Points arrive with each event's winner and runner-up.</p>
       {% endif %}
-      <p class="px-5 py-4 text-sm text-muted">Per event: winner {{ meet.outdoor_winner_points }}, runner-up {{ meet.outdoor_runner_up_points }} (indoor sports: {{ meet.indoor_winner_points }} and {{ meet.indoor_runner_up_points }}).</p>
+      <p class="px-5 pt-4 text-sm text-muted">Per event: winner {{ meet.outdoor_winner_points }}, runner-up {{ meet.outdoor_runner_up_points }} (indoor sports: {{ meet.indoor_winner_points }} and {{ meet.indoor_runner_up_points }}).</p>
+      <p class="px-5 pt-2 pb-4"><a href="{% url 'web:championship' %}" class="font-semibold">Full table <span aria-hidden="true">→</span></a></p>
     </section>
 
     <div class="grid gap-6">
       {% include "web/_sportec_card.html" with title="Mr. Sportec" leaders=mr_sportec who="men" %}
       {% include "web/_sportec_card.html" with title="Ms. Sportec" leaders=ms_sportec who="women" %}
+      <p><a href="{% url 'web:awards' %}" class="font-semibold">All medals <span aria-hidden="true">→</span></a></p>
     </div>
   </div>
 
@@ -98,6 +100,7 @@
       {% else %}
       <p class="px-5 pt-2 pb-5 text-muted">Fixtures appear here once they're drawn.</p>
       {% endif %}
+      <p class="border-t border-outline px-5 py-4"><a href="{% url 'web:fixtures' %}" class="font-semibold">All fixtures <span aria-hidden="true">→</span></a></p>
     </section>
     <section class="card" aria-labelledby="recent-heading">
       <h2 id="recent-heading" class="px-5 pt-5 text-2xl font-extrabold">Recent results</h2>
@@ -106,6 +109,7 @@
       {% else %}
       <p class="px-5 pt-2 pb-5 text-muted">No results yet.</p>
       {% endif %}
+      <p class="border-t border-outline px-5 py-4"><a href="{% url 'web:fixtures' %}?status=finished" class="font-semibold">All results <span aria-hidden="true">→</span></a></p>
     </section>
   </div>
 </div>
