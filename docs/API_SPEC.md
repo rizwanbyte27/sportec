@@ -34,7 +34,7 @@ Sportec is a server-rendered Django app ([ADR 0001](adr/0001-django-monolith.md)
 | Code | When |
 |---|---|
 | `200` | Page or fragment rendered (including a form re-rendered with errors on a normal POST) |
-| `204` | Live poll: nothing changed since `since` |
+| `200` + `HX-Reswap: none` (empty body) | Live poll: nothing changed since `since` (not `204`: Vercel caches 200s only) |
 | `302` | Successful POST (redirect), or not logged in (→ login page with `?next=`) |
 | `403` | Logged in but not allowed (wrong role or not your event) |
 | `404` | Object doesn't exist, or is an inactive event on a public page |
@@ -80,7 +80,7 @@ Filters are query parameters so filtered views can be bookmarked and shared (e.g
 | GET | `/awards/` | Mr. Sportec and Ms. Sportec medal tables (rank, player, department, gold, silver, total, events played) | FR-40, BR-14, BR-15 |
 | GET | `/matches/<match_id>/` | Match page: score, status and **timeline** of player events | FR-41 |
 | GET | `/events/<sport_code>/<men\|women>/stats/` | Player stat leaderboards for that event (top scorer, best defender, best goalkeeper, highest run-scorer, best bowler, most sixes, top raider…) | FR-42, BR-22, BR-23 |
-| GET | `/live/fragment/?since=<iso-timestamp>&event=<id?>` | **HTMX:** live score cards changed since `since`, or `204` | FR-09 |
+| GET | `/live/fragment/?since=<iso-timestamp>&event=<id?>` | **HTMX:** the live section if anything changed since `since`, else an empty `200` with `HX-Reswap: none` | FR-09 |
 
 ### Live fragment contract (the one endpoint called repeatedly)
 
@@ -91,7 +91,7 @@ HX-Request: true
 
 | Case | Response |
 |---|---|
-| Nothing changed since `since`, and the newest change is at least 20 s old (the settle window: a late-committing update with an older timestamp is never missed) | `204 No Content` (HTMX leaves the page as it is) |
+| Nothing changed since `since`, and the newest change is at least 20 s old (the settle window: a late-committing update with an older timestamp is never missed) | `200` with an **empty body** and header `HX-Reswap: none`: HTMX swaps nothing. Not `204`: measured on production, Vercel's edge caches 200s but never 204s, and this is the common answer |
 | Something changed | `200` + the whole live section, re-rendered. Its own `hx-get` carries the new `since` (the newest `updated_at`) and it replaces itself (`hx-swap="outerHTML"`), so the next poll asks for changes after it. No header or script needed (P5-12) |
 | `since` missing or invalid | `200` + all live cards (first load) |
 
