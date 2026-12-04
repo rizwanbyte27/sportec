@@ -4,7 +4,7 @@
 {% include "console/_event_header.html" %}
 
 <div class="mt-6 grid items-start gap-6 xl:grid-cols-[1fr_22rem]">
-  <div class="grid gap-6 sm:grid-cols-2">
+  <div class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,30rem),1fr))] gap-6">{# a second column only when a full table fits #}
   {% for card in cards %}
     <section class="card p-5" aria-labelledby="group-{{ card.group.pk }}">
       <div class="flex items-center justify-between gap-2">
@@ -40,7 +40,7 @@
       {% endif %}
     </section>
   {% empty %}
-    <p class="card p-5 text-muted sm:col-span-2">No groups yet. Add Group A, then tick its entries.</p>
+    <p class="card p-5 text-muted col-span-full">No groups yet. Add Group A, then tick its entries.</p>
   {% endfor %}
   </div>
 
