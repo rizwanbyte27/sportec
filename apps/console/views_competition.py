@@ -278,8 +278,51 @@ def _picked_team(request, match):
     return teams.get(request.POST.get("winner", ""))
 
 
-def _back_to_match(match):
-    return redirect("console:match_score", pk=match.pk)
+def _back_to_match(match, panel: str = ""):
+    """
+    Back to the match screen (PRG). After a save it opens at the top, where the
+    message and the new score are both in view; after a refusal it re-opens and
+    scrolls to the panel that failed.
+    """
+    url = reverse("console:match_score", args=[match.pk])
+    if panel:
+        return redirect(f"{url}?{urlencode({'open': panel})}#{panel}")
+    return redirect(url)
+
+
+SCORE_PANEL = "score-{field}"  # the manual score and decider-score panels
+
+
+def _open_panel(request, match, columns, by_events: bool, show_tiebreak: bool) -> str:
+    """
+    The panel a refusal asked to re-open (`?open=`), if this page shows it. Its
+    reason is then shown inside it instead of at the top; a panel that isn't on
+    the page (the match isn't live any more, or was a walkover) leaves the
+    reason at the top, so it is never lost.
+    """
+    wanted = request.GET.get("open", "")
+    shown = set()
+    if match.status == Match.Status.LIVE:
+        if not by_events:
+            shown.add(SCORE_PANEL.format(field="score"))
+        if show_tiebreak:
+            shown.add(SCORE_PANEL.format(field="tiebreak"))
+    events_shown = match.status == Match.Status.LIVE or (
+        match.status == Match.Status.COMPLETED and match.result_type == Match.ResultType.PLAYED
+    )
+    if columns and events_shown:
+        shown.update(p["id"] for c in columns for p in c["scoring"] + c["more"])
+    return wanted if wanted in shown else ""
+
+
+def _score_changes(match, field: str) -> list[tuple[str, str]]:
+    """The choices of a manual score panel: +1 or −1 for either side (BR-30)."""
+    teams = (("home", match.home_team.label), ("away", match.away_team.label))
+    return [
+        (f"{side}:{delta}", f"{sign}1 {label}")
+        for delta, sign in ((1, "+"), (-1, "−"))
+        for side, label in teams
+    ]
 
 
 @login_required
@@ -288,6 +331,8 @@ def match_score(request, pk):
     match = _match_or_404(request, pk)
     decider = results.decider_for(match)
     by_events = results.scores_by_events(match.event.sport)
+    show_tiebreak = decider in results.SCORED_DECIDERS and results.needs_decider(match)
+    columns = _event_columns(match) if by_events else None
     return render(
         request,
         "console/match_score.html",
@@ -296,10 +341,16 @@ def match_score(request, pk):
             "event": match.event,
             "sport": match.event.sport,
             "manual_score": not by_events,
-            "event_columns": _event_columns(match) if by_events else None,
+            "score_changes": _score_changes(match, "score"),
+            "tiebreak_changes": _score_changes(match, "tiebreak"),
+            "open_panel": _open_panel(request, match, columns, by_events, show_tiebreak),
+            "event_columns": columns,
             "timeline": _timeline(match) if by_events else None,
             "decider_label": match.DecidedBy(decider).label if decider else "",
-            "show_tiebreak": decider in results.SCORED_DECIDERS and results.needs_decider(match),
+            "tiebreak_title": f"Change the {match.DecidedBy(decider).label.lower()} score"
+            if decider
+            else "",
+            "show_tiebreak": show_tiebreak,
             "pick_winner": results.winner_is_picked(match),
             "walkover_kinds": [
                 (Match.ResultType.WALKOVER, "Walkover (opponent didn't turn up)"),
@@ -334,22 +385,28 @@ def match_undo_start(request, pk):
 @login_required
 @require_POST
 def match_adjust(request, pk):
-    """One +1 / -1 tap. No success message: the new score is the feedback."""
+    """
+    One prepared +1 / −1, sent by Update score (BR-30). The panel sends `change`
+    ("home:1", "away:-1"); `side` + `delta` are still accepted. No success
+    message: the new score is the feedback.
+    """
     match = _match_or_404(request, pk)
+    field = request.POST.get("field", "")
+    side, _, raw_delta = request.POST.get("change", "").partition(":")
+    if not side:
+        side, raw_delta = request.POST.get("side", ""), request.POST.get("delta", "")
+    if not side:  # Update score with nothing picked
+        messages.error(request, "Pick a change first.")
+        return _back_to_match(match, SCORE_PANEL.format(field=field))
     try:
-        delta = int(request.POST.get("delta", ""))
+        delta = int(raw_delta)
     except ValueError:
         delta = 0  # the service refuses it
     try:
-        results.adjust_score(
-            actor=request.user,
-            match=match,
-            side=request.POST.get("side", ""),
-            field=request.POST.get("field", ""),
-            delta=delta,
-        )
+        results.adjust_score(actor=request.user, match=match, side=side, field=field, delta=delta)
     except ValidationError as exc:
         messages.error(request, " ".join(exc.messages))
+        return _back_to_match(match, SCORE_PANEL.format(field=field))
     return _back_to_match(match)
 
 
@@ -418,39 +475,56 @@ def match_result(request, pk):
     )
 
 
-# ── Player events and live scoring (P5-11b, API_SPEC §5.5) ───────────────────
-# Each button sits under the team whose score it changes (an own goal under the
+# ── Player events and live scoring (P5-11b, P5-18, API_SPEC §5.5) ─────────────
+# Each panel sits under the team whose score it changes (an own goal under the
 # team that gains it, a wicket under the batting side); the event itself is
-# recorded for the player's team, and part A's effect rules do the rest.
+# recorded for the player's team, and the effect rules do the rest. A panel only
+# prepares the entry: nothing is saved until Update score (BR-30).
 
 
 def _other(match, team):
     return match.away_team if team.pk == match.home_team_id else match.home_team
 
 
+def event_panel_id(stat_type_id: int, team_id: int) -> str:
+    return f"ev-{stat_type_id}-{team_id}"
+
+
 def _event_columns(match) -> list[dict]:
-    """For each side: its score buttons and its 'more stats' buttons."""
+    """For each side: its scoring panels and its 'more stats' panels."""
+    rosters = {
+        team.pk: list(
+            team.roster.select_related("player").order_by("jersey_number", "player__full_name")
+        )
+        for team in (match.home_team, match.away_team)
+    }
+    time_field = "over_number" if match.event.sport.uses_wickets else "minute"
     columns = []
     for team in (match.home_team, match.away_team):
         scoring, more = [], []
         for stat_type in match.event.sport.stat_types.all():
             opponent_effect = stat_type.effect_side == StatType.EffectSide.OPPONENT
             recorded_for = _other(match, team) if opponent_effect else team
-            label = stat_type.label + (f" · by {recorded_for.label}" if opponent_effect else "")
-            button = {
+            is_runs = stat_type.code == events.RUNS
+            team_event = stat_type.player_rule == StatType.PlayerRule.NONE
+            panel = {
+                "id": event_panel_id(stat_type.pk, recorded_for.pk),
                 "stat_type": stat_type,
                 "team": recorded_for,
-                "label": label,
-                # Team runs and extras need no player: one tap per value, each
-                # form with its own one-time key so a double tap counts once.
-                "values": [
-                    (value, uuid.uuid4())
-                    for value in range(stat_type.value_min, stat_type.value_max + 1)
-                ]
-                if stat_type.player_rule == StatType.PlayerRule.NONE
+                "gains": team,  # the column it sits in: whose score it changes
+                "label": stat_type.label
+                + (f" · by {recorded_for.label}" if opponent_effect else ""),
+                "roster": None if team_event else rosters[recorded_for.pk],
+                "optional": stat_type.player_rule == StatType.PlayerRule.OPTIONAL,
+                "values": list(range(stat_type.value_min, stat_type.value_max + 1))
+                if stat_type.value_max > 1 and not is_runs
                 else None,
+                "is_runs": is_runs,
+                "time_field": time_field,
+                # One key per rendered form: a double tap on Update records once.
+                "request_key": uuid.uuid4(),
             }
-            (scoring if stat_type.changes_score else more).append(button)
+            (scoring if stat_type.changes_score else more).append(panel)
         columns.append({"team": team, "scoring": scoring, "more": more})
     return columns
 
@@ -470,50 +544,6 @@ def _picked_event_parts(match, team_id, stat_type_id) -> tuple[Team, StatType]:
         raise Http404("No such team or event type in this match.")
     stat_type = get_object_or_404(StatType, pk=stat_type_id, sport=match.event.sport)
     return team, stat_type
-
-
-@login_required
-def event_new(request, pk):
-    """The player picker for one event type and team (FR-32)."""
-    match = _match_or_404(request, pk)
-    team, stat_type = _picked_event_parts(
-        match, request.GET.get("team", ""), request.GET.get("type", "")
-    )
-    if stat_type.player_rule == StatType.PlayerRule.NONE:
-        raise Http404("Team runs and extras are recorded from the match screen.")
-    if match.status == Match.Status.SCHEDULED:
-        messages.error(request, "Start the match before recording events.")
-        return _back_to_match(match)
-    if match.result_type != Match.ResultType.PLAYED:
-        messages.error(
-            request, f"This match was a {match.get_result_type_display().lower()}: no events."
-        )
-        return _back_to_match(match)
-
-    change = events.effect(match, stat_type, team.pk, 1)
-    gains = None
-    if change:
-        gains = match.home_team if change[0].startswith("home") else match.away_team
-    roster = team.roster.select_related("player").order_by("jersey_number", "player__full_name")
-    return render(
-        request,
-        "console/event_new.html",
-        {
-            "match": match,
-            "event": match.event,
-            "stat_type": stat_type,
-            "team": team,
-            "gains": gains,
-            "roster": roster,
-            "optional": stat_type.player_rule == StatType.PlayerRule.OPTIONAL,
-            "is_runs": stat_type.code == events.RUNS,
-            "multiplier": [n for n in range(stat_type.value_min, stat_type.value_max + 1)]
-            if stat_type.value_max > 1 and stat_type.code != events.RUNS
-            else None,
-            "time_field": "over_number" if match.event.sport.uses_wickets else "minute",
-            "request_key": uuid.uuid4(),
-        },
-    )
 
 
 def _uuid_or_none(raw: str):
@@ -536,9 +566,12 @@ def event_record(request, pk):
     team, stat_type = _picked_event_parts(
         match, request.POST.get("team", ""), request.POST.get("stat_type", "")
     )
-    raw_player = request.POST.get("player", "none")
+    raw_player = request.POST.get("player", "")
     player = None
-    if raw_player != "none":
+    if raw_player == "" and stat_type.player_rule != StatType.PlayerRule.NONE:
+        messages.error(request, "Pick the player first (or Not sure).")
+        return _back_to_match(match, event_panel_id(stat_type.pk, team.pk))
+    if raw_player not in ("", "none"):
         if not raw_player.isdigit():
             raise Http404("No such player.")
         player = get_object_or_404(Player, pk=raw_player)
@@ -560,10 +593,7 @@ def event_record(request, pk):
         )
     except ValidationError as exc:
         messages.error(request, " ".join(exc.messages))
-        if stat_type.player_rule == StatType.PlayerRule.NONE:
-            return _back_to_match(match)
-        query = urlencode({"team": team.pk, "type": stat_type.pk})
-        return redirect(f"{reverse('console:event_new', args=[match.pk])}?{query}")
+        return _back_to_match(match, event_panel_id(stat_type.pk, team.pk))
     if recorded.already_recorded:  # a double tap or a resubmitted form
         messages.info(request, f"Already recorded: {events.describe(recorded)}.")
     else:

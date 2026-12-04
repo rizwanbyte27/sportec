@@ -11,20 +11,20 @@
 <p class="mt-1 text-sm text-muted">{{ event }}{% if match.venue %} · {{ match.venue }}{% endif %}{% if match.scheduled_at %} · {{ match.scheduled_at|date:"D j M, H:i" }}{% endif %}</p>
 
 {# ── Scoreboard ── #}
-<section class="card mt-4 p-4 sm:p-6" aria-label="Score">
+<section id="score" class="card mt-4 p-4 sm:p-6" aria-label="Score">
   <div class="grid grid-cols-2 gap-4 text-center">
     <div>
       <p><span class="dept text-sm">{{ match.home_team.label }}</span></p>
       <p class="num mt-2 text-6xl font-extrabold">{{ match.home_score }}{% if match.home_wickets is not None %}<span class="text-3xl text-muted">/{{ match.home_wickets }}</span>{% endif %}</p>
-      {% if match.status == "LIVE" and manual_score %}{% with side="home" field="score" label=match.home_team.label %}{% include "console/_score_buttons.html" %}{% endwith %}{% endif %}
     </div>
     <div>
       <p><span class="dept text-sm">{{ match.away_team.label }}</span></p>
       <p class="num mt-2 text-6xl font-extrabold">{{ match.away_score }}{% if match.away_wickets is not None %}<span class="text-3xl text-muted">/{{ match.away_wickets }}</span>{% endif %}</p>
-      {% if match.status == "LIVE" and manual_score %}{% with side="away" field="score" label=match.away_team.label %}{% include "console/_score_buttons.html" %}{% endwith %}{% endif %}
     </div>
   </div>
   <p class="mt-3 text-center text-sm text-muted">{{ sport.score_label }}{% if match.status == "LIVE" and not manual_score %} · recorded as player events{% endif %}</p>
+  {% if match.status == "LIVE" and manual_score %}{% with field="score" changes=score_changes title="Change the score" %}{% include "console/_score_panel.html" %}{% endwith %}{% endif %}
+  {% if match.status == "LIVE" %}{% include "console/_undo.html" %}{% endif %}
 
   {% if match.status == "COMPLETED" %}
   <p class="mt-4 text-center text-lg font-semibold">
@@ -39,9 +39,10 @@
 {% if event_columns and match.status == "LIVE" %}
 {% include "console/_event_controls.html" %}
 {% elif event_columns and match.status == "COMPLETED" and match.result_type == "PLAYED" %}
-<details class="card mt-4 p-4">
+<details class="card mt-4 p-4" {% if open_panel|slice:":3" == "ev-" %}open{% endif %}>
   <summary class="min-h-11 cursor-pointer content-center font-medium">Correct player events</summary>
   <p class="mt-1 text-sm text-muted">The match is finished: a change to the score decides the result again.</p>
+  {% include "console/_undo.html" %}
   {% include "console/_event_controls.html" %}
 </details>
 {% endif %}
@@ -49,19 +50,14 @@
 {# ── Decider score (penalties / five raids) ── #}
 {% if match.status == "LIVE" and show_tiebreak %}
 {# Folded while play goes on (the score is often level mid-match); opens itself once started. #}
-<details class="card mt-4 p-4 sm:p-6" {% if match.home_tiebreak is not None %}open{% endif %}>
+<details class="card mt-4 p-4 sm:p-6" {% if match.home_tiebreak is not None or open_panel == "score-tiebreak" %}open{% endif %}>
   <summary class="cursor-pointer text-xl font-semibold">Level at the end? {{ decider_label }}</summary>
   <p class="mt-1 text-sm text-muted">A level {{ match.get_stage_display|lower }} needs a winner: record the {{ decider_label|lower }} here.{% if sport.code == "football" %} Shoot-out kicks are not goals: don't record them as Penalty goals.{% endif %}</p>
   <div class="mt-3 grid grid-cols-2 gap-4 text-center">
-    <div>
-      <p class="num text-4xl font-extrabold">{{ match.home_tiebreak|default_if_none:"–" }}</p>
-      {% with side="home" field="tiebreak" label=match.home_team.label %}{% include "console/_score_buttons.html" %}{% endwith %}
-    </div>
-    <div>
-      <p class="num text-4xl font-extrabold">{{ match.away_tiebreak|default_if_none:"–" }}</p>
-      {% with side="away" field="tiebreak" label=match.away_team.label %}{% include "console/_score_buttons.html" %}{% endwith %}
-    </div>
+    <div><p><span class="dept text-sm">{{ match.home_team.label }}</span></p><p class="num mt-1 text-4xl font-extrabold">{{ match.home_tiebreak|default_if_none:"–" }}</p></div>
+    <div><p><span class="dept text-sm">{{ match.away_team.label }}</span></p><p class="num mt-1 text-4xl font-extrabold">{{ match.away_tiebreak|default_if_none:"–" }}</p></div>
   </div>
+  {% with field="tiebreak" changes=tiebreak_changes title=tiebreak_title %}{% include "console/_score_panel.html" %}{% endwith %}
 </details>
 {% endif %}
 

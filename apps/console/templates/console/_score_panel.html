@@ -1,0 +1,20 @@
+{# P5-18: a manual score (sports without player events) or a decider score, as a panel (BR-30). #}
+{# Picking "+1 COMP" only prepares it; Update score sends it. Needs: match, field, changes, title, open_panel. #}
+{% with panel_id="score-"|add:field %}
+<details id="{{ panel_id }}" name="panels" class="group/panel mt-3 scroll-mt-24" {% if open_panel == panel_id %}open{% endif %}>
+  <summary class="btn-primary h-14 w-full list-none text-lg group-open/panel:ring-4 group-open/panel:ring-accent [&::-webkit-details-marker]:hidden">{{ title }}</summary>
+  <form method="post" action="{% url 'console:match_adjust' match.pk %}" class="card mt-2 grid gap-3 p-3">
+    {% csrf_token %}<input type="hidden" name="field" value="{{ field }}">
+    {% if open_panel == panel_id %}{% for message in messages %}<p role="alert" class="rounded-lg bg-error-cont p-2 text-sm text-on-error-cont">{{ message }}</p>{% endfor %}{% endif %}
+    <fieldset>
+      <legend class="sr-only">{{ title }}</legend>
+      <div class="grid grid-cols-2 gap-2">
+        {% for value, label in changes %}
+        <label class="btn-ghost h-12 px-1 has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:text-on-primary has-[:focus-visible]:ring-2"><input type="radio" name="change" value="{{ value }}" class="sr-only" required>{{ label }}</label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    <button type="submit" class="btn-primary h-14 w-full text-lg">Update score</button>
+  </form>
+</details>
+{% endwith %}
