@@ -1,6 +1,7 @@
 {# A group or league table, shared by the console and the public event page (P5-09, P5-13b). #}
 {# Needs `s` (standings.summarise, as a dict or object), `event`, and `group` (empty for a league). #}
-<table class="mt-3 w-full text-left text-sm">
+<div class="mt-3 overflow-x-auto">{# never wider than its card, whatever the layout around it #}
+<table class="w-full text-left text-sm">
   <caption class="sr-only">Table{% if group %} of Group {{ group.name }}{% endif %}: points, then score difference</caption>
   <thead class="bg-surface-2"><tr>
     <th scope="col" class="eyebrow cell">#</th>
@@ -27,3 +28,4 @@
   {% endfor %}
   </tbody>
 </table>
+</div>
