@@ -4,7 +4,7 @@ from django.urls import path
 
 from . import views
 
-app_name = "public"
+app_name = "web"
 
 urlpatterns = [
     path("live/", views.live, name="live"),

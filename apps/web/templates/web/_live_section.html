@@ -2,7 +2,7 @@
 {# so the next poll asks "anything after this?". A 204 swaps nothing and polling carries on. #}
 {# Wrap it in a stable element with aria-live: a region that replaces itself isn't announced reliably. #}
 <section id="live-section"
-  hx-get="{% url 'public:live_fragment' %}?since={{ since|urlencode }}{% if filter_event %}&amp;event={{ filter_event.pk }}{% endif %}"
+  hx-get="{% url 'web:live_fragment' %}?since={{ since|urlencode }}{% if filter_event %}&amp;event={{ filter_event.pk }}{% endif %}"
   hx-trigger="every {{ poll_seconds }}s [document.visibilityState === 'visible']"
   hx-swap="outerHTML"
   class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
