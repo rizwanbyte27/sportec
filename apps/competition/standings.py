@@ -261,5 +261,8 @@ def rank_championship(
     return ordered
 
 
-def championship() -> list[Standing]:
-    return rank_championship(Department.objects.all(), placements(), MeetInfo.load().points_for)
+def championship(found: list[Placement] | None = None) -> list[Standing]:
+    """`found`: placements already computed by the caller (the home page reuses them)."""
+    if found is None:
+        found = placements()
+    return rank_championship(Department.objects.all(), found, MeetInfo.load().points_for)

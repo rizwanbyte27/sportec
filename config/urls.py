@@ -2,13 +2,10 @@
 
 from django.contrib import admin
 from django.urls import include, path
-from django.views.generic import TemplateView
 
 from config.views import health
 
 urlpatterns = [
-    # Temporary until the public app's home page lands in Sprint 3.
-    path("", TemplateView.as_view(template_name="home_placeholder.html"), name="home"),
     path("health/", health, name="health"),
     path("accounts/", include("apps.accounts.urls")),
     path("console/", include("apps.console.urls")),

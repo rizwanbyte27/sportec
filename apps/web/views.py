@@ -1,5 +1,8 @@
 """
-Public pages (API_SPEC §3). P5-12 adds live scores; P5-13 adds the rest.
+Public pages (API_SPEC §3). P5-12 added live scores; P5-13a adds the home and
+match pages (pages.py holds their data). Every public page is the same for
+everyone and is edge-cached briefly: pages for PAGE_CACHE_SECONDS, live polls
+for EDGE_CACHE_SECONDS.
 
 Live updates (FR-09, ADR 0003): the live section polls
 `/live/fragment/?since=<newest change it has seen>` every 15 s.
@@ -36,7 +39,10 @@ from django.utils.dateparse import parse_datetime
 from apps.competition.models import Match
 from apps.meet.models import Event
 
+from . import pages
+
 EDGE_CACHE_SECONDS = 5
+PAGE_CACHE_SECONDS = 30  # pages; the live parts inside them poll on their own
 POLL_SECONDS = 15
 SETTLE_SECONDS = 20  # > POLL_SECONDS, so at least one full poll follows every change
 
@@ -62,7 +68,8 @@ def _event_filter(raw: str | None) -> Event | None:
 
 def _live_section(event: Event | None) -> dict:
     """The live matches and the newest change: two queries, however many matches."""
-    matches = Match.objects.all()
+    # Active events only: an inactive event's match page is a 404, so no card may link there.
+    matches = Match.objects.filter(event__is_active=True)
     if event is not None:
         matches = matches.filter(event=event)
     newest = matches.aggregate(newest=Max("updated_at"))["newest"]
@@ -105,9 +112,32 @@ def _no_change() -> HttpResponse:
     return response
 
 
-def _shared_cache(response):
-    patch_cache_control(response, public=True, s_maxage=EDGE_CACHE_SECONDS)
+def _shared_cache(response, seconds: int = EDGE_CACHE_SECONDS):
+    patch_cache_control(response, public=True, s_maxage=seconds)
     return response
+
+
+def home(request):
+    """FR-01, FR-08, FR-40: the meet at a glance."""
+    context = pages.home_context() | _live_section(None)
+    return _shared_cache(render(request, "web/home.html", context), PAGE_CACHE_SECONDS)
+
+
+def match_detail(request, pk):
+    """FR-41: one match, its result and its timeline; refreshes while not finished."""
+    match = pages.public_match_or_404(pk)
+    context = pages.match_context(match) | {"poll_seconds": POLL_SECONDS}
+    return _shared_cache(render(request, "web/match.html", context), PAGE_CACHE_SECONDS)
+
+
+def match_fragment(request, pk):
+    """The match page's score and timeline if they changed since `since` (same rules as live)."""
+    match = pages.public_match_or_404(pk)
+    since = _since(request.GET.get("since", ""))
+    if since is not None and _settled(match.updated_at, since):
+        return _shared_cache(_no_change())
+    context = pages.match_context(match) | {"poll_seconds": POLL_SECONDS}
+    return _shared_cache(render(request, "web/_match_section.html", context))
 
 
 def live(request):

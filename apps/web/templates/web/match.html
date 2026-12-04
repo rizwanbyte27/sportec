@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ match.home_team.label }} v {{ match.away_team.label }} · {{ match.event }}{% endblock %}
+{% block description %}{{ match.home_team.label }} v {{ match.away_team.label }}, {{ match.event }}: score, result and timeline.{% endblock %}
+{% block content %}
+<div class="container-page grid gap-6 py-8 sm:py-12">
+  <div>
+    <p class="text-sm text-muted"><a href="{% url 'web:home' %}">Home</a> › {{ match.event }}</p>
+    <h1 class="mt-1 text-3xl font-extrabold sm:text-4xl">{{ match.home_team.label }} v {{ match.away_team.label }}</h1>
+    <p class="mt-1 text-muted">{{ match.event }}</p>
+  </div>
+  {# aria-live on a stable wrapper: the section inside replaces itself. #}
+  <div aria-live="polite">{% include "web/_match_section.html" %}</div>
+</div>
+{% endblock %}
