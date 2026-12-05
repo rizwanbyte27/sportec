@@ -17,7 +17,7 @@ from django.utils.http import urlencode
 from django.views.decorators.http import require_POST
 
 from apps.accounts.permissions import require_event_permission
-from apps.competition import events, results, services, standings
+from apps.competition import events, results, services, sets, standings
 from apps.competition.models import Group, Match, PlayerEvent
 from apps.meet.models import Event, Format, Player, StatType, Team
 
@@ -272,6 +272,16 @@ def _match_or_404(request, pk) -> Match:
     return match
 
 
+def _picked_team_named(request, match, field: str):
+    """The match's team a POST field names; 404 for anything else."""
+    team = {str(match.home_team_id): match.home_team, str(match.away_team_id): match.away_team}.get(
+        request.POST.get(field, "")
+    )
+    if team is None:
+        raise Http404("No such team in this match.")
+    return team
+
+
 def _picked_team(request, match):
     """The team a winner radio button names, or None."""
     teams = {str(match.home_team_id): match.home_team, str(match.away_team_id): match.away_team}
@@ -291,6 +301,29 @@ def _back_to_match(match, panel: str = ""):
 
 
 SCORE_PANEL = "score-{field}"  # the manual score and decider-score panels
+SET_END_PANEL = "set-end"
+
+
+def _set_context(match) -> dict:
+    """The set sports' screen (P5-19): the set being played, past sets, what Undo removes."""
+    lines = sets.lines(match)
+    current = next((line for line in lines if line.is_open), None)
+    leader = None
+    if current is not None and current.home != current.away:
+        leader = match.home_team if current.home > current.away else match.away_team
+    return {
+        "on_points": match.event.sport.scoring == "SET_POINTS",
+        "best_of": results.best_of(match),
+        "to_win": results.sets_to_win(match),
+        "decided": sets.is_decided(match),
+        "current": current,
+        "leader": leader,
+        "past": [line for line in lines if not line.is_open],
+        "undo": sets.describe_last(match) if match.status == Match.Status.LIVE else "",
+        # One key per rendered tile: a double tap on +1 counts once.
+        "keys": {"home": uuid.uuid4(), "away": uuid.uuid4()},
+        "sides": [(match.home_team, "home"), (match.away_team, "away")],
+    }
 
 
 def _open_panel(request, match, columns, by_events: bool, show_tiebreak: bool) -> str:
@@ -303,7 +336,9 @@ def _open_panel(request, match, columns, by_events: bool, show_tiebreak: bool) -
     wanted = request.GET.get("open", "")
     shown = set()
     if match.status == Match.Status.LIVE:
-        if not by_events:
+        if match.event.sport.uses_sets:
+            shown.add(SET_END_PANEL)
+        elif not by_events:
             shown.add(SCORE_PANEL.format(field="score"))
         if show_tiebreak:
             shown.add(SCORE_PANEL.format(field="tiebreak"))
@@ -333,6 +368,7 @@ def match_score(request, pk):
     by_events = results.scores_by_events(match.event.sport)
     show_tiebreak = decider in results.SCORED_DECIDERS and results.needs_decider(match)
     columns = _event_columns(match) if by_events else None
+    uses_sets = match.event.sport.uses_sets
     return render(
         request,
         "console/match_score.html",
@@ -340,7 +376,8 @@ def match_score(request, pk):
             "match": match,
             "event": match.event,
             "sport": match.event.sport,
-            "manual_score": not by_events,
+            "manual_score": not by_events and not uses_sets,
+            "sets": _set_context(match) if uses_sets else None,
             "score_changes": _score_changes(match, "score"),
             "tiebreak_changes": _score_changes(match, "tiebreak"),
             "open_panel": _open_panel(request, match, columns, by_events, show_tiebreak),
@@ -407,6 +444,69 @@ def match_adjust(request, pk):
     except ValidationError as exc:
         messages.error(request, " ".join(exc.messages))
         return _back_to_match(match, SCORE_PANEL.format(field=field))
+    return _back_to_match(match)
+
+
+@login_required
+@require_POST
+def set_point(request, pk):
+    """BR-50: one tap, one point. No message: the new score is the feedback."""
+    match = _match_or_404(request, pk)
+    team = _picked_team_named(request, match, "team")
+    try:
+        point = sets.add_point(
+            actor=request.user,
+            match=match,
+            team=team,
+            request_key=_uuid_or_none(request.POST.get("request_key", "")),
+        )
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+    else:
+        if point.already_recorded:
+            messages.info(request, "Already counted: that tap was sent twice.")
+    return _back_to_match(match)
+
+
+@login_required
+@require_POST
+def set_end(request, pk):
+    """BR-50/51: close the set; on points its winner follows from them."""
+    match = _match_or_404(request, pk)
+    winner = _picked_team(request, match)
+    try:
+        ended = sets.end_set(actor=request.user, match=match, winner=winner)
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+        return _back_to_match(match, SET_END_PANEL)
+    messages.success(request, f"Set {ended.number} to {ended.winner.label}.")
+    return _back_to_match(match)
+
+
+@login_required
+@require_POST
+def set_undo(request, pk):
+    """BR-31: remove the newest point, or reopen the last set."""
+    match = _match_or_404(request, pk)
+    try:
+        removed = sets.undo_last(actor=request.user, match=match)
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+    else:
+        messages.success(request, f"Removed: {removed}.")
+    return _back_to_match(match)
+
+
+@login_required
+@require_POST
+def match_reopen(request, pk):
+    """BR-52: a finished set match goes back to live to be corrected set by set."""
+    match = _match_or_404(request, pk)
+    _run_or_message(
+        request,
+        lambda: sets.reopen(actor=request.user, match=match),
+        "Reopened: correct the sets with Undo and the point buttons, then finish it again.",
+    )
     return _back_to_match(match)
 
 

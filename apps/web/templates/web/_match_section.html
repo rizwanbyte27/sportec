@@ -24,6 +24,14 @@
       <p><a href="{{ match.away_team.get_absolute_url }}" class="text-text no-underline"><span class="dept text-base">{{ match.away_team.label }}</span><span class="mt-2 block text-sm text-muted">{{ match.away_team.department.name }}</span></a></p>
     </div>
     {% if match.result_type == "PLAYED" %}<p class="mt-2 text-center text-sm text-muted">{{ match.event.sport.score_label }}</p>{% endif %}
+    {% if set_lines and match.result_type == "PLAYED" %}
+    {# P5-19: each set's points (or each pull's winner); the one being played is marked. #}
+    <ol class="mt-3 flex flex-wrap justify-center gap-2 text-sm" aria-label="Sets">
+      {% for line in set_lines %}{% if line.home or line.away or not line.is_open %}
+      <li class="badge {% if line.is_open %}bg-error-cont text-on-error-cont{% else %}bg-surface-2{% endif %}">{% if match.event.sport.scoring == "SETS" %}Pull {{ line.number }}: {% if line.winner_id == match.home_team_id %}{{ match.home_team.label }}{% else %}{{ match.away_team.label }}{% endif %}{% else %}Set {{ line.number }} <span class="num">{{ line.home }}–{{ line.away }}</span>{% if line.is_open %} · now{% endif %}{% endif %}</li>
+      {% endif %}{% endfor %}
+    </ol>
+    {% endif %}
     {% if result %}<p class="mt-4 text-center text-lg font-semibold">{{ result }}</p>{% endif %}
   </section>
 

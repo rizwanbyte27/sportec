@@ -26,7 +26,7 @@ from django.db.models import Q
 from apps.accounts.permissions import require_event_permission
 from apps.meet.models import Sport, StatType, Team
 
-from .models import DecidedBy, Match, ResultType, Stage, Status
+from .models import DecidedBy, Match, MatchSet, ResultType, SetPoint, Stage, Status
 from .services import check_knockouts_still_qualify
 
 # BR-07, BR-29: how each sport settles a level match that needs a winner.
@@ -51,6 +51,15 @@ SCORE_FIELDS = ("score", "tiebreak")
 def scores_by_events(sport: Sport) -> bool:
     """BR-20: does this sport's score come from player events?"""
     return sport.stat_types.exclude(effect_field=StatType.EffectField.NONE).exists()
+
+
+def best_of(match: Match) -> int:
+    """A set match's best-of: its own copy (BR-34), else its event's (a match started earlier)."""
+    return match.best_of or match.event.best_of or 3
+
+
+def sets_to_win(match: Match) -> int:
+    return (best_of(match) + 1) // 2
 
 
 def decider_for(match: Match) -> str | None:
@@ -96,11 +105,20 @@ def start_match(*, actor, match: Match) -> Match:
     _require_status(match, Status.SCHEDULED, "started")
     if not match.event.is_active:
         raise ValidationError(f"{match.event} is not being held this year.")
+    sport = match.event.sport
+    if sport.uses_sets:  # P5-19, BR-34: the match keeps the best-of it started with
+        if match.event.best_of is None:
+            raise ValidationError(
+                f"{match.event} has no number of sets yet: a College Admin sets it in the admin."
+            )
+        match.best_of = match.event.best_of
     match.status = Status.LIVE
-    if match.event.sport.uses_wickets:
+    if sport.uses_wickets:
         match.home_wickets = match.away_wickets = 0
     match.updated_by = actor
     match.save()
+    if sport.uses_sets:
+        MatchSet.objects.create(match=match, number=1)
     return match
 
 
@@ -114,6 +132,10 @@ def undo_start(*, actor, match: Match) -> Match:
         raise ValidationError(f"{match} already has a score, so it stays live.")
     if match.events.exists():  # e.g. a save or a tackle at 0-0 (P5-11)
         raise ValidationError(f"{match} already has player events, so it stays live.")
+    if SetPoint.objects.filter(match_set__match=match).exists():  # P5-19
+        raise ValidationError(f"{match} already has points, so it stays live.")
+    match.sets.all().delete()  # only the empty first set is left: it is started again
+    match.best_of = None
     match.status = Status.SCHEDULED
     match.home_wickets = match.away_wickets = None
     match.updated_by = actor
@@ -132,6 +154,8 @@ def adjust_score(*, actor, match: Match, side: str, field: str, delta: int) -> M
 
     if field == "score" and scores_by_events(sport):
         raise ValidationError(f"{sport} {sport.score_label.lower()} are recorded as player events.")
+    if field == "score" and sport.uses_sets:  # P5-19: sets are won with End set
+        raise ValidationError(f"{sport} sets are won with points and End set.")
     if field == "tiebreak":
         decider = decider_for(match)
         if decider not in SCORED_DECIDERS or not needs_decider(match):
@@ -207,6 +231,14 @@ def _refuse_if_winner_plays_on(match: Match, old_winner: Team | None) -> None:
 def finish_match(*, actor, match: Match, winner: Team | None = None) -> Match:
     match = _locked(match, actor)
     _require_status(match, Status.LIVE, "finished")
+    if match.event.sport.uses_sets:  # BR-51: only once a side has won enough sets
+        needed = sets_to_win(match)
+        if max(match.home_score, match.away_score) != needed:
+            raise ValidationError(
+                f"{match} is {match.home_score}–{match.away_score} in sets: "
+                f"a best of {best_of(match)} needs {needed} won."
+            )
+        match.sets.filter(winner__isnull=True, points__isnull=True).delete()
     _settle(match, winner)
     match.status = Status.COMPLETED
     match.updated_by = actor
@@ -228,6 +260,7 @@ def record_walkover(*, actor, match: Match, winner: Team, result_type: str) -> M
     match.winner = winner
     match.decided_by = DecidedBy.NONE
     match.home_score = match.away_score = 0
+    match.sets.all().delete()  # BR-53: a walkover has no sets
     match.home_wickets = match.away_wickets = None
     match.home_tiebreak = match.away_tiebreak = None
     _refuse_if_winner_plays_on(match, old_winner)
@@ -255,6 +288,19 @@ def correct_result(
     if match.result_type != ResultType.PLAYED:
         raise ValidationError(f"{match} was a {match.get_result_type_display().lower()}.")
     sport = match.event.sport
+    if sport.uses_sets:
+        if match.sets.exists():  # BR-52: recorded sets are corrected by reopening the match
+            raise ValidationError(
+                f"{sport} results are corrected with Reopen to correct, set by set."
+            )
+        # A set match finished before P5-19 has no set records: its typed score is
+        # corrected here, and must still be a finished best-of (BR-51).
+        needed = sets_to_win(match)
+        if max(home_score, away_score) != needed or min(home_score, away_score) >= needed:
+            raise ValidationError(
+                f"A best of {best_of(match)} ends when one side has {needed} sets "
+                f"and the other fewer."
+            )
     if scores_by_events(sport) and (home_score, away_score) != (
         match.home_score,
         match.away_score,

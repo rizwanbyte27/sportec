@@ -22,7 +22,9 @@
       <p class="num mt-2 text-6xl font-extrabold">{{ match.away_score }}{% if match.away_wickets is not None %}<span class="text-3xl text-muted">/{{ match.away_wickets }}</span>{% endif %}</p>
     </div>
   </div>
-  <p class="mt-3 text-center text-sm text-muted">{{ sport.score_label }}{% if match.status == "LIVE" and not manual_score %} · recorded as player events{% endif %}</p>
+  <p class="mt-3 text-center text-sm text-muted">{{ sport.score_label }}{% if match.status == "LIVE" and event_columns %} · recorded as player events{% endif %}</p>
+  {% if sets and match.status == "LIVE" %}{% include "console/_sets.html" %}
+  {% elif sets and sets.past %}<p class="mt-3 text-center text-sm text-muted">{% for line in sets.past %}{% if sets.on_points %}<span class="num">{{ line.home }}–{{ line.away }}</span>{% else %}{% if line.winner_id == match.home_team_id %}{{ match.home_team.label }}{% else %}{{ match.away_team.label }}{% endif %}{% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
   {% if match.status == "LIVE" and manual_score %}{% with field="score" changes=score_changes title="Change the score" %}{% include "console/_score_panel.html" %}{% endwith %}{% endif %}
   {% if match.status == "LIVE" %}{% include "console/_undo.html" %}{% endif %}
 
@@ -67,6 +69,8 @@
   {% csrf_token %}
   <button type="submit" class="btn-primary h-14 w-full text-lg">Start match</button>
 </form>
+{% elif match.status == "LIVE" and sets and not sets.decided %}
+{# A set match is finished only once it is decided (BR-51): the set controls above lead there. #}
 {% elif match.status == "LIVE" %}
 <form method="post" action="{% url 'console:match_finish' match.pk %}" class="card mt-4 grid gap-3 p-4 sm:p-6" onsubmit="return confirm('Finish {{ match.home_team.label|escapejs }} v {{ match.away_team.label|escapejs }} at {{ match.home_score }}–{{ match.away_score }}?');">
   {% csrf_token %}
@@ -81,6 +85,15 @@
   {% endif %}
   <button type="submit" class="btn-primary h-14 w-full text-lg">Finish match</button>
 </form>
+{% elif match.result_type == "PLAYED" and sets and sets.past %}{# a set match finished before P5-19 has no sets: the form below #}
+<details class="card mt-4 p-4">
+  <summary class="min-h-11 cursor-pointer content-center font-medium">Reopen to correct</summary>
+  <form method="post" action="{% url 'console:match_reopen' match.pk %}" class="mt-2 grid gap-2" onsubmit="return confirm('Reopen this match? It goes back to live until you finish it again.');">
+    {% csrf_token %}
+    <p class="text-sm text-muted">The match goes back to live: fix its sets with Undo and the point buttons, then finish it again. Until then it doesn't count in tables.</p>
+    <button type="submit" class="btn-ghost">Reopen the match</button>
+  </form>
+</details>
 {% elif match.result_type == "PLAYED" %}
 <a href="{% url 'console:match_result' match.pk %}" class="btn-ghost mt-4 w-full">Correct the result</a>
 {% endif %}

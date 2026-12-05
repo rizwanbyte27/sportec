@@ -109,7 +109,9 @@ def test_cricket_wicket_sits_under_the_batting_side(admin_client, college_admin)
 
 
 def test_manual_sports_change_the_score_through_a_panel(admin_client, college_admin):
-    match = live(college_admin, "volleyball")
+    match = live(
+        college_admin, "chess"
+    )  # P5-19: set sports have their own controls; chess keeps the panel
 
     response = score_page(admin_client, match)
 
@@ -136,7 +138,7 @@ def test_nothing_is_saved_without_update_score(admin_client, college_admin):
     # BR-30: every form that writes has exactly one submit button, Update score,
     # and no player is picked in advance, so opening a panel or tapping a player
     # changes nothing on its own.
-    for sport in ("football", "kabaddi", "cricket", "volleyball"):
+    for sport in ("football", "kabaddi", "cricket", "chess"):
         html = score_page(admin_client, live(college_admin, sport)).content.decode()
         forms = writing_forms(html)
 
@@ -194,7 +196,9 @@ def test_the_undo_button_sits_in_the_scoreboard(admin_client, college_admin):
 
 
 def test_a_manual_score_changes_only_on_update(admin_client, college_admin):
-    match = live(college_admin, "volleyball")
+    match = live(
+        college_admin, "chess"
+    )  # P5-19: set sports have their own controls; chess keeps the panel
     url = reverse("console:match_adjust", args=[match.pk])
 
     admin_client.post(url, {"field": "score", "change": "home:1"})

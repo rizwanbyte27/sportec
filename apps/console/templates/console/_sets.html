@@ -1,0 +1,58 @@
+{# P5-19: a set sport while live (BR-50/51). Needs match, event, sets (views_competition._set_context), open_panel. #}
+{# Inside the scoreboard card, so after each tap the point buttons are still on screen. #}
+{% if sets.past %}
+<p class="mt-3 text-center text-sm text-muted">{% for line in sets.past %}{% if sets.on_points %}<span class="num">{{ line.home }}–{{ line.away }}</span>{% else %}{% if line.winner_id == match.home_team_id %}{{ match.home_team.label }}{% else %}{{ match.away_team.label }}{% endif %}{% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+{% endif %}
+
+{% if sets.decided %}
+<p class="mt-4 rounded-lg bg-success-cont p-3 text-center font-semibold text-on-success-cont">{% if match.home_score > match.away_score %}{{ match.home_team.label }}{% else %}{{ match.away_team.label }}{% endif %} has won {{ sets.to_win }} {% if sets.on_points %}sets{% else %}pulls{% endif %}: finish the match below.</p>
+{% elif sets.current %}
+<div class="mt-4 rounded-xl bg-surface-2 p-3 text-center">
+  <p class="text-sm font-medium">{% if sets.on_points %}Set{% else %}Pull{% endif %} {{ sets.current.number }}{% if sets.on_points and event.set_target %} · to {{ event.set_target }}{% endif %} · best of {{ sets.best_of }}</p>
+  {% if sets.on_points %}<p class="num mt-1 text-4xl font-extrabold">{{ sets.current.home }}<span class="text-muted" aria-hidden="true"> – </span><span class="sr-only"> to </span>{{ sets.current.away }}</p>{% endif %}
+</div>
+
+{% if sets.on_points %}
+{# BR-30's one exception: a rally point is one tap, with Undo right below. #}
+<div class="mt-3 grid grid-cols-2 gap-3">
+  {% for team, side in sets.sides %}
+  <form method="post" action="{% url 'console:set_point' match.pk %}">
+    {% csrf_token %}<input type="hidden" name="team" value="{{ team.pk }}"><input type="hidden" name="request_key" value="{% if side == 'home' %}{{ sets.keys.home }}{% else %}{{ sets.keys.away }}{% endif %}">
+    <button type="submit" class="btn-primary h-20 w-full text-2xl" aria-label="+1 point to {{ team.label }}">+1 <span class="block text-sm font-semibold">{{ team.label }}</span></button>
+  </form>
+  {% endfor %}
+</div>
+{% endif %}
+
+<details id="set-end" name="panels" class="group/panel mt-3 scroll-mt-24" {% if open_panel == "set-end" %}open{% endif %}>
+  <summary class="btn-ghost h-14 w-full list-none text-lg group-open/panel:ring-4 group-open/panel:ring-accent [&::-webkit-details-marker]:hidden">End {% if sets.on_points %}set{% else %}pull{% endif %} {{ sets.current.number }}</summary>
+  <form method="post" action="{% url 'console:set_end' match.pk %}" class="card mt-2 grid gap-3 p-3">
+    {% csrf_token %}
+    {% if open_panel == "set-end" %}{% for message in messages %}<p role="alert" class="rounded-lg bg-error-cont p-2 text-sm text-on-error-cont">{{ message }}</p>{% endfor %}{% endif %}
+    {% if sets.on_points %}
+      {% if sets.leader %}
+      <p class="text-center font-medium">{{ sets.leader.label }} wins set {{ sets.current.number }}, <span class="num">{{ sets.current.home }}–{{ sets.current.away }}</span>.</p>
+      {% else %}
+      <p class="text-center text-sm text-muted">Level at <span class="num">{{ sets.current.home }}–{{ sets.current.away }}</span>: a set can't end level.</p>
+      {% endif %}
+    {% else %}
+    <fieldset>
+      <legend class="text-sm font-medium">Who won pull {{ sets.current.number }}?</legend>
+      <div class="mt-1 grid grid-cols-2 gap-2">
+        {% for team, side in sets.sides %}
+        <label class="btn-ghost h-12 has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:text-on-primary has-[:focus-visible]:ring-2"><input type="radio" name="winner" value="{{ team.pk }}" class="sr-only" required>{{ team.label }}</label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    {% endif %}
+    <button type="submit" class="btn-primary h-14 w-full text-lg" {% if sets.on_points and not sets.leader %}disabled{% endif %}>Update score</button>
+  </form>
+</details>
+{% endif %}
+
+{% if sets.undo %}
+<form method="post" action="{% url 'console:set_undo' match.pk %}" class="mt-4">
+  {% csrf_token %}
+  <button type="submit" class="btn-ghost min-h-12 w-full text-left leading-tight">↶ Undo: {{ sets.undo }}</button>
+</form>
+{% endif %}

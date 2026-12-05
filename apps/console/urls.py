@@ -40,6 +40,11 @@ urlpatterns = [
     path("matches/<int:pk>/finish/", views_competition.match_finish, name="match_finish"),
     path("matches/<int:pk>/walkover/", views_competition.match_walkover, name="match_walkover"),
     path("matches/<int:pk>/result/", views_competition.match_result, name="match_result"),
+    # Set sports (P5-19)
+    path("matches/<int:pk>/sets/point/", views_competition.set_point, name="set_point"),
+    path("matches/<int:pk>/sets/end/", views_competition.set_end, name="set_end"),
+    path("matches/<int:pk>/sets/undo/", views_competition.set_undo, name="set_undo"),
+    path("matches/<int:pk>/reopen/", views_competition.match_reopen, name="match_reopen"),
     path("matches/<int:pk>/events/", views_competition.event_record, name="event_record"),
     path("player-events/<int:pk>/undo/", views_competition.event_undo, name="event_undo"),
 ]

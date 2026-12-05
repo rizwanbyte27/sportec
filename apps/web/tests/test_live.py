@@ -254,9 +254,17 @@ def test_a_poll_costs_two_queries_however_many_matches(
 ):
     live_match(college_admin, "football")
     live_match(college_admin, "kabaddi")
-    live_match(college_admin, "volleyball")
 
     with django_assert_num_queries(2):  # newest change + the live matches
+        client.get(FRAGMENT)
+
+    # P5-19: a live set match adds one query (every open set's points), the same
+    # one for any number of set matches.
+    live_match(college_admin, "volleyball")
+    with django_assert_num_queries(3):
+        client.get(FRAGMENT)
+    live_match(college_admin, "tug-of-war")
+    with django_assert_num_queries(3):
         client.get(FRAGMENT)
 
 

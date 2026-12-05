@@ -163,7 +163,7 @@ One branded portal for the whole meet: **every sport, both genders, groups → k
 | BR-49 | A batter's runs are the sum of their Runs entries; replaces BR-23. *(P5-21)* |
 | BR-50 | **Set points:** points are single taps; **End set** gives the set to the side with more points and refuses a level set; the target (e.g. 15) is a hint only. Tug of war records only who won each pull. *(P5-19)* |
 | BR-51 | Once a side has (N + 1) / 2 sets, no new set starts and Finish is offered; Finish is refused before (BR-07). N is odd: 1, 3, 5 or 7. *(P5-19)* |
-| BR-52 | A completed set match is corrected set by set; the winner must still have exactly (N + 1) / 2 sets with no set after the deciding one, and the result is worked out again. *(P5-19)* |
+| BR-52 | A completed set match is corrected by **Reopen to correct**: it goes back to live (refused if its winner already plays in a later round, or if a knockout already drawn depends on its group), is fixed with Undo, points and End set, and is finished again, so the winner still has exactly (N + 1) / 2 sets. The typed result form is refused for set sports, except a match finished before P5-19, which has no set records. While a match is reopened it doesn't count: its table result, and for a final its medals, championship points and roster lock (BR-16), come back when it is finished again. *(P5-19)* |
 | BR-53 | A completed match is corrected with the same panels (FR-33) and settled again; its squads can't change; a walkover has no events, squads, sets or innings. *(P5-18 onward)* |
 
 ### 7.5 Result formats (MVP)
