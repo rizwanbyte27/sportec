@@ -26,6 +26,7 @@ from django.db.models import Q
 from apps.accounts.permissions import require_event_permission
 from apps.meet.models import Sport, StatType, Team
 
+from . import squads
 from .models import DecidedBy, Match, MatchSet, ResultType, SetPoint, Stage, Status
 from .services import check_knockouts_still_qualify
 
@@ -112,6 +113,7 @@ def start_match(*, actor, match: Match) -> Match:
                 f"{match.event} has no number of sets yet: a College Admin sets it in the admin."
             )
         match.best_of = match.event.best_of
+    squads.ready_to_start(match)  # P5-20, BR-32: both squads picked
     match.status = Status.LIVE
     if sport.uses_wickets:
         match.home_wickets = match.away_wickets = 0
@@ -135,6 +137,7 @@ def undo_start(*, actor, match: Match) -> Match:
     if SetPoint.objects.filter(match_set__match=match).exists():  # P5-19
         raise ValidationError(f"{match} already has points, so it stays live.")
     match.sets.all().delete()  # only the empty first set is left: it is started again
+    squads.undo_auto_squads(match)  # singles/doubles: Start filled them; Start will again
     match.best_of = None
     match.status = Status.SCHEDULED
     match.home_wickets = match.away_wickets = None
@@ -261,6 +264,7 @@ def record_walkover(*, actor, match: Match, winner: Team, result_type: str) -> M
     match.decided_by = DecidedBy.NONE
     match.home_score = match.away_score = 0
     match.sets.all().delete()  # BR-53: a walkover has no sets
+    match.squad.all().delete()  # ... and no squads (review fix, P5-20)
     match.home_wickets = match.away_wickets = None
     match.home_tiebreak = match.away_tiebreak = None
     _refuse_if_winner_plays_on(match, old_winner)

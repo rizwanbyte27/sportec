@@ -10,6 +10,7 @@ from django.urls import reverse
 
 from apps.competition import events, results, services
 from apps.competition.models import Match
+from apps.competition.tests.helpers import live_without_squads, pick_squads
 from apps.meet import services as meet
 from apps.meet.models import Department, Event, StatType
 from apps.meet.tests.factories import PlayerFactory, department, event
@@ -40,7 +41,7 @@ def record(admin, match, code, team, player=None, **extra):
 
 def won_final(admin, sport="football"):
     """A finished final: COMP beat MECH 1-0, COMP's scorer on the roster."""
-    match = live_match(admin, sport)
+    match = live_without_squads(live_match(admin, sport, start=False))  # medals: the roster
     scorer = rostered(admin, match.home_team, "Rohan Verma")
     record(admin, match, "GOAL", match.home_team, scorer, minute=23)
     return results.finish_match(actor=admin, match=match), scorer
@@ -156,8 +157,9 @@ def test_match_page_shows_score_result_and_timeline(client, college_admin):
 
 
 def test_penalty_goal_and_shoot_out_read_correctly(client, college_admin):
-    match = live_match(college_admin)
-    scorer = rostered(college_admin, match.home_team, "Kunal Shah")
+    match = live_match(college_admin, start=False)
+    scorer = rostered(college_admin, match.home_team, "Kunal Shah")  # P5-20: before the squad
+    match = results.start_match(actor=college_admin, match=pick_squads(college_admin, match))
     record(college_admin, match, "PENALTY_GOAL", match.home_team, scorer, minute=67)
     record(college_admin, match, "GOAL", match.away_team)
     Match.objects.filter(pk=match.pk).update(home_tiebreak=4, away_tiebreak=3)
@@ -186,7 +188,8 @@ def test_a_walkover_and_a_draw_read_correctly(college_admin):
         actor=college_admin, event=league, stage="LEAGUE", home_team=comp, away_team=mech
     )
     draw = results.finish_match(
-        actor=college_admin, match=results.start_match(actor=college_admin, match=draw)
+        actor=college_admin,
+        match=results.start_match(actor=college_admin, match=pick_squads(college_admin, draw)),
     )
     assert result_line(draw) == "Draw"
 

@@ -21,8 +21,9 @@ There is no "edit": delete the event and record it again (PRD v1.9 decision).
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
-from apps.meet.models import Player, RosterEntry, StatType, Team
+from apps.meet.models import Player, StatType, Team
 
+from . import squads
 from .models import DecidedBy, Match, PlayerEvent, ResultType, Stage, Status
 from .results import _locked, _refuse_if_winner_plays_on, _settle, decider_for, needs_decider
 from .services import check_knockouts_still_qualify
@@ -184,12 +185,10 @@ def record_event(
         errors["player"] = f"{stat_type.label} is a team event: no player."
     elif rule == StatType.PlayerRule.REQUIRED and player is None:
         errors["player"] = f"Pick the player for the {stat_type.label.lower()}."
-    elif (
-        player is not None
-        and "team" not in errors
-        and not RosterEntry.objects.filter(team=team, player=player).exists()
-    ):
-        errors["player"] = f"{player.full_name} is not on {team.label}'s roster."  # BR-19
+    elif player is not None and "team" not in errors and not squads.may_play(match, team, player):
+        # BR-32 (was BR-19): the match's squad; the roster for a match from before P5-20.
+        where = "squad for this match" if squads.has_squad(match) else "roster"
+        errors["player"] = f"{player.full_name} is not in {team.label}'s {where}."
 
     if not stat_type.value_min <= value <= stat_type.value_max:
         errors["value"] = (

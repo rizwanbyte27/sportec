@@ -14,7 +14,7 @@ from django.conf import settings
 from django.db import models
 from django.db.models import F, Q
 
-from apps.meet.models import BEST_OF_CHOICES, Event, Player, StatType, Team
+from apps.meet.models import BEST_OF_CHOICES, Event, Player, RosterEntry, StatType, Team
 
 
 class Group(models.Model):
@@ -361,3 +361,29 @@ class SetPoint(models.Model):
 
     def __str__(self) -> str:
         return f"Point to {self.team.label} – set {self.match_set.number}"
+
+
+class SquadMember(models.Model):
+    """
+    A roster player picked for one match (P5-20, BR-32): a starter or on the bench.
+    Pointing at the roster entry, not the player, means the database itself knows
+    the player is on that team, and PROTECT stops a roster removal while the player
+    is in a squad (BR-35). The team is `roster_entry.team`.
+    """
+
+    match = models.ForeignKey(Match, on_delete=models.CASCADE, related_name="squad")
+    roster_entry = models.ForeignKey(
+        RosterEntry, on_delete=models.PROTECT, related_name="squad_places"
+    )
+    is_starter = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["match", "roster_entry"], name="competition_squad_once_per_match"
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.roster_entry.player.full_name} in the squad for {self.match}"

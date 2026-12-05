@@ -6,6 +6,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from apps.accounts.models import EventAssignment
 from apps.competition import results, services
 from apps.competition.models import Match
+from apps.competition.tests.helpers import pick_squads
 from apps.meet import services as meet_services
 from apps.meet.tests.factories import department, event
 
@@ -24,9 +25,10 @@ def new_match(admin, sport, stage=Stage.FINAL, gender="M"):
     if stage == Stage.GROUP:
         group = services.create_group(actor=admin, event=ev, name="A")
         services.set_group_entries(actor=admin, group=group, teams=[home, away])
-    return services.create_match(
+    match = services.create_match(
         actor=admin, event=ev, stage=stage, group=group, home_team=home, away_team=away
     )
+    return pick_squads(admin, match)  # P5-20: a team match needs its squads to start
 
 
 def live(admin, sport, stage=Stage.FINAL, gender="M", score=None, tiebreak=None):

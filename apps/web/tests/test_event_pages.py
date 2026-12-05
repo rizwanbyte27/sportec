@@ -11,6 +11,7 @@ from django.urls import reverse
 
 from apps.competition import results, services
 from apps.competition.models import Match
+from apps.competition.tests.helpers import live_without_squads
 from apps.meet import services as meet
 from apps.meet.models import Event, Gender
 from apps.meet.tests.factories import PlayerFactory, department, event
@@ -33,7 +34,7 @@ def play(admin, ev, home, away, score, stage=Stage.GROUP, group=None, finish=Tru
     match = services.create_match(
         actor=admin, event=ev, stage=stage, group=group, home_team=home, away_team=away
     )
-    match = results.start_match(actor=admin, match=match)
+    match = live_without_squads(match)  # tables and medals: the roster counts
     Match.objects.filter(pk=match.pk).update(home_score=score[0], away_score=score[1])
     match = Match.objects.get(pk=match.pk)
     return results.finish_match(actor=admin, match=match) if finish else match

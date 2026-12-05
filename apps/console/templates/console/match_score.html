@@ -63,6 +63,8 @@
 </details>
 {% endif %}
 
+{% if squad_forms %}{% include "console/_squads.html" %}{% endif %}
+
 {# ── The one main action for this state ── #}
 {% if match.status == "SCHEDULED" %}
 <form method="post" action="{% url 'console:match_start' match.pk %}" class="mt-4">

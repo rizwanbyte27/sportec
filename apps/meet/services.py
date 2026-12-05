@@ -142,7 +142,14 @@ def remove_player(*, actor, entry: RosterEntry, reason: str = "") -> None:
     """Take a player off a roster; once the event is completed, see add_player (BR-16)."""
     require_event_permission(actor, entry.event)
     reason = _override_reason(actor, entry.event, reason)
-    entry.delete()
+    try:
+        entry.delete()
+    except ProtectedError as exc:  # BR-35: in a match's squad (competition, PROTECT)
+        place = next(iter(exc.protected_objects))
+        raise ValidationError(
+            f"{entry.player.full_name} is in the squad for {place.match}: "
+            "take them out of that squad first."
+        ) from exc
     if reason:
         RosterOverride.objects.create(
             team=entry.team,
