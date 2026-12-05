@@ -60,12 +60,14 @@ def test_buttons_are_post_only(admin_client, action):
 
 
 def test_start_score_and_finish_a_match(admin_client, college_admin):
+    # P5-19: a best-of-3 volleyball match played through the set buttons.
     match = new_match(college_admin, "volleyball")
+    home, away = match.home_team_id, match.away_team_id
 
     admin_client.post(url(match, "start"))
-    for _ in range(2):
-        admin_client.post(url(match, "adjust"), {"side": "home", "field": "score", "delta": 1})
-    admin_client.post(url(match, "adjust"), {"side": "away", "field": "score", "delta": 1})
+    for winner in (home, away, home):  # sets: COMP, MECH, COMP
+        admin_client.post(url(match, "sets/point"), {"team": winner})
+        admin_client.post(url(match, "sets/end"))
     response = admin_client.post(url(match, "finish"), follow=True)
 
     match.refresh_from_db()
@@ -86,7 +88,9 @@ def test_refused_tap_shows_the_reason(admin_client, college_admin):
 
 
 def test_score_screen_shows_controls_for_the_state(admin_client, college_admin):
-    scheduled = new_match(college_admin, "volleyball")
+    scheduled = new_match(
+        college_admin, "chess"
+    )  # P5-19: set sports have their own controls; chess keeps the panel
     page = admin_client.get(url(scheduled, "score")).content.decode()
     assert "Start match" in page and SCORE_BUTTON not in page
 
@@ -141,14 +145,14 @@ def test_walkover_needs_a_team(admin_client, college_admin):
 
 def test_correct_a_manual_result(admin_client, college_admin):
     match = results.finish_match(
-        actor=college_admin, match=live(college_admin, "volleyball", score=(2, 1))
-    )
+        actor=college_admin, match=live(college_admin, "chess", score=(1, 0))
+    )  # P5-19: set sports are corrected by reopening; chess keeps the form
 
-    response = admin_client.post(url(match, "result"), {"home_score": 0, "away_score": 2})
+    response = admin_client.post(url(match, "result"), {"home_score": 0, "away_score": 1})
 
     match.refresh_from_db()
     assert response.status_code == 302
-    assert (match.away_score, match.winner) == (2, match.away_team)
+    assert (match.away_score, match.winner) == (1, match.away_team)
 
 
 def test_event_scored_result_keeps_its_score(admin_client, college_admin):

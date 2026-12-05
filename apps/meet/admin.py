@@ -50,6 +50,8 @@ class SportAdmin(admin.ModelAdmin):
     )
     ordering = ("display_order",)
     inlines = [StatTypeInline]
+    # P5-19: the live scoring screens depend on how a sport is scored.
+    readonly_fields = ("scoring",)
     # The sport list is fixed by the PRD and seeded; it is edited, never added or deleted here.
 
     def has_add_permission(self, request):
@@ -69,6 +71,8 @@ class EventAdmin(admin.ModelAdmin):
         "squad_max",
         "max_entries_per_department",
         "qualifiers_per_group",
+        "best_of",
+        "set_target",
         "is_active",
     )
     list_filter = ("gender", "entry_kind", "format", "is_active", "sport")
@@ -78,6 +82,8 @@ class EventAdmin(admin.ModelAdmin):
         "squad_max",
         "max_entries_per_department",
         "qualifiers_per_group",
+        "best_of",
+        "set_target",
         "is_active",
     )
     # What an event *is*: changing these would make it a different event under the same

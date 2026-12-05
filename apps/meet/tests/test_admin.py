@@ -27,7 +27,10 @@ def test_an_events_identity_cannot_be_edited(client, head):
     assert not {"sport", "gender", "discipline", "entry_kind"} & set(form.fields)
     assert "is_active" in form.fields  # the settings an admin does change stay editable
 
-    data = {name: form.initial.get(name) for name in form.fields}
+    # An empty field is posted as "", as a browser does (P5-19 added nullable settings).
+    data = {
+        name: "" if form.initial.get(name) is None else form.initial[name] for name in form.fields
+    }
     client.post(url, {**data, "discipline": "Mixed Doubles", "is_active": "on"})
     doubles.refresh_from_db()
     assert doubles.discipline == "Doubles"

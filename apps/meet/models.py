@@ -10,6 +10,7 @@ if application code has a bug.
 """
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
 from django.db import models
 from django.db.models import F, Q
@@ -29,8 +30,23 @@ class Category(models.TextChoices):
     INDOOR = "INDOOR", "Indoor"
 
 
+class Scoring(models.TextChoices):
+    """How a sport's live score is kept (P5-19): decides which match screen it gets."""
+
+    EVENTS = "EVENTS", "Player events (goals, points, runs)"
+    SET_POINTS = "SET_POINTS", "Sets, won on points"
+    SETS = "SETS", "Sets, each won outright (no points)"
+    RESULT = "RESULT", "Result only"
+
+
+SET_SCORING = (Scoring.SET_POINTS, Scoring.SETS)
+BEST_OF_CHOICES = (1, 3, 5, 7)  # odd, so a match can never end level (BR-51)
+
+
 class Sport(models.Model):
     """One of the 9 sports, with its group/league points rules (PRD BR-08)."""
+
+    Scoring = Scoring
 
     code = models.SlugField(max_length=20, unique=True, help_text="URL name, e.g. 'tug-of-war'.")
     name = models.CharField(max_length=40, unique=True)
@@ -41,6 +57,12 @@ class Sport(models.Model):
     draw_points = models.PositiveSmallIntegerField(default=0)
     loss_points = models.PositiveSmallIntegerField(default=0)
     uses_wickets = models.BooleanField(default=False)
+    scoring = models.CharField(
+        max_length=10,
+        choices=Scoring.choices,
+        default=Scoring.RESULT,
+        help_text="Seeded and read-only: the live scoring screens depend on it.",
+    )
     display_order = models.PositiveSmallIntegerField(default=0)
 
     class Meta:
@@ -59,6 +81,9 @@ class Sport(models.Model):
                 condition=Q(win_points__gte=F("draw_points"), draw_points__gte=F("loss_points")),
                 name="meet_sport_points_ordered",
             ),
+            models.CheckConstraint(
+                condition=Q(scoring__in=Scoring.values), name="meet_sport_scoring_valid"
+            ),
         ]
 
     def __str__(self) -> str:
@@ -66,6 +91,10 @@ class Sport(models.Model):
 
     def get_absolute_url(self) -> str:
         return reverse("web:sport", args=[self.code])
+
+    @property
+    def uses_sets(self) -> bool:
+        return self.scoring in SET_SCORING
 
 
 # Choices live at module level: a model's inner `class Meta` can't see classes
@@ -194,6 +223,18 @@ class Event(models.Model):
     qualifiers_per_group = models.PositiveSmallIntegerField(
         default=2, help_text="Entries per group that reach the knockouts (PRD BR-11)."
     )
+    # P5-19, BR-34: copied into a match when it starts, so a change here only
+    # affects matches that haven't started.
+    best_of = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        help_text="Set sports only: the match is best of this many sets (1, 3, 5 or 7).",
+    )
+    set_target = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        help_text="Optional hint shown while a set is played, e.g. 15 (not enforced).",
+    )
 
     class Meta:
         ordering = ["sport__display_order", "discipline", "-gender"]  # Men before Women
@@ -208,6 +249,15 @@ class Event(models.Model):
             models.CheckConstraint(condition=Q(format__in=Format.values), name="meet_event_format"),
             models.CheckConstraint(
                 condition=Q(qualifiers_per_group__in=[1, 2]), name="meet_event_qualifiers"
+            ),
+            # BR-51: an odd number of sets, so a match can never end level.
+            models.CheckConstraint(
+                condition=Q(best_of__isnull=True) | Q(best_of__in=BEST_OF_CHOICES),
+                name="meet_event_best_of",
+            ),
+            models.CheckConstraint(
+                condition=Q(set_target__isnull=True) | Q(set_target__gte=1, set_target__lte=99),
+                name="meet_event_set_target",
             ),
             # Squad size must match what an entry is: 1 player, 2 players, or a team.
             models.CheckConstraint(
@@ -234,6 +284,24 @@ class Event(models.Model):
         if self.discipline:
             return reverse("web:event_discipline", args=[*parts, self.discipline.lower()])
         return reverse("web:event", args=parts)
+
+    def clean(self):
+        """
+        Which sport a setting belongs to needs the Sport row, which a CHECK can't
+        read; the Django admin runs this for every save (P7-02 gap).
+        """
+        super().clean()
+        if self.sport_id is None:
+            return
+        errors = {}
+        if self.sport.uses_sets and self.best_of is None:
+            errors["best_of"] = f"{self.sport} needs the number of sets (1, 3, 5 or 7)."
+        if not self.sport.uses_sets and self.best_of is not None:
+            errors["best_of"] = f"{self.sport} is not played in sets: leave this empty."
+        if self.set_target is not None and self.sport.scoring != Scoring.SET_POINTS:
+            errors["set_target"] = f"{self.sport} has no points within a set: leave this empty."
+        if errors:
+            raise ValidationError(errors)
 
     @property
     def short_name(self) -> str:

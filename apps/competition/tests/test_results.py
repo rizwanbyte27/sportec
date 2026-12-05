@@ -55,7 +55,9 @@ def test_start_makes_the_match_live(college_admin):
 
 
 def test_undo_start_only_while_nothing_is_scored(college_admin):
-    match = live(college_admin, "volleyball")
+    match = live(
+        college_admin, "chess"
+    )  # P5-19: set sports no longer take typed scores; chess still does
 
     assert results.undo_start(actor=college_admin, match=match).status == Status.SCHEDULED
 
@@ -69,7 +71,9 @@ def test_undo_start_only_while_nothing_is_scored(college_admin):
 
 
 def test_plus_and_minus_one(college_admin):
-    match = live(college_admin, "volleyball")
+    match = live(
+        college_admin, "chess"
+    )  # P5-19: set sports no longer take typed scores; chess still does
 
     results.adjust_score(actor=college_admin, match=match, side="away", field="score", delta=1)
     results.adjust_score(actor=college_admin, match=match, side="away", field="score", delta=1)
@@ -81,7 +85,9 @@ def test_plus_and_minus_one(college_admin):
 
 
 def test_score_never_goes_below_zero(college_admin):
-    match = live(college_admin, "volleyball")
+    match = live(
+        college_admin, "chess"
+    )  # P5-19: set sports no longer take typed scores; chess still does
 
     with pytest.raises(ValidationError, match="already 0"):
         results.adjust_score(actor=college_admin, match=match, side="home", field="score", delta=-1)
@@ -96,7 +102,9 @@ def test_event_scored_sports_refuse_manual_scores(college_admin, sport):
 
 
 def test_scoring_needs_a_live_match(college_admin):
-    match = new_match(college_admin, "volleyball")
+    match = new_match(
+        college_admin, "chess"
+    )  # P5-19: set sports no longer take typed scores; chess still does
 
     with pytest.raises(ValidationError, match="is scheduled, so it can't be scored"):
         results.adjust_score(actor=college_admin, match=match, side="home", field="score", delta=1)
@@ -159,7 +167,8 @@ def test_level_group_or_league_match_is_a_draw_where_allowed(college_admin, spor
 def test_best_of_three_sport_cannot_end_level(college_admin, sport, stage):
     match = live(college_admin, sport, stage, score=(1, 1))
 
-    with pytest.raises(ValidationError, match="can't end level"):
+    # P5-19: refused because nobody has won 2 sets yet (BR-51).
+    with pytest.raises(ValidationError, match="1–1 in sets: a best of 3 needs 2 won"):
         finish(college_admin, match)
     match.refresh_from_db()
     assert match.status == Status.LIVE
@@ -246,9 +255,10 @@ def test_walkover_needs_one_of_the_two_entries(college_admin):
 
 
 def test_correct_a_manual_score_changes_the_winner(college_admin):
-    match = finish(college_admin, live(college_admin, "volleyball", score=(2, 1)))
+    # P5-19: set sports are corrected by reopening (test_sets.py); chess keeps the form.
+    match = finish(college_admin, live(college_admin, "chess", score=(1, 0)))
 
-    match = results.correct_result(actor=college_admin, match=match, home_score=1, away_score=2)
+    match = results.correct_result(actor=college_admin, match=match, home_score=0, away_score=1)
 
     assert match.winner == match.away_team
 
@@ -261,11 +271,13 @@ def test_event_scored_sport_corrects_scores_through_events(college_admin):
 
 
 def test_correction_needs_a_completed_played_match(college_admin):
-    match = live(college_admin, "volleyball")
+    match = live(
+        college_admin, "chess"
+    )  # P5-19: set sports no longer take typed scores; chess still does
     with pytest.raises(ValidationError, match="is live, so it can't be corrected"):
         results.correct_result(actor=college_admin, match=match, home_score=1, away_score=0)
 
-    walkover = new_match(college_admin, "chess")
+    walkover = new_match(college_admin, "chess", Stage.SF)  # chess has one final
     walkover = results.record_walkover(
         actor=college_admin,
         match=walkover,
@@ -277,7 +289,9 @@ def test_correction_needs_a_completed_played_match(college_admin):
 
 
 def test_knockout_winner_already_in_the_next_round_cannot_change(college_admin):
-    semi = finish(college_admin, live(college_admin, "volleyball", Stage.SF, score=(2, 0)))
+    semi = finish(
+        college_admin, live(college_admin, "chess", Stage.SF, score=(1, 0))
+    )  # P5-19: set sports no longer take typed scores; chess still does
     other = meet_services.create_team(
         actor=college_admin, event=semi.event, department=department("IT")
     )
@@ -289,8 +303,8 @@ def test_knockout_winner_already_in_the_next_round_cannot_change(college_admin):
         away_team=other,
     )
 
-    with pytest.raises(ValidationError, match="COMP already plays in the Final"):
-        results.correct_result(actor=college_admin, match=semi, home_score=0, away_score=2)
+    with pytest.raises(ValidationError, match="COMP 1 already plays in the Final"):
+        results.correct_result(actor=college_admin, match=semi, home_score=0, away_score=1)
     # Fixing the score without changing the winner is fine.
     results.correct_result(actor=college_admin, match=semi, home_score=2, away_score=1)
 

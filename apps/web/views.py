@@ -36,6 +36,7 @@ from django.utils import timezone
 from django.utils.cache import patch_cache_control
 from django.utils.dateparse import parse_datetime
 
+from apps.competition import sets
 from apps.competition.models import Match
 from apps.meet.models import Event
 
@@ -67,7 +68,7 @@ def _event_filter(raw: str | None) -> Event | None:
 
 
 def _live_section(event: Event | None) -> dict:
-    """The live matches and the newest change: two queries, however many matches."""
+    """The live matches and the newest change: two queries (three if a set match is live)."""
     # Active events only: an inactive event's match page is a 404, so no card may link there.
     matches = Match.objects.filter(event__is_active=True)
     if event is not None:
@@ -85,8 +86,10 @@ def _live_section(event: Event | None) -> dict:
         )
         .order_by("event__sport__display_order", "event__gender", "pk")
     )
+    live = list(live)
+    sets.attach_current_sets(live)  # P5-19: the points of the set being played
     return {
-        "matches": list(live),
+        "matches": live,
         "newest": newest,
         "since": newest.isoformat() if newest else "",
         "filter_event": event,

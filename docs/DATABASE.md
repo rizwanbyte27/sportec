@@ -257,6 +257,7 @@ Every table has a surrogate `id BIGINT` primary key (Django default). Natural ke
 | category | CHECK in (`OUTDOOR`, `INDOOR`) |
 | win_points, draw_points, loss_points | NOT NULL, CHECK ≥ 0; CHECK (win ≥ draw ≥ loss) |
 | — | CHECK (allows_draw OR draw_points = 0) |
+| scoring | CHECK in (`EVENTS`, `SET_POINTS`, `SETS`, `RESULT`) (P5-19): which live screen the sport gets; seeded, read-only in the Django admin |
 
 Seeded by a **data migration** with the 9 sports and PRD BR-08 defaults; there is no "add sport" screen (the sport list is fixed by the PRD).
 
@@ -274,6 +275,8 @@ Seeded by a **data migration** with the 9 sports and PRD BR-08 defaults; there i
 | squad_min, squad_max | CHECK: SINGLES 1/1, DOUBLES 2/2, TEAM min ≥ 2 and max ≥ min (BR-24) |
 | max_entries_per_department | CHECK ≥ 1, and = 1 for TEAM events (BR-01) |
 | qualifiers_per_group | CHECK in (1, 2), default 2 |
+| best_of | nullable; CHECK NULL or in (1, 3, 5, 7) (P5-19, BR-51); required for set sports and empty for the others (`Event.clean`, which the Django admin runs); seeded 3 |
+| set_target | nullable; CHECK NULL or 1–99; a hint only ("to 15"), set sports with points |
 | — | **UNIQUE (sport_id, gender, discipline)** |
 
 Seeded by a data migration (18 rows, `is_active = true`) with rulebook squad sizes and formats; the College Admin can edit them or deactivate events not being held.
@@ -345,6 +348,7 @@ Display label is derived: `COMP` in team events, `COMP 2` when a department has 
 | — | CHECK ((stage = 'GROUP') = (group_id IS NOT NULL)) → group matches belong to a group, knockouts don't |
 | — | CHECK (status <> 'COMPLETED' OR stage = 'GROUP' OR winner_id IS NOT NULL) → BR-07 knockout needs a winner |
 | — | CHECK (winner_id IS NULL OR winner_id IN (home_team_id, away_team_id)) |
+| best_of | nullable; CHECK NULL or in (1, 3, 5, 7); the event's value **copied when a set match starts** (BR-34), so a later admin change doesn't touch it |
 
 Rules that span several rows (both teams in the same event and same group; draw allowed for this sport; winner consistent with the score) are enforced in `competition.services` — PostgreSQL `CHECK` constraints can only see one row.
 
@@ -379,6 +383,30 @@ Seeded by the same data migration as the sports (BR-18):
 | Kabaddi | RAID_POINT, BONUS_POINT, TACKLE_POINT | SCORE +1, own | optional | 1–4 (multiplier) |
 | Volleyball | SPIKE, ACE, BLOCK | none | required | 1 |
 | Throwball | POINT | none | required | 1 |
+
+### competition_matchset (P5-19)
+One set (game, board or pull) of a set sport's match.
+
+| Column | Constraints |
+|---|---|
+| match_id | FK → match, ON DELETE CASCADE |
+| number | CHECK 1–7; **UNIQUE (match_id, number)** |
+| winner_id | FK → team, nullable (while being played), ON DELETE PROTECT |
+| ended_at | nullable |
+| — | CHECK (winner_id IS NULL) = (ended_at IS NULL): a set has a winner exactly when it has ended |
+
+The match's `home_score` / `away_score` count the sets each side has won, moved in the same transaction as End set (`competition/sets.py`). A new set is opened only while nobody has won (best_of + 1) / 2 (BR-51).
+
+### competition_setpoint (P5-19)
+One rally point. A set's points are a count of these, so Undo deletes the newest.
+
+| Column | Constraints |
+|---|---|
+| match_set_id | FK → matchset, ON DELETE CASCADE |
+| team_id | FK → team, ON DELETE PROTECT (one of the match's two teams: service) |
+| request_key | UUID, nullable, UNIQUE: a double tap counts once |
+| created_by_id | FK → user, nullable, ON DELETE SET NULL |
+| — | INDEX (match_set_id, team_id): the per-team count |
 
 ### competition_playerevent
 | Column | Constraints |
@@ -471,15 +499,15 @@ One generic score pair covers most sports; nullable columns handle the exception
 | Sport | `home_score` / `away_score` mean | Extra columns |
 |---|---|---|
 | Football | Goals | `*_tiebreak` holds a penalty shoot-out (kabaddi: five raids each) |
-| Kabaddi, Throwball | Points | — |
-| Volleyball | Sets won | — |
+| Kabaddi | Points | — |
+| Volleyball, Throwball, Table Tennis, Carrom | **Sets won** (P5-19) | `competition_matchset` + `competition_setpoint` hold each set's points |
+| Tug of War | **Pulls won** (P5-19) | `competition_matchset` (a winner per pull, no points) |
 | Cricket | Runs | `*_wickets` |
-| Chess, Carrom, Tug of War | Points / games won (or 1–0 for a win) | — |
-| Table Tennis | Games won | — |
+| Chess | Points (1–0 for a win) | — |
 
 The `Sport.score_label` drives the UI wording ("Goals", "Sets", "Runs").
 
-**Known MVP limitations:** volleyball shows sets won live, not the points inside the current set; cricket doesn't store overs. Both can be added later as nullable columns without breaking existing data.
+**Known MVP limitation:** cricket doesn't store overs yet (P5-21). *(The set sports' points inside a set, once a limitation here, are stored since P5-19.)* Both can be added later as nullable columns without breaking existing data.
 
 ## 8. Migrations plan
 
@@ -491,6 +519,9 @@ The `Sport.score_label` drives the UI wording ("Goals", "Sets", "Runs").
 | 4 | `accounts.0002_eventassignment` — after `meet` exists | Schema |
 | 5 | `competition.0001_initial` — group, match | Schema |
 | 6 | `competition.0002_playerevent` — player events (stat types are in `meet.0001` / seeded in `meet.0002`) | Schema |
+| … | (later migrations are listed in each PR) | |
+| P5-19 | `meet.0007_sport_scoring_event_sets` — `Sport.scoring`, `Event.best_of` / `set_target`, then a data step: each sport's scoring and best of 3 for set sports | Schema + data |
+| P5-19 | `competition.0006_match_sets` — `Match.best_of`, `competition_matchset`, `competition_setpoint` | Schema |
 
 Rules: migrations are committed to Git, never edited after they're applied to a shared database, and run as an explicit deploy step (ADR 0008).
 

@@ -14,7 +14,7 @@ from django.conf import settings
 from django.db import models
 from django.db.models import F, Q
 
-from apps.meet.models import Event, Player, StatType, Team
+from apps.meet.models import BEST_OF_CHOICES, Event, Player, StatType, Team
 
 
 class Group(models.Model):
@@ -128,6 +128,8 @@ class Match(models.Model):
     winner = models.ForeignKey(
         Team, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
     )
+    # P5-19, BR-34: the event's best_of, copied when a set match starts.
+    best_of = models.PositiveSmallIntegerField(null=True, blank=True, editable=False)
 
     updated_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
@@ -187,6 +189,10 @@ class Match(models.Model):
                 condition=(Q(home_wickets__isnull=True) | Q(home_wickets__lte=10))
                 & (Q(away_wickets__isnull=True) | Q(away_wickets__lte=10)),
                 name="competition_match_wickets_range",
+            ),
+            models.CheckConstraint(
+                condition=Q(best_of__isnull=True) | Q(best_of__in=BEST_OF_CHOICES),
+                name="competition_match_best_of",
             ),
             # A decider score is recorded for both sides or neither.
             models.CheckConstraint(
@@ -292,3 +298,66 @@ class PlayerEvent(models.Model):
     def __str__(self) -> str:
         who = self.player.full_name if self.player else "not recorded"
         return f"{self.stat_type.label} – {who} ({self.team.label})"
+
+
+class MatchSet(models.Model):
+    """
+    One set (a game, a board, a pull) of a set sport's match (P5-19, BR-50/51).
+    `winner` is empty while it is being played. The match's home/away score is
+    the number of sets each side has won, moved in the same transaction as End set.
+    """
+
+    match = models.ForeignKey(Match, on_delete=models.CASCADE, related_name="sets")
+    number = models.PositiveSmallIntegerField()
+    winner = models.ForeignKey(
+        Team, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    ended_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["match", "number"]
+        constraints = [
+            models.UniqueConstraint(fields=["match", "number"], name="competition_set_number"),
+            models.CheckConstraint(
+                condition=Q(number__gte=1, number__lte=7), name="competition_set_number_range"
+            ),
+            # Only one set is being played at a time (review: the row lock already
+            # ensures it; the database guards it too).
+            models.UniqueConstraint(
+                fields=["match"],
+                condition=Q(winner__isnull=True),
+                name="competition_set_one_open",
+            ),
+            # A set has a winner exactly when it has ended.
+            models.CheckConstraint(
+                condition=Q(winner__isnull=True, ended_at__isnull=True)
+                | Q(winner__isnull=False, ended_at__isnull=False),
+                name="competition_set_winner_when_ended",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"Set {self.number} – {self.match}"
+
+
+class SetPoint(models.Model):
+    """
+    One rally point in a set (P5-19, BR-50). The set's score is a count of these,
+    so Undo deletes the newest. `request_key` makes a double tap count once.
+    """
+
+    match_set = models.ForeignKey(MatchSet, on_delete=models.CASCADE, related_name="points")
+    team = models.ForeignKey(Team, on_delete=models.PROTECT, related_name="+")
+    request_key = models.UUIDField(null=True, blank=True, unique=True, editable=False)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["match_set", "created_at", "pk"]
+        indexes = [models.Index(fields=["match_set", "team"], name="competition_setpoint_count")]
+
+    def __str__(self) -> str:
+        return f"Point to {self.team.label} – set {self.match_set.number}"
