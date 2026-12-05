@@ -17,7 +17,7 @@ from django.utils.http import urlencode
 from django.views.decorators.http import require_POST
 
 from apps.accounts.permissions import require_event_permission
-from apps.competition import events, results, services, sets, standings
+from apps.competition import events, results, services, sets, squads, standings
 from apps.competition.models import Group, Match, PlayerEvent
 from apps.meet.models import Event, Format, Player, StatType, Team
 
@@ -302,6 +302,37 @@ def _back_to_match(match, panel: str = ""):
 
 SCORE_PANEL = "score-{field}"  # the manual score and decider-score panels
 SET_END_PANEL = "set-end"
+SQUAD_PANEL = "squad-{team}"
+PICKS = (("out", "Out"), (squads.BENCH, "Bench"), (squads.STARTER, "Start"))
+
+
+def _squad_forms(match) -> list[dict] | None:
+    """
+    P5-20: one squad form per team, for a team event that is scheduled or live.
+    Each roster player starts as last saved (or as in the team's last match), else
+    on the bench, so the admin mostly picks the starters.
+    """
+    if not squads.is_team_event(match) or match.result_type != Match.ResultType.PLAYED:
+        return None
+    if match.status == Match.Status.COMPLETED:
+        return None
+    forms = []
+    for team in (match.home_team, match.away_team):
+        saved = squads.picks(match, team)
+        roster = team.roster.select_related("player").order_by("jersey_number", "player__full_name")
+        rows = [
+            (entry, saved.get(entry.pk, squads.BENCH if not saved else "out")) for entry in roster
+        ]
+        forms.append(
+            {
+                "team": team,
+                "id": SQUAD_PANEL.format(team=team.pk),
+                "rows": rows,
+                "starters": sum(pick == squads.STARTER for _, pick in rows),
+                "is_saved": match.squad.filter(roster_entry__team=team).exists(),
+            }
+        )
+    return forms
 
 
 def _set_context(match) -> dict:
@@ -326,7 +357,9 @@ def _set_context(match) -> dict:
     }
 
 
-def _open_panel(request, match, columns, by_events: bool, show_tiebreak: bool) -> str:
+def _open_panel(
+    request, match, columns, by_events: bool, show_tiebreak: bool, squad_forms=None
+) -> str:
     """
     The panel a refusal asked to re-open (`?open=`), if this page shows it. Its
     reason is then shown inside it instead of at the top; a panel that isn't on
@@ -334,7 +367,7 @@ def _open_panel(request, match, columns, by_events: bool, show_tiebreak: bool) -
     reason at the top, so it is never lost.
     """
     wanted = request.GET.get("open", "")
-    shown = set()
+    shown = {form["id"] for form in squad_forms or ()}
     if match.status == Match.Status.LIVE:
         if match.event.sport.uses_sets:
             shown.add(SET_END_PANEL)
@@ -369,6 +402,7 @@ def match_score(request, pk):
     show_tiebreak = decider in results.SCORED_DECIDERS and results.needs_decider(match)
     columns = _event_columns(match) if by_events else None
     uses_sets = match.event.sport.uses_sets
+    squad_forms = _squad_forms(match)
     return render(
         request,
         "console/match_score.html",
@@ -378,9 +412,14 @@ def match_score(request, pk):
             "sport": match.event.sport,
             "manual_score": not by_events and not uses_sets,
             "sets": _set_context(match) if uses_sets else None,
+            "squad_forms": squad_forms,
+            "picks": PICKS,
+            "starters_needed": squads.starters_needed(match),
             "score_changes": _score_changes(match, "score"),
             "tiebreak_changes": _score_changes(match, "tiebreak"),
-            "open_panel": _open_panel(request, match, columns, by_events, show_tiebreak),
+            "open_panel": _open_panel(
+                request, match, columns, by_events, show_tiebreak, squad_forms
+            ),
             "event_columns": columns,
             "timeline": _timeline(match) if by_events else None,
             "decider_label": match.DecidedBy(decider).label if decider else "",
@@ -444,6 +483,32 @@ def match_adjust(request, pk):
     except ValidationError as exc:
         messages.error(request, " ".join(exc.messages))
         return _back_to_match(match, SCORE_PANEL.format(field=field))
+    return _back_to_match(match)
+
+
+@login_required
+@require_POST
+def squad_save(request, pk):
+    """P5-20, BR-32: save one team's squad: each roster player Out, Bench or Start."""
+    match = _match_or_404(request, pk)
+    team = _picked_team_named(request, match, "team")
+    starters, bench = [], []
+    for key, pick in request.POST.items():
+        if key.startswith("pick-") and key[5:].isdigit():
+            if pick == squads.STARTER:
+                starters.append(int(key[5:]))
+            elif pick == squads.BENCH:
+                bench.append(int(key[5:]))
+    try:
+        squads.save_squad(
+            actor=request.user, match=match, team=team, starters=starters, bench=bench
+        )
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+        return _back_to_match(match, SQUAD_PANEL.format(team=team.pk))
+    messages.success(
+        request, f"{team.label} squad saved: {len(starters)} starters, {len(bench)} on the bench."
+    )
     return _back_to_match(match)
 
 
@@ -592,11 +657,9 @@ def event_panel_id(stat_type_id: int, team_id: int) -> str:
 
 def _event_columns(match) -> list[dict]:
     """For each side: its scoring panels and its 'more stats' panels."""
+    # P5-20: the match's squad (starters first); the roster for a match from before squads.
     rosters = {
-        team.pk: list(
-            team.roster.select_related("player").order_by("jersey_number", "player__full_name")
-        )
-        for team in (match.home_team, match.away_team)
+        team.pk: squads.players_for(match, team) for team in (match.home_team, match.away_team)
     }
     time_field = "over_number" if match.event.sport.uses_wickets else "minute"
     columns = []

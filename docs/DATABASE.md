@@ -408,6 +408,18 @@ One rally point. A set's points are a count of these, so Undo deletes the newest
 | created_by_id | FK → user, nullable, ON DELETE SET NULL |
 | — | INDEX (match_set_id, team_id): the per-team count |
 
+### competition_squadmember (P5-20)
+A roster player picked for one match: a starter or on the bench (BR-32).
+
+| Column | Constraints |
+|---|---|
+| match_id | FK → match, ON DELETE CASCADE (a match is deleted only before it starts) |
+| roster_entry_id | FK → rosterentry, **ON DELETE PROTECT**: a player in a squad can't leave the roster (BR-35); the team is `roster_entry.team` |
+| is_starter | starter or bench |
+| — | **UNIQUE (match_id, roster_entry_id)** |
+
+Start needs both squads of a team event with exactly `event.squad_min` starters (`competition/squads.py`); singles and doubles take their roster at Start. Player events need a squad player; a match live or finished before P5-20 has no squad and uses the roster.
+
 ### competition_playerevent
 | Column | Constraints |
 |---|---|
@@ -521,7 +533,8 @@ The `Sport.score_label` drives the UI wording ("Goals", "Sets", "Runs").
 | 6 | `competition.0002_playerevent` — player events (stat types are in `meet.0001` / seeded in `meet.0002`) | Schema |
 | … | (later migrations are listed in each PR) | |
 | P5-19 | `meet.0007_sport_scoring_event_sets` — `Sport.scoring`, `Event.best_of` / `set_target`, then a data step: each sport's scoring and best of 3 for set sports | Schema + data |
-| P5-19 | `competition.0006_match_sets` — `Match.best_of`, `competition_matchset`, `competition_setpoint` | Schema |
+| P5-19 | `competition.0006_match_sets` — `Match.best_of`, `competition_matchset` (one open set per match), `competition_setpoint` | Schema |
+| P5-20 | `competition.0007_squad` — `competition_squadmember` | Schema |
 
 Rules: migrations are committed to Git, never edited after they're applied to a shared database, and run as an explicit deploy step (ADR 0008).
 

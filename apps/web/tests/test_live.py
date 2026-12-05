@@ -20,11 +20,12 @@ from django.conf import settings
 from django.db.models import F
 from django.urls import reverse
 
-from apps.competition import events, results, services
+from apps.competition import events, results, services, squads
 from apps.competition.models import Match
+from apps.competition.tests.helpers import pick_squads
 from apps.meet import services as meet
 from apps.meet.models import StatType
-from apps.meet.tests.factories import PlayerFactory, department, event
+from apps.meet.tests.factories import department, event
 
 pytestmark = pytest.mark.django_db
 
@@ -41,16 +42,15 @@ def live_match(admin, sport="football", codes=("COMP", "MECH"), start=True):
     match = services.create_match(
         actor=admin, event=ev, stage=Match.Stage.FINAL, home_team=home, away_team=away
     )
-    return results.start_match(actor=admin, match=match) if start else match
+    return results.start_match(actor=admin, match=pick_squads(admin, match)) if start else match
 
 
 def goal(admin, match, code="GOAL"):
     """Record an event for the home side; a type that needs a player gets a rostered one."""
     stat_type = StatType.objects.get(sport=match.event.sport, code=code)
     player = None
-    if stat_type.player_rule == StatType.PlayerRule.REQUIRED:
-        player = PlayerFactory(department=match.home_team.department)
-        meet.add_player(actor=admin, team=match.home_team, player=player)
+    if stat_type.player_rule == StatType.PlayerRule.REQUIRED:  # P5-20: a squad starter
+        player = squads.players_for(match, match.home_team)[0].player
     return events.record_event(
         actor=admin, match=match, stat_type=stat_type, team=match.home_team, player=player
     )

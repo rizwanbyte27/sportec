@@ -13,6 +13,7 @@ from django.core.management import CommandError, call_command
 
 from apps.competition import events, results, services
 from apps.competition.models import Match, PlayerEvent
+from apps.competition.tests.helpers import pick_squads
 from apps.meet import services as meet
 from apps.meet.models import StatType
 from apps.meet.tests.factories import PlayerFactory, department, event
@@ -39,11 +40,11 @@ def fixture(admin, sport, stage=Stage.FINAL, start=True, codes=("COMP", "MECH"))
     match = services.create_match(
         actor=admin, event=ev, stage=stage, group=group, home_team=home, away_team=away
     )
-    return results.start_match(actor=admin, match=match) if start else match
+    return results.start_match(actor=admin, match=pick_squads(admin, match)) if start else match
 
 
 def player_of(team):
-    return team.roster.get().player
+    return team.roster.order_by("pk").first().player
 
 
 def record(admin, match, sport, code, team, value=1, player="auto", **extra):

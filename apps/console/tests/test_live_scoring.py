@@ -14,6 +14,7 @@ from django.urls import reverse
 from apps.accounts.models import EventAssignment
 from apps.competition import events, results, services
 from apps.competition.models import Match, PlayerEvent
+from apps.competition.tests.helpers import pick_squads
 from apps.meet import services as meet
 from apps.meet.models import StatType
 from apps.meet.tests.factories import PlayerFactory, department, event
@@ -40,7 +41,7 @@ def live(admin, sport, start=True, stage=Match.Stage.FINAL):
     match = services.create_match(
         actor=admin, event=ev, stage=stage, home_team=home, away_team=away
     )
-    return results.start_match(actor=admin, match=match) if start else match
+    return results.start_match(actor=admin, match=pick_squads(admin, match)) if start else match
 
 
 def stat(sport, code):
@@ -129,8 +130,11 @@ def test_a_panel_lists_the_roster_the_event_is_recorded_for(admin_client, colleg
 
     goal = panel(columns, "GOAL", match.home_team)
     own_goal = panel(columns, "OWN_GOAL", match.away_team)  # under COMP, recorded for MECH
-    assert [e.player.full_name for e in goal["roster"]] == ["COMP Ace"]
-    assert [e.player.full_name for e in own_goal["roster"]] == ["MECH Ace"]
+    # P5-20: the panel lists that team's squad, the original player first.
+    assert goal["roster"][0].player.full_name == "COMP Ace"
+    assert {e.team_id for e in goal["roster"]} == {match.home_team_id}
+    assert own_goal["roster"][0].player.full_name == "MECH Ace"
+    assert {e.team_id for e in own_goal["roster"]} == {match.away_team_id}
     assert goal["optional"]
 
 
@@ -231,7 +235,7 @@ def test_the_shoot_out_score_is_a_panel_too(admin_client, college_admin):
 
 def test_record_a_goal_then_undo_it(admin_client, college_admin):
     match = live(college_admin, "football")
-    scorer = match.home_team.roster.get().player
+    scorer = match.home_team.roster.order_by("pk").first().player
 
     response = post_event(
         admin_client,
@@ -268,7 +272,7 @@ def test_team_runs_and_extras_are_one_tap(admin_client, college_admin):
 
 def test_kabaddi_multiplier_and_a_batters_runs(admin_client, college_admin):
     kabaddi = live(college_admin, "kabaddi")
-    raider = kabaddi.away_team.roster.get().player
+    raider = kabaddi.away_team.roster.order_by("pk").first().player
     post_event(
         admin_client,
         kabaddi,
@@ -281,7 +285,7 @@ def test_kabaddi_multiplier_and_a_batters_runs(admin_client, college_admin):
     assert kabaddi.away_score == 3
 
     cricket = live(college_admin, "cricket")
-    batter = cricket.home_team.roster.get().player
+    batter = cricket.home_team.roster.order_by("pk").first().player
     response = post_event(
         admin_client,
         cricket,
@@ -312,7 +316,7 @@ def test_a_refused_event_reopens_its_panel_with_the_reason(admin_client, college
 
     goal_panel = panel_id(stat("football", "GOAL"), match.home_team)
     assert response.redirect_chain[-1][0].endswith(f"?open={goal_panel}#{goal_panel}")
-    assert "is not on COMP&#x27;s roster" in response.content.decode()
+    assert "is not in COMP&#x27;s squad for this match" in response.content.decode()
     assert not PlayerEvent.objects.exists()
 
 
@@ -431,7 +435,7 @@ def test_a_walkover_and_a_player_on_team_runs_are_refused(admin_client, college_
         actor=college_admin, match=walkover, winner=walkover.home_team, result_type="WALKOVER"
     )
     cricket = live(college_admin, "cricket")
-    batter = cricket.home_team.roster.get().player
+    batter = cricket.home_team.roster.order_by("pk").first().player
 
     response = post_event(
         admin_client, walkover, stat("football", "GOAL"), walkover.home_team, player="none"
@@ -465,7 +469,7 @@ def test_live_again_is_shown_as_a_warning(admin_client, college_admin):
 
 def test_a_penalty_goal_counts_and_shows_in_the_timeline(admin_client, college_admin):
     match = live(college_admin, "football")
-    scorer = match.home_team.roster.get().player
+    scorer = match.home_team.roster.order_by("pk").first().player
 
     response = post_event(
         admin_client,

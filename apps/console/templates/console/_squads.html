@@ -1,0 +1,31 @@
+{# P5-20: match-day squads (BR-32). Needs match, squad_forms, picks, starters_needed, open_panel. #}
+{# Before Start the cards are open: both must be saved first. While live they are folded: a late arrival or a fix. #}
+<section class="mt-4 grid gap-3 sm:grid-cols-2" aria-label="Squads">
+  {% for form in squad_forms %}
+  <details id="{{ form.id }}" class="card scroll-mt-24 p-4" {% if match.status == "SCHEDULED" or open_panel == form.id %}open{% endif %}>
+    <summary class="flex min-h-11 cursor-pointer items-center justify-between gap-2">
+      <span class="font-semibold"><span class="dept text-sm">{{ form.team.label }}</span> squad</span>
+      {% if form.is_saved %}<span class="badge bg-success-cont text-on-success-cont">Saved</span>{% else %}<span class="badge bg-warning-cont text-on-warning-cont">Not saved</span>{% endif %}
+    </summary>
+    <form method="post" action="{% url 'console:squad_save' match.pk %}" class="mt-3 grid gap-2">
+      {% csrf_token %}<input type="hidden" name="team" value="{{ form.team.pk }}">
+      {% if open_panel == form.id %}{% for message in messages %}<p role="alert" class="rounded-lg bg-error-cont p-2 text-sm text-on-error-cont">{{ message }}</p>{% endfor %}{% endif %}
+      <p class="text-sm text-muted">Pick exactly {{ starters_needed }} starters{% if form.is_saved %}{% elif form.starters %} (filled in from {{ form.team.label }}'s last match){% endif %}. Bench players can come in; Out players can't take part.</p>
+      {% for entry, pick in form.rows %}
+      <fieldset class="grid grid-cols-[1fr_auto] items-center gap-2 border-t border-outline pt-2">
+        <legend class="sr-only">{{ entry.player.full_name }}</legend>
+        <span class="leading-tight" aria-hidden="true">{% if entry.jersey_number is not None %}<span class="num">{{ entry.jersey_number }}</span> · {% endif %}{{ entry.player.full_name }}</span>
+        <span class="flex overflow-hidden rounded-lg border border-outline">
+          {% for value, label in picks %}
+          <label class="grid h-11 min-w-14 cursor-pointer place-items-center px-2 text-sm has-[:checked]:bg-primary has-[:checked]:text-on-primary has-[:focus-visible]:ring-2"><input type="radio" name="pick-{{ entry.pk }}" value="{{ value }}" class="sr-only" {% if pick == value %}checked{% endif %}>{{ label }}</label>
+          {% endfor %}
+        </span>
+      </fieldset>
+      {% empty %}
+      <p class="text-sm text-muted">{{ form.team.label }} has no players on its roster yet.</p>
+      {% endfor %}
+      <button type="submit" class="btn-primary mt-2 h-14 w-full">Save {{ form.team.label }} squad</button>
+    </form>
+  </details>
+  {% endfor %}
+</section>
