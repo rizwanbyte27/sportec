@@ -169,7 +169,8 @@ def test_event_url_slug():
     ("sport", "codes"),
     [
         ("football", ["GOAL", "PENALTY_GOAL", "OWN_GOAL", "ASSIST", "SAVE", "TACKLE"]),  # v1.10
-        ("cricket", ["FOUR", "SIX", "WICKET", "TEAM_RUNS", "EXTRA", "RUNS"]),
+        # P5-21 (competition.0008): ball by scoring ball, for the batting side.
+        ("cricket", ["BAT", "WIDE", "NO_BALL", "BYE", "LEG_BYE", "WICKET", "SWAP"]),
         ("kabaddi", ["RAID_POINT", "BONUS_POINT", "TACKLE_POINT"]),
         ("volleyball", ["SPIKE", "ACE", "BLOCK"]),
         ("throwball", ["POINT"]),
@@ -217,26 +218,25 @@ def test_tackle_is_a_stat_only_and_needs_a_player():
     assert tackle.player_rule == "REQUIRED"
 
 
-def test_six_adds_six_runs_and_wicket_counts_against_the_batting_side():
-    six = _stat("cricket", "SIX")
-    wicket = _stat("cricket", "WICKET")
+def test_cricket_runs_go_to_a_batter_and_a_wicket_to_the_batting_side():
+    # P5-21: replaces Four/Six/Team runs/Extra/Batter's runs (BR-23 -> BR-49).
+    runs, wicket = _stat("cricket", "BAT"), _stat("cricket", "WICKET")
 
-    assert (six.effect_field, six.effect_amount) == ("SCORE", 6)
-    assert (wicket.effect_field, wicket.effect_side) == ("WICKETS", "OPPONENT")
-
-
-def test_team_runs_have_no_player_and_take_one_to_three():
-    team_runs = _stat("cricket", "TEAM_RUNS")
-
-    assert team_runs.player_rule == "NONE"
-    assert (team_runs.value_min, team_runs.value_max) == (1, 3)
+    assert (runs.effect_field, runs.effect_amount, runs.player_rule) == ("SCORE", 1, "REQUIRED")
+    assert (runs.value_min, runs.value_max) == (1, 6)
+    assert (wicket.effect_field, wicket.effect_side, wicket.player_rule) == (
+        "WICKETS",
+        "OWN",
+        "REQUIRED",
+    )
 
 
-def test_batter_runs_entry_takes_any_score_and_does_not_change_the_total():
-    runs = _stat("cricket", "RUNS")
-
-    assert (runs.value_min, runs.value_max) == (0, 999)
-    assert not runs.changes_score  # those runs were already counted (BR-18)
+def test_cricket_extras_have_no_player_and_swap_changes_no_score():
+    for code, high in (("WIDE", 5), ("NO_BALL", 7), ("BYE", 4), ("LEG_BYE", 4)):
+        extra = _stat("cricket", code)
+        assert (extra.player_rule, extra.value_min, extra.value_max) == ("NONE", 1, high)
+        assert extra.changes_score
+    assert not _stat("cricket", "SWAP").changes_score
 
 
 def test_kabaddi_points_take_a_multiplier_up_to_four():

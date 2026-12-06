@@ -28,7 +28,6 @@ from .models import DecidedBy, Match, PlayerEvent, ResultType, Stage, Status
 from .results import _locked, _refuse_if_winner_plays_on, _settle, decider_for, needs_decider
 from .services import check_knockouts_still_qualify
 
-RUNS = "RUNS"  # BR-23: a batter's innings total; one per batter per match
 MAX_WICKETS = 10
 
 
@@ -80,8 +79,10 @@ def describe(event: PlayerEvent) -> str:
     """One timeline line (FR-41): "23' · Goal · Rohan (COMP)", "Over 14 · Team runs +2 (IT)"."""
     stat_type = event.stat_type
     what = stat_type.label
-    if event.is_runs:
+    if stat_type.code == "BAT":  # cricket runs off the bat: "Runs 4"
         what += f" {event.value}"
+    elif stat_type.code == "SWAP":
+        pass
     elif stat_type.player_rule == StatType.PlayerRule.NONE:
         what += f" +{stat_type.effect_amount * event.value}"
     elif event.value > 1:
@@ -158,9 +159,16 @@ def record_event(
     minute: int | None = None,
     over_number: int | None = None,
     request_key=None,
+    over=None,
+    out_end: str = "",
+    incoming_batter=None,
 ) -> PlayerEvent:
     """
     FR-32 (live) and FR-33 (correction): record one player event.
+
+    Cricket with innings (P5-21) records balls through `competition.cricket`,
+    which checks the innings and passes `over` (and a wicket's details); a ball
+    without its over is refused here, so no path can skip those checks.
 
     `request_key` makes a resubmitted form harmless: if an event with that key
     exists, it is returned unchanged with `already_recorded = True`. The match
@@ -173,6 +181,10 @@ def record_event(
             existing.already_recorded = True
             return existing
     _require_open_for_events(match)
+    # A cricket match started under P5-21 rules (it copied its overs at Start)
+    # takes balls only through competition.cricket, which passes the over.
+    if over is None and match.event.sport.uses_wickets and match.overs_per_innings is not None:
+        raise ValidationError("Record cricket balls with the innings controls.")
 
     errors: dict[str, str] = {}
     if stat_type.sport_id != match.event.sport_id:
@@ -201,17 +213,6 @@ def record_event(
     if errors:
         raise ValidationError(errors)
 
-    is_runs = stat_type.code == RUNS
-    if is_runs:  # BR-23: a second Runs entry for the batter replaces the first
-        existing = PlayerEvent.objects.filter(match=match, player=player, is_runs=True).first()
-        if existing:
-            existing.value, existing.over_number = value, over_number
-            existing.created_by = actor
-            existing.save(update_fields=["value", "over_number", "created_by"])
-            _touch(match, actor)  # stat only: no score change, but the timeline changed
-            existing.already_recorded = False
-            return existing
-
     old_winner = match.winner
     change = effect(match, stat_type, team.pk, value)
     _apply(match, change, +1)
@@ -222,8 +223,10 @@ def record_event(
         player=player,
         value=value,
         minute=minute,
-        over_number=over_number,
-        is_runs=is_runs,
+        over_number=over.number if over is not None else over_number,
+        over=over,
+        out_end=out_end,
+        incoming_batter=incoming_batter,
         request_key=request_key,
         created_by=actor,
     )
@@ -247,6 +250,17 @@ def delete_event(*, actor, event: PlayerEvent) -> Match:
     match = _locked(event.match, actor)
     _require_open_for_events(match)
     event = PlayerEvent.objects.select_related("stat_type").get(pk=event.pk)
+    if event.over_id is not None:
+        # P5-21 review: a cricket innings is replayed ball by ball (strike, who came
+        # in, whether it is over), so only the newest ball can go: later ones depend
+        # on it. Undo walks back one ball at a time.
+        newest = (
+            PlayerEvent.objects.filter(match=match, over__isnull=False)
+            .order_by("created_at", "pk")
+            .last()
+        )
+        if newest.pk != event.pk:
+            raise ValidationError("Undo back to it: later balls depend on it.")
 
     old_winner = match.winner
     change = effect(match, event.stat_type, event.team_id, event.value)

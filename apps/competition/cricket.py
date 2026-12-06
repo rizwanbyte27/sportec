@@ -1,0 +1,464 @@
+"""
+Cricket (P5-21, PRD v1.12 BR-43–BR-49): the toss, one innings at a time, balls
+by the striker, extras, wickets, End over and the next bowler.
+
+Over-by-over scoring (option b): only scoring balls and wickets are entered,
+plus End over. Facts are rows (innings, overs, balls) and everything else is
+replayed from them when asked (`state`): who is on strike, the runs and wickets,
+the overs done, and whether the innings is over. Undo deletes the newest row.
+
+Strike (BR-46) swaps on an odd number of runs run (runs off the bat, byes and
+leg-byes; for a wide or no-ball, its value minus the 1 penalty), at the end of
+every over, and on Swap strike. After a wicket the incoming batter takes the
+out batter's end.
+
+An innings is over (BR-47) at all out (the batting side's starters minus one
+wickets), when its last over has ended, or when the chasing side passes the
+target. The score and wickets stay the match's cached totals (BR-20).
+"""
+
+from dataclasses import dataclass, field
+
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.db.models import Max
+from django.utils import timezone
+
+from apps.meet.models import RosterEntry, StatType, Team
+
+from . import events
+from .models import Innings, Match, OutEnd, Over, PlayerEvent, SquadMember, Status, TossChoice
+from .results import _locked
+
+BAT, WIDE, NO_BALL, BYE, LEG_BYE, WICKET, SWAP = (
+    "BAT",
+    "WIDE",
+    "NO_BALL",
+    "BYE",
+    "LEG_BYE",
+    "WICKET",
+    "SWAP",
+)
+EXTRAS = (WIDE, NO_BALL, BYE, LEG_BYE)
+PENALTY = {WIDE: 1, NO_BALL: 1}  # the run a wide or no-ball gives before any running
+
+
+def runs_run(code: str, value: int) -> int:
+    """Runs the batters actually ran (BR-46): what decides a strike swap."""
+    if code in (BAT, BYE, LEG_BYE):
+        return value
+    if code in PENALTY:
+        return value - PENALTY[code]
+    return 0
+
+
+def is_cricket(match: Match) -> bool:
+    return match.event.sport.uses_wickets
+
+
+def _other(match: Match, team: Team) -> Team:
+    return match.away_team if team.pk == match.home_team_id else match.home_team
+
+
+def batting_first(match: Match) -> Team | None:
+    """BR-43: the toss decides who bats first."""
+    if match.toss_winner_id is None:
+        return None
+    winner = match.toss_winner
+    return winner if match.toss_choice == TossChoice.BAT else _other(match, winner)
+
+
+# ── The toss ──────────────────────────────────────────────────────────────
+
+
+@transaction.atomic
+def record_toss(*, actor, match: Match, winner: Team, choice: str) -> Match:
+    match = _locked(match, actor)
+    if not is_cricket(match):
+        raise ValidationError(f"{match.event.sport} has no toss.")
+    if match.status != Status.SCHEDULED:
+        raise ValidationError("The toss is recorded before the match starts.")
+    if winner.pk not in (match.home_team_id, match.away_team_id):
+        raise ValidationError({"winner": f"{winner.label} is not playing in {match}."})
+    if choice not in TossChoice.values:
+        raise ValidationError({"choice": "Pick bat or bowl."})
+    match.toss_winner, match.toss_choice = winner, choice
+    match.updated_by = actor
+    match.save()
+    return match
+
+
+# ── Replaying an innings ──────────────────────────────────────────────────
+
+
+@dataclass
+class InningsState:
+    innings: Innings
+    runs: int = 0
+    wickets: int = 0
+    overs_done: int = 0
+    current_over: Over | None = None
+    striker: RosterEntry | None = None
+    non_striker: RosterEntry | None = None
+    batted: set = field(default_factory=set)  # roster entry ids who have come in
+    out: set = field(default_factory=set)
+    target: int | None = None  # the chasing side's target (innings 2)
+    is_over: bool = False
+    reason: str = ""  # "all out", "overs", "target"
+
+    @property
+    def batting_team(self) -> Team:
+        return self.innings.batting_team
+
+
+def _starters(match: Match, team: Team) -> list[RosterEntry]:
+    return [
+        place.roster_entry
+        for place in SquadMember.objects.filter(
+            match=match, roster_entry__team=team, is_starter=True
+        ).select_related("roster_entry__player")
+    ]
+
+
+def state(innings: Innings) -> InningsState:
+    """Replay the innings from its openers, overs and balls (a few queries)."""
+    match = innings.match
+    entries = {e.pk: e for e in RosterEntry.objects.filter(team=innings.batting_team)}
+    by_player = {e.player_id: e for e in entries.values()}
+    st = InningsState(innings=innings)
+    st.striker = entries[innings.opener_striker_id]
+    st.non_striker = entries[innings.opener_non_striker_id]
+    st.batted = {st.striker.pk, st.non_striker.pk}
+
+    overs = list(innings.overs.select_related("bowler__player").order_by("number"))
+    balls = (
+        PlayerEvent.objects.filter(over__innings=innings)
+        .select_related("stat_type")
+        .order_by("created_at", "pk")
+    )
+    by_over: dict[int, list[PlayerEvent]] = {}
+    for ball in balls:
+        by_over.setdefault(ball.over_id, []).append(ball)
+
+    def swap():
+        st.striker, st.non_striker = st.non_striker, st.striker
+
+    for over in overs:
+        for ball in by_over.get(over.pk, []):
+            code = ball.stat_type.code
+            if ball.stat_type.effect_field == StatType.EffectField.SCORE:
+                st.runs += ball.stat_type.effect_amount * ball.value
+            if code == SWAP or runs_run(code, ball.value) % 2:
+                swap()
+            elif code == WICKET:
+                st.wickets += 1
+                out = by_player.get(ball.player_id)
+                if out is not None:
+                    st.out.add(out.pk)
+                incoming = entries.get(ball.incoming_batter_id)
+                if incoming is not None:
+                    st.batted.add(incoming.pk)
+                if ball.out_end == OutEnd.NON_STRIKER:
+                    st.non_striker = incoming
+                else:
+                    st.striker = incoming
+        if over.ended_at is not None:
+            st.overs_done += 1
+            swap()
+        else:
+            st.current_over = over
+
+    if innings.number == 2:
+        first = match.innings.filter(number=1).first()
+        if first is not None:
+            st.target = state(first).runs + 1
+    all_out_at = max(len(_starters(match, innings.batting_team)), match.event.squad_min) - 1
+    if st.wickets >= all_out_at:
+        st.is_over, st.reason = True, "all out"
+    elif st.target is not None and st.runs >= st.target:
+        st.is_over, st.reason = True, "target"
+    elif match.overs_per_innings and st.overs_done >= match.overs_per_innings:
+        st.is_over, st.reason = True, "overs"
+    return st
+
+
+def current(match: Match) -> InningsState | None:
+    innings = match.innings.select_related("batting_team", "match__event").order_by("number").last()
+    return state(innings) if innings is not None else None
+
+
+# ── Opening an innings ────────────────────────────────────────────────────
+
+
+def _starter_of(match: Match, team: Team, entry: RosterEntry, role: str) -> None:
+    if (
+        entry is None
+        or entry.team_id != team.pk
+        or entry.pk not in {e.pk for e in _starters(match, team)}
+    ):
+        raise ValidationError({role: f"Pick a {team.label} starter."})
+
+
+@transaction.atomic
+def open_innings(
+    *, actor, match: Match, striker: RosterEntry, non_striker: RosterEntry, bowler: RosterEntry
+) -> Innings:
+    """BR-44: start innings 1 (after Start) or innings 2 (after innings 1 is over)."""
+    match = _locked(match, actor)
+    if not is_cricket(match) or match.status != Status.LIVE:
+        raise ValidationError("An innings starts in a live cricket match.")
+    done = match.innings.count()
+    if done >= 2:
+        raise ValidationError("Both innings have been played.")
+    if done == 1:
+        first = current(match)
+        if not first.is_over:
+            raise ValidationError(f"{first.batting_team.label}'s innings isn't over yet.")
+        batting = _other(match, first.batting_team)
+    else:
+        batting = batting_first(match)
+        if batting is None:
+            raise ValidationError("Record the toss first.")
+    fielding = _other(match, batting)
+    if striker == non_striker:
+        raise ValidationError({"non_striker": "Pick two different openers."})
+    _starter_of(match, batting, striker, "striker")
+    _starter_of(match, batting, non_striker, "non_striker")
+    _starter_of(match, fielding, bowler, "bowler")
+    innings = Innings.objects.create(
+        match=match,
+        number=done + 1,
+        batting_team=batting,
+        opener_striker=striker,
+        opener_non_striker=non_striker,
+    )
+    Over.objects.create(innings=innings, number=1, bowler=bowler)
+    match.updated_by = actor
+    match.save(update_fields=["updated_by", "updated_at"])
+    return innings
+
+
+# ── Balls ─────────────────────────────────────────────────────────────────
+
+
+def _live_innings(match: Match) -> InningsState:
+    st = current(match)
+    if st is None:
+        raise ValidationError("Start the innings first: openers and the first bowler.")
+    if st.is_over:
+        raise ValidationError(f"{st.batting_team.label}'s innings is over ({st.reason}).")
+    if st.current_over is None:
+        raise ValidationError("Pick the next bowler to start the over.")
+    return st
+
+
+@transaction.atomic
+def record_ball(
+    *,
+    actor,
+    match: Match,
+    code: str,
+    value: int = 1,
+    out_end: str = OutEnd.STRIKER,
+    incoming: RosterEntry | None = None,
+    request_key=None,
+) -> PlayerEvent:
+    """
+    One ball that counts (BR-45): runs to the striker, an extra, a wicket, or a
+    strike swap. Always for the batting side, in the over being bowled.
+    """
+    match = _locked(match, actor)
+    if request_key is not None:
+        existing = PlayerEvent.objects.filter(request_key=request_key).first()
+        if existing is not None:
+            existing.already_recorded = True
+            return existing
+    if not is_cricket(match):
+        raise ValidationError(f"{match.event.sport} has no balls.")
+    if match.status != Status.LIVE:
+        raise ValidationError("Balls are recorded while the match is live.")
+    st = _live_innings(match)
+    stat_type = StatType.objects.get(sport=match.event.sport, code=code)
+    batting = st.batting_team
+    player, outgoing_end, coming_in = None, "", None
+
+    if code == BAT:
+        player = st.striker.player  # BR-46: runs off the bat go to the striker
+    elif code == WICKET:
+        if out_end not in OutEnd.values:
+            raise ValidationError({"out_end": "Who is out: the striker or the non-striker?"})
+        out = st.striker if out_end == OutEnd.STRIKER else st.non_striker
+        player, outgoing_end = out.player, out_end
+        last_wicket = (
+            st.wickets + 1 >= max(len(_starters(match, batting)), match.event.squad_min) - 1
+        )
+        if not last_wicket:
+            waiting = {e.pk for e in _starters(match, batting)} - st.batted
+            if incoming is None or incoming.pk not in waiting:
+                raise ValidationError(
+                    {"incoming": f"Pick who comes in: a {batting.label} starter yet to bat."}
+                )
+            coming_in = incoming
+    elif code not in EXTRAS + (SWAP,):
+        raise ValidationError("Unknown ball.")
+
+    return events.record_event(
+        actor=actor,
+        match=match,
+        stat_type=stat_type,
+        team=batting,
+        player=player,
+        value=value,
+        request_key=request_key,
+        over=st.current_over,
+        out_end=outgoing_end,
+        incoming_batter=coming_in,
+    )
+
+
+# ── Overs ─────────────────────────────────────────────────────────────────
+
+
+@transaction.atomic
+def end_over(*, actor, match: Match, next_bowler: RosterEntry | None = None) -> Over:
+    """
+    BR-45: close the over being bowled; start the next with `next_bowler` (a
+    fielding starter) unless that over finished the innings.
+    """
+    match = _locked(match, actor)
+    if match.status != Status.LIVE:
+        raise ValidationError("Overs end while the match is live.")
+    st = current(match)
+    if st is None or st.current_over is None:
+        raise ValidationError("No over is being bowled.")
+    over = st.current_over
+    over.ended_at = timezone.now()
+    over.save(update_fields=["ended_at"])
+    if not state(st.innings).is_over:
+        fielding = _other(match, st.batting_team)
+        _starter_of(match, fielding, next_bowler, "next_bowler")
+        Over.objects.create(innings=st.innings, number=over.number + 1, bowler=next_bowler)
+    match.updated_by = actor
+    match.save(update_fields=["updated_by", "updated_at"])
+    return over
+
+
+# ── Undo (BR-31) ──────────────────────────────────────────────────────────
+
+
+@transaction.atomic
+def undo_last(*, actor, match: Match) -> str:
+    """
+    Remove the newest action: a ball, an End over (the next over, still empty,
+    goes with it), or opening an innings (with its empty first over).
+    """
+    match = _locked(match, actor)
+    if match.status != Status.LIVE:
+        raise ValidationError("Undo works while the match is live.")
+    innings = match.innings.order_by("number").last()
+    if innings is None:
+        raise ValidationError("Nothing to undo yet.")
+    last_ball = (
+        PlayerEvent.objects.filter(over__innings__match=match)
+        .select_related("stat_type", "player", "team__department", "team__event")
+        .order_by("created_at", "pk")
+        .last()
+    )
+    last_end = Over.objects.filter(innings__match=match).aggregate(t=Max("ended_at"))["t"]
+    candidates = [("innings", innings.created_at)]
+    if last_ball is not None:
+        candidates.append(("ball", last_ball.created_at))
+    if last_end is not None:
+        candidates.append(("end", last_end))
+    kind = max(candidates, key=lambda c: c[1])[0]
+
+    if kind == "ball":
+        text = events.describe(last_ball)
+        events.delete_event(actor=actor, event=last_ball)
+        return text
+    if kind == "end":
+        ended = Over.objects.get(innings__match=match, ended_at=last_end)
+        later = Over.objects.filter(innings=ended.innings, number=ended.number + 1).first()
+        if later is not None:
+            if later.balls.exists():
+                raise ValidationError("The next over already has balls: undo those first.")
+            later.delete()
+        ended.ended_at = None
+        ended.save(update_fields=["ended_at"])
+        _touch(match, actor)
+        return f"End of over {ended.number}"
+    if PlayerEvent.objects.filter(over__innings=innings).exists():
+        raise ValidationError("This innings already has balls: undo those first.")
+    innings.overs.all().delete()
+    innings.delete()
+    _touch(match, actor)
+    return f"Start of innings {innings.number}"
+
+
+def _touch(match: Match, actor) -> None:
+    match.updated_by = actor
+    match.save(update_fields=["updated_by", "updated_at"])
+
+
+# ── Scorecards ────────────────────────────────────────────────────────────
+
+
+@dataclass
+class BatterLine:
+    entry: RosterEntry
+    runs: int = 0
+    out: bool = False
+
+
+@dataclass
+class BowlerLine:
+    entry: RosterEntry
+    overs: int = 0
+    runs: int = 0
+    wickets: int = 0
+
+
+def scorecard(innings: Innings) -> tuple[list[BatterLine], list[BowlerLine]]:
+    """
+    Batting: everyone who came in, in order, with their runs (BR-49) and whether
+    they are out. Bowling: overs completed, runs conceded (off the bat, wides and
+    no-balls; byes and leg-byes are not the bowler's) and wickets (every wicket
+    counts for the bowler of its over: BR-48).
+    """
+    entries = {
+        e.pk: e
+        for e in RosterEntry.objects.filter(team=innings.batting_team).select_related("player")
+    }
+    by_player = {e.player_id: e for e in entries.values()}
+    order = [innings.opener_striker_id, innings.opener_non_striker_id]
+    batters: dict[int, BatterLine] = {pk: BatterLine(entries[pk]) for pk in order}
+    bowlers: dict[int, BowlerLine] = {}
+    overs = innings.overs.select_related("bowler__player").order_by("number")
+    for over in overs:
+        line = bowlers.setdefault(over.bowler_id, BowlerLine(over.bowler))
+        if over.ended_at is not None:
+            line.overs += 1
+    balls = (
+        PlayerEvent.objects.filter(over__innings=innings)
+        .select_related("stat_type", "over")
+        .order_by("created_at", "pk")
+    )
+    for ball in balls:
+        code = ball.stat_type.code
+        bowler = bowlers[ball.over.bowler_id]
+        if code == BAT:
+            batter = by_player[ball.player_id]
+            batters.setdefault(batter.pk, BatterLine(batter)).runs += ball.value
+            bowler.runs += ball.value
+        elif code in PENALTY:
+            bowler.runs += ball.value
+        elif code == WICKET:
+            bowler.wickets += 1
+            out = by_player.get(ball.player_id)
+            if out is not None:
+                batters.setdefault(out.pk, BatterLine(out)).out = True
+            if ball.incoming_batter_id in entries:
+                batters.setdefault(
+                    ball.incoming_batter_id, BatterLine(entries[ball.incoming_batter_id])
+                )
+    return list(batters.values()), list(bowlers.values())
