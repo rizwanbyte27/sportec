@@ -668,7 +668,6 @@ def _event_columns(match) -> list[dict]:
         for stat_type in match.event.sport.stat_types.all():
             opponent_effect = stat_type.effect_side == StatType.EffectSide.OPPONENT
             recorded_for = _other(match, team) if opponent_effect else team
-            is_runs = stat_type.code == events.RUNS
             team_event = stat_type.player_rule == StatType.PlayerRule.NONE
             panel = {
                 "id": event_panel_id(stat_type.pk, recorded_for.pk),
@@ -680,9 +679,8 @@ def _event_columns(match) -> list[dict]:
                 "roster": None if team_event else rosters[recorded_for.pk],
                 "optional": stat_type.player_rule == StatType.PlayerRule.OPTIONAL,
                 "values": list(range(stat_type.value_min, stat_type.value_max + 1))
-                if stat_type.value_max > 1 and not is_runs
+                if stat_type.value_max > 1
                 else None,
-                "is_runs": is_runs,
                 "time_field": time_field,
                 # One key per rendered form: a double tap on Update records once.
                 "request_key": uuid.uuid4(),

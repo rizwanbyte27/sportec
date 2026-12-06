@@ -13,7 +13,7 @@ from django.core.management import CommandError, call_command
 
 from apps.competition import events, results, services
 from apps.competition.models import Match, PlayerEvent
-from apps.competition.tests.helpers import pick_squads
+from apps.competition.tests.helpers import live_without_squads, pick_squads
 from apps.meet import services as meet
 from apps.meet.models import StatType
 from apps.meet.tests.factories import PlayerFactory, department, event
@@ -26,8 +26,13 @@ def stat(sport, code):
     return StatType.objects.get(sport__code=sport, code=code)
 
 
-def fixture(admin, sport, stage=Stage.FINAL, start=True, codes=("COMP", "MECH")):
-    """COMP (home) v MECH (away) in the men's event, one rostered player each, started."""
+def fixture(admin, sport, stage=Stage.FINAL, start=True, codes=("COMP", "MECH"), legacy=False):
+    """
+    COMP (home) v MECH (away) in the men's event, one rostered player each, started.
+    `legacy`: live the way a match from before P5-20/21 was (no squads, no cricket
+    innings), so the general event engine is tested on its own; cricket balls under
+    the P5-21 rules are tested in test_cricket.py.
+    """
     ev = event(sport)
     home, away = (meet.create_team(actor=admin, event=ev, department=department(c)) for c in codes)
     for team in (home, away):
@@ -40,6 +45,8 @@ def fixture(admin, sport, stage=Stage.FINAL, start=True, codes=("COMP", "MECH"))
     match = services.create_match(
         actor=admin, event=ev, stage=stage, group=group, home_team=home, away_team=away
     )
+    if legacy:
+        return live_without_squads(match)
     return results.start_match(actor=admin, match=pick_squads(admin, match)) if start else match
 
 
@@ -82,16 +89,15 @@ def assert_cache_matches(match):
         ("football", "GOAL", "home", 1, (1, 0, None, None)),
         ("football", "OWN_GOAL", "away", 1, (1, 0, None, None)),  # +1 to the opponent
         ("football", "ASSIST", "home", 1, (0, 0, None, None)),  # stat only
-        ("cricket", "SIX", "home", 1, (6, 0, 0, 0)),
-        ("cricket", "WICKET", "away", 1, (0, 0, 1, 0)),  # bowler's opponent loses a wicket
-        ("cricket", "TEAM_RUNS", "home", 2, (2, 0, 0, 0)),
-        ("cricket", "EXTRA", "away", 1, (0, 1, 0, 0)),
-        ("cricket", "RUNS", "home", 38, (0, 0, 0, 0)),  # a batter's total: already counted
+        # P5-21: cricket balls are recorded for the batting side (test_cricket.py).
+        ("cricket", "BAT", "home", 4, (4, 0, 0, 0)),
+        ("cricket", "WICKET", "home", 1, (0, 0, 1, 0)),  # the batting side loses it
+        ("cricket", "WIDE", "away", 2, (0, 2, 0, 0)),
         ("kabaddi", "RAID_POINT", "away", 3, (0, 3, None, None)),  # raid ×3
     ],
 )
 def test_each_type_moves_the_right_column(college_admin, sport, code, side, value, expected):
-    match = fixture(college_admin, sport)
+    match = fixture(college_admin, sport, legacy=sport == "cricket")
     team = match.home_team if side == "home" else match.away_team
 
     record(college_admin, match, sport, code, team, value=value)
@@ -128,7 +134,7 @@ def test_event_rules_are_checked(college_admin):
     it = meet.create_team(actor=college_admin, event=match.event, department=department("IT"))
 
     cases = [
-        (dict(stat_type=stat("cricket", "SIX"), team=match.home_team), "stat_type"),
+        (dict(stat_type=stat("cricket", "BAT"), team=match.home_team), "stat_type"),
         (dict(stat_type=stat("football", "GOAL"), team=it), "team"),
         (dict(stat_type=stat("football", "GOAL"), team=match.home_team, player=outsider), "player"),
         (dict(stat_type=stat("football", "TACKLE"), team=match.home_team), "player"),  # required
@@ -145,38 +151,28 @@ def test_event_rules_are_checked(college_admin):
 
 
 def test_team_events_take_no_player(college_admin):
-    match = fixture(college_admin, "cricket")
+    match = fixture(college_admin, "cricket", legacy=True)
 
     with pytest.raises(ValidationError, match="team event: no player"):
         record(
             college_admin,
             match,
             "cricket",
-            "EXTRA",
+            "WIDE",
             match.home_team,
             player=player_of(match.home_team),
         )
 
 
 def test_a_side_has_at_most_ten_wickets(college_admin):
-    match = fixture(college_admin, "cricket")
-    for _ in range(10):
-        record(college_admin, match, "cricket", "WICKET", match.away_team)
+    match = fixture(college_admin, "cricket", legacy=True)
+    for _ in range(10):  # P5-21: a wicket is recorded for the batting side
+        record(college_admin, match, "cricket", "WICKET", match.home_team)
 
     with pytest.raises(ValidationError, match="COMP already has 10 wickets down"):
-        record(college_admin, match, "cricket", "WICKET", match.away_team)
+        record(college_admin, match, "cricket", "WICKET", match.home_team)
 
     assert score(match)[2] == 10
-
-
-def test_a_second_runs_entry_replaces_the_first(college_admin):
-    match = fixture(college_admin, "cricket")
-    first = record(college_admin, match, "cricket", "RUNS", match.home_team, value=30)
-
-    second = record(college_admin, match, "cricket", "RUNS", match.home_team, value=38)
-
-    assert second.pk == first.pk  # BR-23: replaced, not added
-    assert list(PlayerEvent.objects.values_list("value", flat=True)) == [38]
 
 
 # ── When events can change (BR-21) ─────────────────────
@@ -313,9 +309,9 @@ def test_a_stat_only_correction_leaves_the_result_alone(college_admin):
 
 
 def test_cache_equals_recount_after_a_random_mix(college_admin):
-    match = fixture(college_admin, "cricket")
+    match = fixture(college_admin, "cricket", legacy=True)
     rng = random.Random(20261220)  # fixed seed: the same "random" match every run
-    codes = ["FOUR", "SIX", "WICKET", "TEAM_RUNS", "EXTRA"]
+    codes = ["BAT", "WIDE", "BYE", "WICKET"]  # P5-21 types, through the general engine
 
     for _ in range(60):
         team = rng.choice([match.home_team, match.away_team])
@@ -324,7 +320,7 @@ def test_cache_equals_recount_after_a_random_mix(college_admin):
             events.delete_event(actor=college_admin, event=rng.choice(existing))
             continue
         code = rng.choice(codes)
-        value = rng.randint(1, 3) if code == "TEAM_RUNS" else 1
+        value = rng.randint(1, 4) if code != "WICKET" else 1
         with contextlib.suppress(ValidationError):  # the 11th wicket: refused, nothing changed
             record(college_admin, match, "cricket", code, team, value=value)
 

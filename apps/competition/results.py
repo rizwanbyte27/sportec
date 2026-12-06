@@ -113,6 +113,14 @@ def start_match(*, actor, match: Match) -> Match:
                 f"{match.event} has no number of sets yet: a College Admin sets it in the admin."
             )
         match.best_of = match.event.best_of
+    if sport.uses_wickets:  # P5-21: the toss (BR-43) and the overs (BR-34) first
+        if match.toss_winner_id is None:
+            raise ValidationError("Record the toss first.")
+        if match.event.overs_per_innings is None:
+            raise ValidationError(
+                f"{match.event} has no overs per innings yet: a College Admin sets it in the admin."
+            )
+        match.overs_per_innings = match.event.overs_per_innings
     squads.ready_to_start(match)  # P5-20, BR-32: both squads picked
     match.status = Status.LIVE
     if sport.uses_wickets:
@@ -138,6 +146,8 @@ def undo_start(*, actor, match: Match) -> Match:
         raise ValidationError(f"{match} already has points, so it stays live.")
     match.sets.all().delete()  # only the empty first set is left: it is started again
     squads.undo_auto_squads(match)  # singles/doubles: Start filled them; Start will again
+    match.innings.all().delete()  # cricket: an innings opened but not a ball bowled
+    match.overs_per_innings = None
     match.best_of = None
     match.status = Status.SCHEDULED
     match.home_wickets = match.away_wickets = None
@@ -234,6 +244,14 @@ def _refuse_if_winner_plays_on(match: Match, old_winner: Team | None) -> None:
 def finish_match(*, actor, match: Match, winner: Team | None = None) -> Match:
     match = _locked(match, actor)
     _require_status(match, Status.LIVE, "finished")
+    if match.event.sport.uses_wickets and match.innings.exists():
+        # BR-47: a cricket match finishes once its second innings is over. (Imported
+        # here: cricket builds on this module.)
+        from .cricket import current
+
+        live = current(match)
+        if live.innings.number < 2 or not live.is_over:
+            raise ValidationError("A cricket match finishes once the second innings is over.")
     if match.event.sport.uses_sets:  # BR-51: only once a side has won enough sets
         needed = sets_to_win(match)
         if max(match.home_score, match.away_score) != needed:

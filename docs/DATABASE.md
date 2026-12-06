@@ -277,6 +277,7 @@ Seeded by a **data migration** with the 9 sports and PRD BR-08 defaults; there i
 | qualifiers_per_group | CHECK in (1, 2), default 2 |
 | best_of | nullable; CHECK NULL or in (1, 3, 5, 7) (P5-19, BR-51); required for set sports and empty for the others (`Event.clean`, which the Django admin runs); seeded 3 |
 | set_target | nullable; CHECK NULL or 1–99; a hint only ("to 15"), set sports with points |
+| overs_per_innings | nullable; CHECK NULL or 1–50 (P5-21); cricket only (`Event.clean`); never seeded: a cricket match can't start until it is set |
 | — | **UNIQUE (sport_id, gender, discipline)** |
 
 Seeded by a data migration (18 rows, `is_active = true`) with rulebook squad sizes and formats; the College Admin can edit them or deactivate events not being held.
@@ -349,6 +350,8 @@ Display label is derived: `COMP` in team events, `COMP 2` when a department has 
 | — | CHECK (status <> 'COMPLETED' OR stage = 'GROUP' OR winner_id IS NOT NULL) → BR-07 knockout needs a winner |
 | — | CHECK (winner_id IS NULL OR winner_id IN (home_team_id, away_team_id)) |
 | best_of | nullable; CHECK NULL or in (1, 3, 5, 7); the event's value **copied when a set match starts** (BR-34), so a later admin change doesn't touch it |
+| toss_winner_id, toss_choice | cricket (P5-21, BR-43): both or neither (CHECK); the winner is one of the two teams (CHECK); choice `BAT` / `BOWL` |
+| overs_per_innings | nullable, CHECK 1–50; copied from the event at Start |
 
 Rules that span several rows (both teams in the same event and same group; draw allowed for this sport; winner consistent with the score) are enforced in `competition.services` — PostgreSQL `CHECK` constraints can only see one row.
 
@@ -420,6 +423,24 @@ A roster player picked for one match: a starter or on the bench (BR-32).
 
 Start needs both squads of a team event with exactly `event.squad_min` starters (`competition/squads.py`); singles and doubles take their roster at Start. Player events need a squad player; a match live or finished before P5-20 has no squad and uses the roster.
 
+### competition_innings (P5-21)
+One side's innings. Who is on strike, the runs and whether it is over are replayed from its overs and balls (`competition/cricket.py`), never stored.
+
+| Column | Constraints |
+|---|---|
+| match_id | FK → match, ON DELETE CASCADE |
+| number | CHECK in (1, 2); **UNIQUE (match_id, number)** |
+| batting_team_id | FK → team, PROTECT |
+| opener_striker_id, opener_non_striker_id | FK → rosterentry, PROTECT; CHECK they differ |
+
+### competition_over (P5-21)
+| Column | Constraints |
+|---|---|
+| innings_id | FK → innings, ON DELETE CASCADE |
+| number | CHECK 1–50; **UNIQUE (innings_id, number)** |
+| bowler_id | FK → rosterentry, PROTECT |
+| ended_at | nullable; partial **UNIQUE (innings_id) WHERE ended_at IS NULL**: one over bowled at a time |
+
 ### competition_playerevent
 | Column | Constraints |
 |---|---|
@@ -430,11 +451,13 @@ Start needs both squads of a team event with exactly `event.squad_min` starters 
 | value | NOT NULL default 1, CHECK 0–999; within the type's `value_min`–`value_max` (service) |
 | minute | nullable, CHECK 0–200 |
 | over_number | nullable, CHECK 0–50 |
-| is_runs | NOT NULL default false; copy of `stat_type.code = 'RUNS'`, written only by the service (BR-23 index) |
 | created_by_id | FK → user, nullable, ON DELETE SET NULL |
 | created_at | NOT NULL |
 | request_key | UUID, nullable, **UNIQUE**: one per rendered form, so a double tap or resubmit records once (P5-11b) |
-| — | partial UNIQUE (match_id, player_id) WHERE is_runs → BR-23 |
+| over_id | FK → over, nullable, ON DELETE PROTECT (P5-21): the over a cricket ball was in, so its bowler is known |
+| out_end, incoming_batter_id | on a cricket wicket: `STRIKER` / `NON_STRIKER`, and the roster entry who came in (FK → rosterentry, PROTECT; empty on the last wicket) |
+
+*(P5-21 removed `is_runs` and its partial UNIQUE: BR-23's one runs total per batter became BR-49, runs as the sum of each ball's Runs.)*
 
 *Implemented in P5-11a* (`apps/competition/events.py`): recording or deleting an event moves the match's cached score in the same transaction, with the match row locked. Events change only while the match is LIVE, or as a correction once COMPLETED (a scoring correction re-settles the result; one that levels a knockout reopens the match). A walkover or disqualification has no score, so its events are frozen. `python manage.py check_scores` lists any event-scored match whose stored score differs from a recount (changes nothing; exits with an error).
 
@@ -535,6 +558,8 @@ The `Sport.score_label` drives the UI wording ("Goals", "Sets", "Runs").
 | P5-19 | `meet.0007_sport_scoring_event_sets` — `Sport.scoring`, `Event.best_of` / `set_target`, then a data step: each sport's scoring and best of 3 for set sports | Schema + data |
 | P5-19 | `competition.0006_match_sets` — `Match.best_of`, `competition_matchset` (one open set per match), `competition_setpoint` | Schema |
 | P5-20 | `competition.0007_squad` — `competition_squadmember` | Schema |
+| P5-21a | `meet.0008_event_overs` — `Event.overs_per_innings` | Schema |
+| P5-21a | `competition.0008_cricket` — the toss and overs on `match`, `competition_innings`, `competition_over`, the ball fields on `playerevent`, `is_runs` removed; then a data step replacing the old cricket types (it **refuses to run** if any cricket event exists) | Schema + data |
 
 Rules: migrations are committed to Git, never edited after they're applied to a shared database, and run as an explicit deploy step (ADR 0008).
 

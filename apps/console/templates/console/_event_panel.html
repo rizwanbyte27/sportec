@@ -38,13 +38,6 @@
     </fieldset>
     {% endif %}
 
-    {% if panel.is_runs %}
-    <div class="grid gap-1">
-      <label for="{{ panel.id }}-runs" class="text-sm font-medium">Runs this batter scored</label>
-      <input id="{{ panel.id }}-runs" type="number" name="value" min="0" max="999" inputmode="numeric">
-      <p class="text-xs text-muted">Entering it again for the same batter replaces it.</p>
-    </div>
-    {% endif %}
 
     {% if panel.roster is not None %}
     <div class="grid grid-cols-[auto_1fr] items-center gap-2">

@@ -87,6 +87,11 @@ class DecidedBy(models.TextChoices):
     ARMAGEDDON = "ARMAGEDDON", "Armageddon game"
 
 
+class TossChoice(models.TextChoices):
+    BAT = "BAT", "Bat first"
+    BOWL = "BOWL", "Bowl first"
+
+
 class Match(models.Model):
     """
     A fixture between two entries of one event, with its live and final score.
@@ -130,6 +135,12 @@ class Match(models.Model):
     )
     # P5-19, BR-34: the event's best_of, copied when a set match starts.
     best_of = models.PositiveSmallIntegerField(null=True, blank=True, editable=False)
+    # P5-21 cricket: the toss (BR-43) and the overs, copied at Start (BR-34).
+    toss_winner = models.ForeignKey(
+        Team, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    toss_choice = models.CharField(max_length=4, choices=TossChoice.choices, blank=True)
+    overs_per_innings = models.PositiveSmallIntegerField(null=True, blank=True, editable=False)
 
     updated_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
@@ -194,6 +205,23 @@ class Match(models.Model):
                 condition=Q(best_of__isnull=True) | Q(best_of__in=BEST_OF_CHOICES),
                 name="competition_match_best_of",
             ),
+            # BR-43: the toss is a winner and a choice, or nothing yet.
+            models.CheckConstraint(
+                condition=Q(toss_winner__isnull=True, toss_choice="")
+                | (Q(toss_winner__isnull=False) & Q(toss_choice__in=TossChoice.values)),
+                name="competition_match_toss",
+            ),
+            models.CheckConstraint(
+                condition=Q(toss_winner__isnull=True)
+                | Q(toss_winner=F("home_team"))
+                | Q(toss_winner=F("away_team")),
+                name="competition_match_toss_winner_plays",
+            ),
+            models.CheckConstraint(
+                condition=Q(overs_per_innings__isnull=True)
+                | Q(overs_per_innings__gte=1, overs_per_innings__lte=50),
+                name="competition_match_overs",
+            ),
             # A decider score is recorded for both sides or neither.
             models.CheckConstraint(
                 condition=Q(home_tiebreak__isnull=True, away_tiebreak__isnull=True)
@@ -243,6 +271,11 @@ class TableDecider(models.Model):
         return f"{self.team.label}: {self.rank_in_tie} in a tie – {self.team.event}"
 
 
+class OutEnd(models.TextChoices):
+    STRIKER = "STRIKER", "Striker"
+    NON_STRIKER = "NON_STRIKER", "Non-striker"
+
+
 class PlayerEvent(models.Model):
     """
     What one player did in one match, e.g. a goal, a six or a raid ×3 (BR-18).
@@ -262,9 +295,16 @@ class PlayerEvent(models.Model):
     value = models.PositiveSmallIntegerField(default=1)
     minute = models.PositiveSmallIntegerField(null=True, blank=True)
     over_number = models.PositiveSmallIntegerField(null=True, blank=True)
-    # A copy of stat_type.code == "RUNS", so the database can enforce BR-23 with a
-    # partial UNIQUE (a constraint can't look at another table). Set by the service.
-    is_runs = models.BooleanField(default=False, editable=False)
+    # P5-21 cricket: the over the ball was in (so its bowler is known), and on a
+    # wicket, which end was out and who came in. BR-23's one-runs-total rule is gone
+    # (BR-49: a batter's runs are the sum of their Runs entries).
+    over = models.ForeignKey(
+        "Over", on_delete=models.PROTECT, null=True, blank=True, related_name="balls"
+    )
+    out_end = models.CharField(max_length=11, choices=OutEnd.choices, blank=True)
+    incoming_batter = models.ForeignKey(
+        RosterEntry, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
     # One key per rendered form: a double tap or resubmit sends the same key, and
     # the service records it once (P5-11b review). NULL for events made in code.
     request_key = models.UUIDField(null=True, blank=True, unique=True, editable=False)
@@ -286,12 +326,6 @@ class PlayerEvent(models.Model):
             models.CheckConstraint(
                 condition=Q(over_number__isnull=True) | Q(over_number__lte=50),
                 name="competition_playerevent_over_range",
-            ),
-            # BR-23: one Runs entry per batter per match.
-            models.UniqueConstraint(
-                fields=["match", "player"],
-                condition=Q(is_runs=True),
-                name="competition_playerevent_one_runs_entry",
             ),
         ]
 
@@ -387,3 +421,62 @@ class SquadMember(models.Model):
 
     def __str__(self) -> str:
         return f"{self.roster_entry.player.full_name} in the squad for {self.match}"
+
+
+class Innings(models.Model):
+    """
+    One side's innings in a cricket match (P5-21, BR-44). Who is on strike, the
+    runs and whether it is over are worked out from its overs and balls, never
+    stored (cricket.state).
+    """
+
+    match = models.ForeignKey(Match, on_delete=models.CASCADE, related_name="innings")
+    number = models.PositiveSmallIntegerField()
+    batting_team = models.ForeignKey(Team, on_delete=models.PROTECT, related_name="+")
+    opener_striker = models.ForeignKey(RosterEntry, on_delete=models.PROTECT, related_name="+")
+    opener_non_striker = models.ForeignKey(RosterEntry, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["match", "number"]
+        constraints = [
+            models.UniqueConstraint(fields=["match", "number"], name="competition_innings_number"),
+            models.CheckConstraint(
+                condition=Q(number__in=[1, 2]), name="competition_innings_number_range"
+            ),
+            models.CheckConstraint(
+                condition=~Q(opener_striker=F("opener_non_striker")),
+                name="competition_innings_two_openers",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"Innings {self.number} ({self.batting_team.label}) – {self.match}"
+
+
+class Over(models.Model):
+    """One over of an innings and its bowler (BR-45). Open until End over."""
+
+    innings = models.ForeignKey(Innings, on_delete=models.CASCADE, related_name="overs")
+    number = models.PositiveSmallIntegerField()
+    bowler = models.ForeignKey(RosterEntry, on_delete=models.PROTECT, related_name="+")
+    ended_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["innings", "number"]
+        constraints = [
+            models.UniqueConstraint(fields=["innings", "number"], name="competition_over_number"),
+            models.CheckConstraint(
+                condition=Q(number__gte=1, number__lte=50), name="competition_over_number_range"
+            ),
+            # One over is bowled at a time.
+            models.UniqueConstraint(
+                fields=["innings"],
+                condition=Q(ended_at__isnull=True),
+                name="competition_over_one_open",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"Over {self.number} – {self.innings}"

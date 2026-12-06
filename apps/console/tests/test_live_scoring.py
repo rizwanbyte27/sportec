@@ -97,16 +97,17 @@ def test_football_screen_puts_each_button_under_the_score_it_changes(admin_clien
     assert away["scoring"][2]["team"].label == "COMP"  # MECH's own-goal button
 
 
-def test_cricket_wicket_sits_under_the_batting_side(admin_client, college_admin):
+def test_a_p5_21_cricket_match_takes_balls_only_from_the_innings_controls(
+    admin_client, college_admin
+):
+    # P5-21a: balls go through competition.cricket (toss, innings, over); the general
+    # panels are refused until P5-21b replaces them with the cricket screen.
     match = live(college_admin, "cricket")
 
-    home, _ = score_page(admin_client, match).context["event_columns"]
+    response = post_event(admin_client, match, stat("cricket", "WIDE"), match.home_team, value="1")
 
-    wicket = next(b for b in home["scoring"] if b["stat_type"].code == "WICKET")
-    team_runs = next(b for b in home["scoring"] if b["stat_type"].code == "TEAM_RUNS")
-    assert (wicket["label"], wicket["team"].label) == ("Wicket · by MECH", "MECH")
-    assert team_runs["values"] == [1, 2, 3]  # picked in the panel, saved on Update score
-    assert team_runs["roster"] is None  # a team event: no player to pick
+    assert "Record cricket balls with the innings controls." in response.content.decode()
+    assert not PlayerEvent.objects.exists()
 
 
 def test_manual_sports_change_the_score_through_a_panel(admin_client, college_admin):
@@ -177,7 +178,7 @@ def test_a_request_for_a_team_or_type_not_in_this_match_is_a_404(admin_client, c
     responses = [
         admin_client.post(url, {"stat_type": stat("football", "GOAL").pk, "team": it.pk}),
         admin_client.post(
-            url, {"stat_type": stat("cricket", "SIX").pk, "team": match.home_team_id}
+            url, {"stat_type": stat("cricket", "BAT").pk, "team": match.home_team_id}
         ),
         admin_client.post(url, {"stat_type": 1, "team": "abc"}),
         admin_client.post(url, {"stat_type": "x", "team": match.home_team_id}),
@@ -260,17 +261,7 @@ def test_record_a_goal_then_undo_it(admin_client, college_admin):
     assert (match.home_score, PlayerEvent.objects.count()) == (0, 0)
 
 
-def test_team_runs_and_extras_are_one_tap(admin_client, college_admin):
-    match = live(college_admin, "cricket")
-
-    post_event(admin_client, match, stat("cricket", "TEAM_RUNS"), match.home_team, value="2")
-    post_event(admin_client, match, stat("cricket", "EXTRA"), match.away_team, value="1")
-
-    match.refresh_from_db()
-    assert (match.home_score, match.away_score) == (2, 1)
-
-
-def test_kabaddi_multiplier_and_a_batters_runs(admin_client, college_admin):
+def test_kabaddi_multiplier(admin_client, college_admin):
     kabaddi = live(college_admin, "kabaddi")
     raider = kabaddi.away_team.roster.order_by("pk").first().player
     post_event(
@@ -283,27 +274,6 @@ def test_kabaddi_multiplier_and_a_batters_runs(admin_client, college_admin):
     )
     kabaddi.refresh_from_db()
     assert kabaddi.away_score == 3
-
-    cricket = live(college_admin, "cricket")
-    batter = cricket.home_team.roster.order_by("pk").first().player
-    response = post_event(
-        admin_client,
-        cricket,
-        stat("cricket", "RUNS"),
-        cricket.home_team,
-        player=batter.pk,
-        value="",
-    )
-    assert "Enter a number." in response.content.decode()  # back, with the panel open
-    post_event(
-        admin_client,
-        cricket,
-        stat("cricket", "RUNS"),
-        cricket.home_team,
-        player=batter.pk,
-        value="38",
-    )
-    assert PlayerEvent.objects.get(is_runs=True).value == 38
 
 
 def test_a_refused_event_reopens_its_panel_with_the_reason(admin_client, college_admin):
@@ -404,7 +374,7 @@ def test_a_double_tap_records_the_goal_once(admin_client, college_admin):
 
 
 def test_each_rendered_form_has_its_own_key(admin_client, college_admin):
-    match = live(college_admin, "cricket")
+    match = live(college_admin, "football")
     panels = [
         p
         for column in score_page(admin_client, match).context["event_columns"]
@@ -429,23 +399,19 @@ def test_a_double_tap_on_undo_says_already_removed(admin_client, college_admin):
     assert admin_client.post(url).status_code == 404  # no match to go back to
 
 
-def test_a_walkover_and_a_player_on_team_runs_are_refused(admin_client, college_admin):
+def test_a_walkover_takes_no_events(admin_client, college_admin):
+    # (Its team-runs half went with the old cricket types in P5-21; "a team event
+    # takes no player" is tested in competition/tests/test_player_events.py.)
     walkover = live(college_admin, "football")
     results.record_walkover(
         actor=college_admin, match=walkover, winner=walkover.home_team, result_type="WALKOVER"
     )
-    cricket = live(college_admin, "cricket")
-    batter = cricket.home_team.roster.order_by("pk").first().player
 
     response = post_event(
         admin_client, walkover, stat("football", "GOAL"), walkover.home_team, player="none"
     )
-    team_runs = post_event(
-        admin_client, cricket, stat("cricket", "TEAM_RUNS"), cricket.home_team, player=batter.pk
-    )
 
     assert "was a walkover, so it has no score" in response.content.decode()
-    assert "Team runs is a team event: no player." in team_runs.content.decode()
     assert not PlayerEvent.objects.exists()
 
 

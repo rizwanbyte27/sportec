@@ -235,6 +235,10 @@ class Event(models.Model):
         blank=True,
         help_text="Optional hint shown while a set is played, e.g. 15 (not enforced).",
     )
+    # P5-21: cricket only; a match can't start until it is set (never guessed).
+    overs_per_innings = models.PositiveSmallIntegerField(
+        null=True, blank=True, help_text="Cricket only: overs per innings (1–50)."
+    )
 
     class Meta:
         ordering = ["sport__display_order", "discipline", "-gender"]  # Men before Women
@@ -258,6 +262,11 @@ class Event(models.Model):
             models.CheckConstraint(
                 condition=Q(set_target__isnull=True) | Q(set_target__gte=1, set_target__lte=99),
                 name="meet_event_set_target",
+            ),
+            models.CheckConstraint(
+                condition=Q(overs_per_innings__isnull=True)
+                | Q(overs_per_innings__gte=1, overs_per_innings__lte=50),
+                name="meet_event_overs_per_innings",
             ),
             # Squad size must match what an entry is: 1 player, 2 players, or a team.
             models.CheckConstraint(
@@ -300,6 +309,8 @@ class Event(models.Model):
             errors["best_of"] = f"{self.sport} is not played in sets: leave this empty."
         if self.set_target is not None and self.sport.scoring != Scoring.SET_POINTS:
             errors["set_target"] = f"{self.sport} has no points within a set: leave this empty."
+        if self.overs_per_innings is not None and not self.sport.uses_wickets:
+            errors["overs_per_innings"] = f"{self.sport} has no overs: leave this empty."
         if errors:
             raise ValidationError(errors)
 

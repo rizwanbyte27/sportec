@@ -73,6 +73,7 @@ class EventAdmin(admin.ModelAdmin):
         "qualifiers_per_group",
         "best_of",
         "set_target",
+        "overs_per_innings",
         "is_active",
     )
     list_filter = ("gender", "entry_kind", "format", "is_active", "sport")
@@ -84,6 +85,7 @@ class EventAdmin(admin.ModelAdmin):
         "qualifiers_per_group",
         "best_of",
         "set_target",
+        "overs_per_innings",
         "is_active",
     )
     # What an event *is*: changing these would make it a different event under the same

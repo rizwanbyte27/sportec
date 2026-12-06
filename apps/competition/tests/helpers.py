@@ -3,18 +3,26 @@
 from apps.competition import squads
 from apps.competition.models import Match
 from apps.meet import services as meet
-from apps.meet.models import EntryKind
+from apps.meet.models import EntryKind, Event
 from apps.meet.tests.factories import PlayerFactory
 
 
 def pick_squads(admin, match):
     """
-    Give each team of a team event a full squad, as an admin would before Start:
-    the roster is topped up to the event's players on the field (`squad_min`), the
-    players already on it become starters first, and any extra sit on the bench.
-    Singles and doubles need nothing (Start takes their roster).
+    Everything a match needs before Start, as an admin would do it. Each team of a
+    team event gets a full squad: the roster is topped up to the event's players on
+    the field (`squad_min`), the players already on it become starters first, and
+    any extra sit on the bench (singles and doubles need nothing). A cricket match
+    also gets its toss (home wins and bats) and, if the event has none yet, 5 overs
+    per innings (P5-21).
     """
     event = match.event
+    if event.sport.uses_wickets:
+        if event.overs_per_innings is None:
+            Event.objects.filter(pk=event.pk).update(overs_per_innings=5)
+            event.overs_per_innings = 5
+        match.toss_winner, match.toss_choice = match.home_team, "BAT"
+        match.save(update_fields=["toss_winner", "toss_choice"])
     if event.entry_kind != EntryKind.TEAM:
         return match
     needed = event.squad_min
