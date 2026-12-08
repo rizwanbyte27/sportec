@@ -24,10 +24,10 @@ from django.db import transaction
 from django.db.models import Q
 
 from apps.accounts.permissions import require_event_permission
-from apps.meet.models import Sport, StatType, Team
+from apps.meet.models import Clock, Sport, StatType, Team
 
 from . import squads
-from .models import DecidedBy, Match, MatchSet, ResultType, SetPoint, Stage, Status
+from .models import ClockPeriod, DecidedBy, Match, MatchSet, ResultType, SetPoint, Stage, Status
 from .services import check_knockouts_still_qualify
 
 # BR-07, BR-29: how each sport settles a level match that needs a winner.
@@ -121,6 +121,12 @@ def start_match(*, actor, match: Match) -> Match:
                 f"{match.event} has no overs per innings yet: a College Admin sets it in the admin."
             )
         match.overs_per_innings = match.event.overs_per_innings
+    if sport.clock != Clock.NONE:  # P5-22, BR-36: the half length, copied
+        if sport.clock == Clock.DOWN and match.event.half_minutes is None:
+            raise ValidationError(
+                f"{match.event} has no half length yet: a College Admin sets it in the admin."
+            )
+        match.half_minutes = match.event.half_minutes
     squads.ready_to_start(match)  # P5-20, BR-32: both squads picked
     match.status = Status.LIVE
     if sport.uses_wickets:
@@ -148,6 +154,9 @@ def undo_start(*, actor, match: Match) -> Match:
     squads.undo_auto_squads(match)  # singles/doubles: Start filled them; Start will again
     match.innings.all().delete()  # cricket: an innings opened but not a ball bowled
     match.overs_per_innings = None
+    if match.clock_period:  # P5-22: the clock may have started; nothing was scored
+        raise ValidationError(f"{match}'s clock has started, so it stays live.")
+    match.half_minutes = None
     match.best_of = None
     match.status = Status.SCHEDULED
     match.home_wickets = match.away_wickets = None
@@ -252,6 +261,12 @@ def finish_match(*, actor, match: Match, winner: Team | None = None) -> Match:
         live = current(match)
         if live.innings.number < 2 or not live.is_over:
             raise ValidationError("A cricket match finishes once the second innings is over.")
+    if (
+        match.event.sport.clock == Clock.DOWN
+        and match.half_minutes is not None
+        and match.clock_period != ClockPeriod.FULL_TIME
+    ):  # P5-22: kabaddi's time is compulsory
+        raise ValidationError("Kabaddi finishes at full time: end the second half on the clock.")
     if match.event.sport.uses_sets:  # BR-51: only once a side has won enough sets
         needed = sets_to_win(match)
         if max(match.home_score, match.away_score) != needed:

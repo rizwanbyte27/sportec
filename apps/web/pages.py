@@ -16,7 +16,7 @@ from django.db.models import Count, F, Q
 from django.http import Http404
 from django.utils import timezone
 
-from apps.competition import awards, cricket, events, sets, squads, standings
+from apps.competition import awards, clock, cricket, events, sets, squads, standings
 from apps.competition.models import (
     DRAWABLE_STAGES,
     GroupEntry,
@@ -170,13 +170,15 @@ def match_context(match: Match) -> dict:
     # Recording order, not minute order: the minute is optional, so sorting by it would
     # scatter events that have none. A late correction therefore appears at the end.
     rows = (
-        PlayerEvent.objects.filter(match=match)
+        PlayerEvent.objects.filter(match=match, linked_to__isnull=True)  # P5-22: merged
         .select_related("stat_type", "player", "team__department", "team__event")
+        .prefetch_related("linked__stat_type")
         .order_by("created_at", "pk")
     )
     return {
         "match": match,
-        "timeline": [events.describe(row) for row in rows],
+        "timeline": [events.describe_with_links(row) for row in rows],
+        "clock": clock.face(match) if clock.has_clock(match) and match.clock_period else None,
         "result": result_line(match),
         "set_lines": sets.lines(match) if match.event.sport.uses_sets else [],  # P5-19
         "innings": cricket.cards(match) if match.event.sport.uses_wickets else [],  # P5-21b

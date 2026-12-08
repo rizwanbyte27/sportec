@@ -46,11 +46,14 @@
       <input id="{{ panel.id }}-when" type="number" name="over_number" min="0" max="50" inputmode="numeric" placeholder="optional">
       {% else %}
       <label for="{{ panel.id }}-when" class="text-sm font-medium">Minute</label>
-      <input id="{{ panel.id }}-when" type="number" name="minute" min="0" max="200" inputmode="numeric" placeholder="optional">
+      <input id="{{ panel.id }}-when" type="number" name="minute" min="0" max="200" inputmode="numeric" placeholder="optional" {% if panel.minute_now %}value="{{ panel.minute_now }}"{% endif %}>
       {% endif %}
     </div>
     {% endif %}
 
+    {% if panel.all_out %}
+    <label class="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="all_out" value="1" class="size-5"> This caused an all out (+2)</label>
+    {% endif %}
     <button type="submit" class="btn-primary h-14 w-full text-lg">Update score</button>
   </form>
 </details>

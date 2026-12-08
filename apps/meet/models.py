@@ -40,6 +40,16 @@ class Scoring(models.TextChoices):
 
 
 SET_SCORING = (Scoring.SET_POINTS, Scoring.SETS)
+
+
+class Clock(models.TextChoices):
+    """P5-22: whether a sport's match page has a clock, and which way it runs."""
+
+    NONE = "NONE", "No clock"
+    UP = "UP", "Counts up (the referee ends a half)"
+    DOWN = "DOWN", "Counts down from the half length"
+
+
 BEST_OF_CHOICES = (1, 3, 5, 7)  # odd, so a match can never end level (BR-51)
 
 
@@ -47,6 +57,7 @@ class Sport(models.Model):
     """One of the 9 sports, with its group/league points rules (PRD BR-08)."""
 
     Scoring = Scoring
+    Clock = Clock
 
     code = models.SlugField(max_length=20, unique=True, help_text="URL name, e.g. 'tug-of-war'.")
     name = models.CharField(max_length=40, unique=True)
@@ -62,6 +73,12 @@ class Sport(models.Model):
         choices=Scoring.choices,
         default=Scoring.RESULT,
         help_text="Seeded and read-only: the live scoring screens depend on it.",
+    )
+    clock = models.CharField(
+        max_length=4,
+        choices=Clock.choices,
+        default=Clock.NONE,
+        help_text="Seeded and read-only: the match clock depends on it.",
     )
     display_order = models.PositiveSmallIntegerField(default=0)
 
@@ -83,6 +100,9 @@ class Sport(models.Model):
             ),
             models.CheckConstraint(
                 condition=Q(scoring__in=Scoring.values), name="meet_sport_scoring_valid"
+            ),
+            models.CheckConstraint(
+                condition=Q(clock__in=Clock.values), name="meet_sport_clock_valid"
             ),
         ]
 
@@ -235,6 +255,11 @@ class Event(models.Model):
         blank=True,
         help_text="Optional hint shown while a set is played, e.g. 15 (not enforced).",
     )
+    # P5-22: minutes per half for sports with a clock. Kabaddi can't start without it
+    # (never guessed); in football it only numbers the second half's minutes.
+    half_minutes = models.PositiveSmallIntegerField(
+        null=True, blank=True, help_text="Football and kabaddi: minutes per half (1–60)."
+    )
     # P5-21: cricket only; a match can't start until it is set (never guessed).
     overs_per_innings = models.PositiveSmallIntegerField(
         null=True, blank=True, help_text="Cricket only: overs per innings (1–50)."
@@ -267,6 +292,11 @@ class Event(models.Model):
                 condition=Q(overs_per_innings__isnull=True)
                 | Q(overs_per_innings__gte=1, overs_per_innings__lte=50),
                 name="meet_event_overs_per_innings",
+            ),
+            models.CheckConstraint(
+                condition=Q(half_minutes__isnull=True)
+                | Q(half_minutes__gte=1, half_minutes__lte=60),
+                name="meet_event_half_minutes",
             ),
             # Squad size must match what an entry is: 1 player, 2 players, or a team.
             models.CheckConstraint(
@@ -309,6 +339,8 @@ class Event(models.Model):
             errors["best_of"] = f"{self.sport} is not played in sets: leave this empty."
         if self.set_target is not None and self.sport.scoring != Scoring.SET_POINTS:
             errors["set_target"] = f"{self.sport} has no points within a set: leave this empty."
+        if self.half_minutes is not None and self.sport.clock == Clock.NONE:
+            errors["half_minutes"] = f"{self.sport} has no match clock: leave this empty."
         if self.overs_per_innings is not None and not self.sport.uses_wickets:
             errors["overs_per_innings"] = f"{self.sport} has no overs: leave this empty."
         if errors:

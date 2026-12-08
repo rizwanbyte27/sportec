@@ -87,6 +87,27 @@ class DecidedBy(models.TextChoices):
     ARMAGEDDON = "ARMAGEDDON", "Armageddon game"
 
 
+class ClockPeriod(models.TextChoices):
+    """P5-22 (BR-36): where a timed match's clock is. Extra time is used from P5-24."""
+
+    NOT_STARTED = "", "Not started"
+    FIRST_HALF = "FIRST_HALF", "First half"
+    BREAK = "BREAK", "Break"
+    SECOND_HALF = "SECOND_HALF", "Second half"
+    FULL_TIME = "FULL_TIME", "Full time"
+    ET_FIRST = "ET_FIRST", "Extra time, first half"
+    ET_BREAK = "ET_BREAK", "Extra time break"
+    ET_SECOND = "ET_SECOND", "Extra time, second half"
+
+
+PLAYING_PERIODS = [
+    ClockPeriod.FIRST_HALF,
+    ClockPeriod.SECOND_HALF,
+    ClockPeriod.ET_FIRST,
+    ClockPeriod.ET_SECOND,
+]
+
+
 class TossChoice(models.TextChoices):
     BAT = "BAT", "Bat first"
     BOWL = "BOWL", "Bowl first"
@@ -103,6 +124,7 @@ class Match(models.Model):
 
     Stage = Stage
     Status = Status
+    ClockPeriod = ClockPeriod
     ResultType = ResultType
     DecidedBy = DecidedBy
 
@@ -141,6 +163,15 @@ class Match(models.Model):
     )
     toss_choice = models.CharField(max_length=4, choices=TossChoice.choices, blank=True)
     overs_per_innings = models.PositiveSmallIntegerField(null=True, blank=True, editable=False)
+    # P5-22 (BR-36, F3): the clock as facts, never a running timer. Time played in the
+    # current half = banked + (now - running_since); running_since is empty when paused.
+    clock_period = models.CharField(
+        max_length=11, choices=ClockPeriod.choices, blank=True, default=ClockPeriod.NOT_STARTED
+    )
+    clock_running_since = models.DateTimeField(null=True, blank=True)
+    clock_banked_seconds = models.PositiveIntegerField(default=0)
+    clock_first_half_seconds = models.PositiveIntegerField(null=True, blank=True)
+    half_minutes = models.PositiveSmallIntegerField(null=True, blank=True, editable=False)
 
     updated_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
@@ -222,6 +253,19 @@ class Match(models.Model):
                 | Q(overs_per_innings__gte=1, overs_per_innings__lte=50),
                 name="competition_match_overs",
             ),
+            models.CheckConstraint(
+                condition=Q(clock_period__in=ClockPeriod.values), name="competition_match_clock"
+            ),
+            # The clock runs only in a half (never on a break, before or after).
+            models.CheckConstraint(
+                condition=Q(clock_running_since__isnull=True) | Q(clock_period__in=PLAYING_PERIODS),
+                name="competition_match_clock_runs_in_a_half",
+            ),
+            models.CheckConstraint(
+                condition=Q(half_minutes__isnull=True)
+                | Q(half_minutes__gte=1, half_minutes__lte=60),
+                name="competition_match_half_minutes",
+            ),
             # A decider score is recorded for both sides or neither.
             models.CheckConstraint(
                 condition=Q(home_tiebreak__isnull=True, away_tiebreak__isnull=True)
@@ -302,6 +346,12 @@ class PlayerEvent(models.Model):
         "Over", on_delete=models.PROTECT, null=True, blank=True, related_name="balls"
     )
     out_end = models.CharField(max_length=11, choices=OutEnd.choices, blank=True)
+    # P5-22: an event saved together with this one by the same Update score (kabaddi's
+    # All out with its raid; football's assist with its goal in P5-23). Deleting the
+    # main event deletes it too (its score effect is reversed by events.delete_event).
+    linked_to = models.ForeignKey(
+        "self", on_delete=models.CASCADE, null=True, blank=True, related_name="linked"
+    )
     incoming_batter = models.ForeignKey(
         RosterEntry, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
     )

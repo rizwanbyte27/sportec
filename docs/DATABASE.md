@@ -258,6 +258,7 @@ Every table has a surrogate `id BIGINT` primary key (Django default). Natural ke
 | win_points, draw_points, loss_points | NOT NULL, CHECK ≥ 0; CHECK (win ≥ draw ≥ loss) |
 | — | CHECK (allows_draw OR draw_points = 0) |
 | scoring | CHECK in (`EVENTS`, `SET_POINTS`, `SETS`, `RESULT`) (P5-19): which live screen the sport gets; seeded, read-only in the Django admin |
+| clock | CHECK in (`NONE`, `UP`, `DOWN`) (P5-22): football counts up, kabaddi counts down; seeded, read-only |
 
 Seeded by a **data migration** with the 9 sports and PRD BR-08 defaults; there is no "add sport" screen (the sport list is fixed by the PRD).
 
@@ -278,6 +279,7 @@ Seeded by a **data migration** with the 9 sports and PRD BR-08 defaults; there i
 | best_of | nullable; CHECK NULL or in (1, 3, 5, 7) (P5-19, BR-51); required for set sports and empty for the others (`Event.clean`, which the Django admin runs); seeded 3 |
 | set_target | nullable; CHECK NULL or 1–99; a hint only ("to 15"), set sports with points |
 | overs_per_innings | nullable; CHECK NULL or 1–50 (P5-21); cricket only (`Event.clean`); never seeded: a cricket match can't start until it is set |
+| half_minutes | nullable; CHECK NULL or 1–60 (P5-22); sports with a clock only; never seeded: kabaddi can't start until it is set, football uses it only to number second-half minutes |
 | — | **UNIQUE (sport_id, gender, discipline)** |
 
 Seeded by a data migration (18 rows, `is_active = true`) with rulebook squad sizes and formats; the College Admin can edit them or deactivate events not being held.
@@ -352,6 +354,7 @@ Display label is derived: `COMP` in team events, `COMP 2` when a department has 
 | best_of | nullable; CHECK NULL or in (1, 3, 5, 7); the event's value **copied when a set match starts** (BR-34), so a later admin change doesn't touch it |
 | toss_winner_id, toss_choice | cricket (P5-21, BR-43): both or neither (CHECK); the winner is one of the two teams (CHECK); choice `BAT` / `BOWL` |
 | overs_per_innings | nullable, CHECK 1–50; copied from the event at Start |
+| clock_period, clock_running_since, clock_banked_seconds, clock_first_half_seconds, half_minutes | P5-22 (BR-36): the clock as facts, never a running timer. Time played in the period = banked + (now − running_since); CHECK the period is a known one, and the clock runs only in a half. `half_minutes` is copied at Start |
 
 Rules that span several rows (both teams in the same event and same group; draw allowed for this sport; winner consistent with the score) are enforced in `competition.services` — PostgreSQL `CHECK` constraints can only see one row.
 
@@ -455,6 +458,7 @@ One side's innings. Who is on strike, the runs and whether it is over are replay
 | created_at | NOT NULL |
 | request_key | UUID, nullable, **UNIQUE**: one per rendered form, so a double tap or resubmit records once (P5-11b) |
 | over_id | FK → over, nullable, ON DELETE PROTECT (P5-21): the over a cricket ball was in, so its bowler is known |
+| linked_to_id | FK → playerevent (self), nullable, ON DELETE CASCADE (P5-22): an event saved with another by the same Update score (kabaddi's All out with its raid; P5-23's assist with its goal); one Undo removes both, and `events.delete_event` reverses both effects |
 | out_end, incoming_batter_id | on a cricket wicket: `STRIKER` / `NON_STRIKER`, and the roster entry who came in (FK → rosterentry, PROTECT; empty on the last wicket) |
 
 *(P5-21 removed `is_runs` and its partial UNIQUE: BR-23's one runs total per batter became BR-49, runs as the sum of each ball's Runs.)*
@@ -559,6 +563,8 @@ The `Sport.score_label` drives the UI wording ("Goals", "Sets", "Runs").
 | P5-19 | `competition.0006_match_sets` — `Match.best_of`, `competition_matchset` (one open set per match), `competition_setpoint` | Schema |
 | P5-20 | `competition.0007_squad` — `competition_squadmember` | Schema |
 | P5-21a | `meet.0008_event_overs` — `Event.overs_per_innings` | Schema |
+| P5-22 | `meet.0009_sport_clock_event_half` — `Sport.clock` (seeded), `Event.half_minutes` | Schema + data |
+| P5-22 | `competition.0009_clock_and_links` — the match clock fields, `PlayerEvent.linked_to`; kabaddi rules (raid and bonus name the raider, bonus 1, tackle 1–2) and the All out type. **Adds only**: nothing removed or renamed | Schema + data |
 | P5-21a | `competition.0008_cricket` — the toss and overs on `match`, `competition_innings`, `competition_over`, the ball fields on `playerevent`, `is_runs` removed; then a data step replacing the old cricket types (it **refuses to run** if any cricket event exists) | Schema + data |
 
 Rules: migrations are committed to Git, never edited after they're applied to a shared database, and run as an explicit deploy step (ADR 0008).

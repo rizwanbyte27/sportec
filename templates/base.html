@@ -25,6 +25,7 @@
   <script src="{% static 'js/theme.js' %}" defer></script>
   {# HTMX 2.0.11, vendored and checksum-tested (P5-12, ADR 0003): live scores poll without a full reload. #}
   <script src="{% static 'js/htmx.min.js' %}" defer></script>
+  <script src="{% static 'js/clock.js' %}" defer></script>{# P5-22: match clocks tick #}
   {% block head %}{% endblock %}
 </head>
 <body class="flex min-h-dvh flex-col">

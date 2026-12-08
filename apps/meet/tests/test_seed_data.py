@@ -171,7 +171,7 @@ def test_event_url_slug():
         ("football", ["GOAL", "PENALTY_GOAL", "OWN_GOAL", "ASSIST", "SAVE", "TACKLE"]),  # v1.10
         # P5-21 (competition.0008): ball by scoring ball, for the batting side.
         ("cricket", ["BAT", "WIDE", "NO_BALL", "BYE", "LEG_BYE", "WICKET", "SWAP"]),
-        ("kabaddi", ["RAID_POINT", "BONUS_POINT", "TACKLE_POINT"]),
+        ("kabaddi", ["RAID_POINT", "BONUS_POINT", "TACKLE_POINT", "ALL_OUT"]),  # P5-22
         ("volleyball", ["SPIKE", "ACE", "BLOCK"]),
         ("throwball", ["POINT"]),
         ("tug-of-war", []),
@@ -239,11 +239,23 @@ def test_cricket_extras_have_no_player_and_swap_changes_no_score():
     assert not _stat("cricket", "SWAP").changes_score
 
 
-def test_kabaddi_points_take_a_multiplier_up_to_four():
-    for code in ("RAID_POINT", "BONUS_POINT", "TACKLE_POINT"):
+def test_kabaddi_points_as_the_developer_confirmed():
+    # P5-22 (competition.0009): raid 1–4 and bonus 1 name the raider; tackle 1–2
+    # (2 = super tackle); All out is +2 for a team, no player.
+    expected = {
+        "RAID_POINT": ("REQUIRED", 1, 4, 1),
+        "BONUS_POINT": ("REQUIRED", 1, 1, 1),
+        "TACKLE_POINT": ("OPTIONAL", 1, 2, 1),
+        "ALL_OUT": ("NONE", 1, 1, 2),
+    }
+    for code, (rule, low, high, amount) in expected.items():
         stat = _stat("kabaddi", code)
-        assert (stat.value_min, stat.value_max) == (1, 4)
-        assert stat.changes_score
+        assert (stat.player_rule, stat.value_min, stat.value_max, stat.effect_amount) == (
+            rule,
+            low,
+            high,
+            amount,
+        ), code
 
 
 # ── Departments and meet info ─────────────────────────

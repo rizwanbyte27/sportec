@@ -1,0 +1,4 @@
+{# P5-22: a match clock face. Needs `face` (competition.clock.Face); clock.js makes it tick. #}
+{# `server_ms` only where the page is never cached (the console): it corrects a phone's wrong clock. #}
+{# Public pages can be up to 30 s old at the edge, so there the phone's own (network-set) clock is used. #}
+<span data-clock data-since="{{ face.since_ms|default_if_none:'' }}" data-banked="{{ face.banked }}" data-down="{% if face.down %}1{% else %}0{% endif %}" data-limit="{{ face.limit|default_if_none:0 }}" data-offset="{{ face.offset }}"{% if server_ms %} data-now="{{ server_ms }}"{% endif %} class="num">{{ face.text }}</span>
