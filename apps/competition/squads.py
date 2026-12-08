@@ -18,6 +18,7 @@ the match row itself.
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q
 
 from apps.accounts.permissions import require_event_permission
 from apps.meet.models import EntryKind, Player, RosterEntry, Team
@@ -157,6 +158,14 @@ def save_squad(*, actor, match: Match, team: Team, starters, bench) -> list[Squa
     current = {
         place.roster_entry_id: place for place in match.squad.filter(roster_entry__team=team)
     }
+    # P5-25: once a substitution is made, the starters are history; changes go
+    # through substitutions (a late arrival can still join the bench).
+    if match.substitutions.filter(team=team).exists():
+        was = {pk for pk, place in current.items() if place.is_starter}
+        if was != starters:
+            raise ValidationError(
+                "The starters are fixed after the first substitution: use a substitution."
+            )
     leaving = [current[pk] for pk in current.keys() - wanted]
     if leaving and match.status == Status.LIVE:
         busy = set(
@@ -164,6 +173,12 @@ def save_squad(*, actor, match: Match, team: Team, starters, bench) -> list[Squa
                 match=match, team=team, player__in=[p.roster_entry.player_id for p in leaving]
             ).values_list("player__full_name", flat=True)
         )
+        # P5-25: a player in a substitution is part of the match's history too.
+        gone = [p.roster_entry_id for p in leaving]
+        for sub in match.substitutions.filter(
+            Q(player_off__in=gone) | Q(player_on__in=gone)
+        ).select_related("player_off__player", "player_on__player"):
+            busy |= {e.player.full_name for e in (sub.player_off, sub.player_on) if e.pk in gone}
         if busy:
             raise ValidationError(
                 f"{', '.join(sorted(busy))} already {'has' if len(busy) == 1 else 'have'} "

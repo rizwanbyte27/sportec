@@ -160,9 +160,13 @@ def test_only_squad_players_can_score(college_admin):
     match = results.start_match(actor=college_admin, match=match)
     roster = entries(match.home_team)
 
-    goal(college_admin, match, match.home_team, roster[9].player)  # the bench player
+    goal(college_admin, match, match.home_team, roster[0].player)  # a starter
     with pytest.raises(ValidationError, match="is not in COMP's squad for this match"):
         goal(college_admin, match, match.home_team, roster[10].player)  # out
+    # P5-25 (BR-38): in football the bench is in the squad but not on the field, so it
+    # can't score until it comes on (until P5-25 a bench player could be credited).
+    with pytest.raises(ValidationError, match="is not on the field"):
+        goal(college_admin, match, match.home_team, roster[9].player)
 
 
 def test_the_panels_list_the_squad_starters_first(college_admin):

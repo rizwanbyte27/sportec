@@ -42,7 +42,7 @@
 {% if event_columns and match.status == "LIVE" %}
 {% include "console/_event_controls.html" %}
 {% elif event_columns and match.status == "COMPLETED" and match.result_type == "PLAYED" %}
-<details class="card mt-4 p-4" {% if open_panel|slice:":3" == "ev-" %}open{% endif %}>
+<details class="card mt-4 p-4" {% if open_panel|slice:":3" == "ev-" or open_panel|slice:":4" == "sub-" %}open{% endif %}>
   <summary class="min-h-11 cursor-pointer content-center font-medium">Correct player events</summary>
   <p class="mt-1 text-sm text-muted">The match is finished: a change to the score decides the result again.</p>
   {% include "console/_undo.html" %}

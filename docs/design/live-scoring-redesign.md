@@ -210,7 +210,7 @@ Build days: Dec 5–13 (9 days). Sprint 4 hardening Dec 14–17 stays. Estimate 
 | P5-22 | **Clock + kabaddi**: periods, pause, break, countdown, minute fill; All out; value ranges | competition, console, tiny JS | elapsed after pause; kabaddi can't start without half length; all out + raid in one Update | 1 d | yes |
 | P5-23 | **Football cards** | competition, console | second yellow sends off; a sent-off player can't score or come back | 0.5 d | data |
 | P5-24 | Football **extra time** (cut 2nd) | results `_settle`, clock periods | group never; knockout level → ET or penalties | 0.5 d | no |
-| P5-25 | Football **substitutions with re-entry** (cut 3rd) | competition, console | off player can't score; re-entry works; 9 on field kept; BR-41 | 1 d | yes |
+| P5-25 | Football and kabaddi **substitutions with re-entry** (cut 3rd; kabaddi added 2026-12-08) | competition, console | off player can't score; re-entry works; 9 on field kept; BR-41 | 1 d | yes |
 | P5-26 | **Bowler over limit** (cut 1st) | meet, cricket picker | bowler at the limit refused | 0.25 d | yes |
 
 Each stage: ruff, the full pytest suite, `makemigrations --check`, the CSS build, a 375 px browser

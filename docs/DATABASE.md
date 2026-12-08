@@ -426,6 +426,20 @@ A roster player picked for one match: a starter or on the bench (BR-32).
 
 Start needs both squads of a team event with exactly `event.squad_min` starters (`competition/squads.py`); singles and doubles take their roster at Start. Player events need a squad player; a match live or finished before P5-20 has no squad and uses the roster.
 
+### competition_substitution (P5-25)
+One player off and one on, at a minute, in football or kabaddi (BR-38). Who is on the field is replayed from the starters and these rows; nothing else is stored.
+
+| Column | Constraints |
+|---|---|
+| match_id | FK → match, ON DELETE CASCADE |
+| team_id | FK → team, ON DELETE PROTECT |
+| player_off_id, player_on_id | FK → rosterentry, **ON DELETE PROTECT**; **CHECK player_off ≠ player_on** |
+| minute | required, **CHECK 0–200** |
+| request_key | UUID, nullable, UNIQUE (a double tap counts once) |
+| created_by_id, created_at | who and when; ordering (match, minute, created_at, id) |
+
+`competition/subs.py` checks the rest: the player going off is on the field at the minute, the one coming on is a squad player off it and not sent off, and the minute doesn't rewrite later history. BR-41 (delete only with nothing later for either player) is also there.
+
 ### competition_innings (P5-21)
 One side's innings. Who is on strike, the runs and whether it is over are replayed from its overs and balls (`competition/cricket.py`), never stored.
 
@@ -513,6 +527,7 @@ Rules the database can't see (one row only) live in `competition.services.record
 | A player on a roster | **Blocked**; remove from rosters first | Prevents accidental data loss |
 | An admin user | Assignments go; matches and player events keep `updated_by` / `created_by = NULL` | Results must survive staff changes |
 | A player with player events | **Blocked** | Their goals and sixes are part of match history |
+| A roster entry in a substitution | **Blocked** (PROTECT); the service also keeps them in the match squad | The substitution is match history |
 
 ## 6. Indexes
 
@@ -566,6 +581,7 @@ The `Sport.score_label` drives the UI wording ("Goals", "Sets", "Runs").
 | P5-22 | `meet.0009_sport_clock_event_half` — `Sport.clock` (seeded), `Event.half_minutes` | Schema + data |
 | P5-23 | `meet.0010_football_cards` — football Yellow card and Red card types (no score effect, player named); display order. Data only, additions only | Data |
 | P5-22 | `competition.0009_clock_and_links` — the match clock fields, `PlayerEvent.linked_to`; kabaddi rules (raid and bonus name the raider, bonus 1, tackle 1–2) and the All out type. **Adds only**: nothing removed or renamed | Schema + data |
+| P5-25 | `competition.0010_substitutions` — `competition_substitution`. **Adds only** | Schema |
 | P5-21a | `competition.0008_cricket` — the toss and overs on `match`, `competition_innings`, `competition_over`, the ball fields on `playerevent`, `is_runs` removed; then a data step replacing the old cricket types (it **refuses to run** if any cricket event exists) | Schema + data |
 
 Rules: migrations are committed to Git, never edited after they're applied to a shared database, and run as an explicit deploy step (ADR 0008).
