@@ -121,6 +121,7 @@ def start_match(*, actor, match: Match) -> Match:
                 f"{match.event} has no overs per innings yet: a College Admin sets it in the admin."
             )
         match.overs_per_innings = match.event.overs_per_innings
+        match.max_overs_per_bowler = match.event.max_overs_per_bowler  # P5-26; empty = none
     if sport.clock != Clock.NONE:  # P5-22, BR-36: the half length, copied
         if sport.clock == Clock.DOWN and match.event.half_minutes is None:
             raise ValidationError(
@@ -156,6 +157,7 @@ def undo_start(*, actor, match: Match) -> Match:
     squads.undo_auto_squads(match)  # singles/doubles: Start filled them; Start will again
     match.innings.all().delete()  # cricket: an innings opened but not a ball bowled
     match.overs_per_innings = None
+    match.max_overs_per_bowler = None
     if match.clock_period:  # P5-22: the clock may have started; nothing was scored
         raise ValidationError(f"{match}'s clock has started, so it stays live.")
     match.half_minutes = None

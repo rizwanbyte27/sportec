@@ -102,7 +102,7 @@
       <p class="text-sm">The last over: the innings ends.</p>
       {% else %}
       <fieldset><legend class="text-sm font-medium">Next bowler</legend>
-        <div class="mt-1 grid gap-2">{% for entry in cricket.bowlers %}<label class="{{ tile }} px-2 text-sm"><input type="radio" name="next_bowler" value="{{ entry.pk }}" class="sr-only" required>{{ entry.player.full_name }}</label>{% endfor %}</div>
+        <div class="mt-1 grid gap-2">{% for b in cricket.bowlers %}<label class="{{ tile }} px-2 text-sm{% if b.full %} cursor-not-allowed opacity-50{% endif %}"><input type="radio" name="next_bowler" value="{{ b.entry.pk }}" class="sr-only" required{% if b.full %} disabled{% endif %}>{{ b.entry.player.full_name }}{% if b.limit %} · {{ b.overs }}/{{ b.limit }}{% if b.full %}<span class="sr-only">, limit reached</span>{% endif %}{% elif b.overs %} · {{ b.overs }} ov{% endif %}</label>{% endfor %}</div>
       </fieldset>
       {% endif %}
       <button type="submit" class="btn-primary h-12 w-full">Update</button>

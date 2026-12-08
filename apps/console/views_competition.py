@@ -410,7 +410,17 @@ def _cricket_context(match) -> dict | None:
         ctx["non_striker"] = batters.get(st.non_striker.pk) if st.non_striker else None
         ctx["waiting"] = [e for e in team_starters if e.pk not in st.batted]
         ctx["last_wicket"] = st.wickets + 1 >= max(len(team_starters), match.event.squad_min) - 1
-        ctx["bowlers"] = cricket.starters(match, cricket.other(match, st.batting_team))
+        # P5-26: each with their overs so far; at the limit = shown but can't be picked.
+        bowled, limit = cricket.overs_by(st.innings), match.max_overs_per_bowler
+        ctx["bowlers"] = [
+            {
+                "entry": entry,
+                "overs": bowled.get(entry.pk, 0),
+                "limit": limit,
+                "full": limit is not None and bowled.get(entry.pk, 0) >= limit,
+            }
+            for entry in cricket.starters(match, cricket.other(match, st.batting_team))
+        ]
         ctx["last_over"] = st.overs_done + 1 >= match.overs_per_innings
         ctx["need"] = st.target - st.runs if st.target else None
         ctx["runs"] = [1, 2, 3, 4, 5, 6]

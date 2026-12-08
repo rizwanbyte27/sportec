@@ -323,6 +323,14 @@ def record_ball(
 # ── Overs ─────────────────────────────────────────────────────────────────
 
 
+def overs_by(innings: Innings) -> dict[int, int]:
+    """P5-26: overs started by each bowler in this innings, by roster entry id."""
+    counts: dict[int, int] = {}
+    for bowler_id in innings.overs.values_list("bowler_id", flat=True):
+        counts[bowler_id] = counts.get(bowler_id, 0) + 1
+    return counts
+
+
 @transaction.atomic
 def end_over(
     *, actor, match: Match, next_bowler: RosterEntry | None = None, expected_over: int | None = None
@@ -349,6 +357,14 @@ def end_over(
     if not state(st.innings).is_over:
         fielding = other(match, st.batting_team)
         _starter_of(match, fielding, next_bowler, "next_bowler")
+        limit = match.max_overs_per_bowler  # P5-26, BR-45
+        if limit is not None and overs_by(st.innings).get(next_bowler.pk, 0) >= limit:
+            raise ValidationError(
+                {
+                    "next_bowler": f"{next_bowler.player.full_name} has bowled their {limit} "
+                    f"over{'s' if limit != 1 else ''}: pick another bowler."
+                }
+            )
         Over.objects.create(innings=st.innings, number=over.number + 1, bowler=next_bowler)
     match.updated_by = actor
     match.save(update_fields=["updated_by", "updated_at"])
