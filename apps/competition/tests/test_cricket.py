@@ -16,7 +16,7 @@ from apps.competition import cricket, events, results, services
 from apps.competition.models import Innings, Match, OutEnd, Over, PlayerEvent, Stage, Status
 from apps.competition.tests.helpers import pick_squads
 from apps.meet import services as meet
-from apps.meet.models import Event, StatType
+from apps.meet.models import Event, RosterEntry, StatType
 from apps.meet.tests.factories import department, event
 
 pytestmark = pytest.mark.django_db
@@ -410,3 +410,17 @@ def test_the_migration_refuses_to_replace_types_while_cricket_events_exist(colle
     PlayerEvent.objects.all().delete()
     to_balls(apps, None)  # no events: it runs, and running it again changes nothing
     assert StatType.objects.filter(sport__code="cricket").count() == before
+
+
+def test_starters_are_listed_by_shirt_number(college_admin):
+    # Found in the 2026-12-08 demo: the openers and bowler lists came out in database
+    # order ("IT 1" last). Shirt numbers here run against creation order on purpose.
+    match = pick_squads(college_admin, scheduled(college_admin))
+    roster = list(match.away_team.roster.order_by("pk"))
+    for number, entry in zip(range(len(roster), 0, -1), roster, strict=True):
+        RosterEntry.objects.filter(pk=entry.pk).update(jersey_number=number)
+
+    listed = cricket.starters(match, match.away_team)
+
+    assert [e.jersey_number for e in listed] == sorted(e.jersey_number for e in listed)
+    assert [e.pk for e in listed] == [e.pk for e in reversed(roster)][: len(listed)]
