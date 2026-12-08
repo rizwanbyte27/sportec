@@ -40,6 +40,10 @@
       {% endwith %}{% endfor %}
     </ul>
     {% endif %}
+    {% if match.toss_winner_id and match.result_type == "PLAYED" %}
+    {# Cricket (BR-43): the toss, from when it is recorded (before the first ball). #}
+    <p class="mt-2 text-center text-sm text-muted">{% if match.toss_winner_id == match.home_team_id %}{{ match.home_team.label }}{% else %}{{ match.away_team.label }}{% endif %} won the toss and chose to {% if match.toss_choice == "BAT" %}bat{% else %}bowl{% endif %}.</p>
+    {% endif %}
     {% if result %}<p class="mt-4 text-center text-lg font-semibold">{{ result }}</p>{% endif %}
   </section>
 

@@ -314,3 +314,15 @@ def test_a_double_tap_on_undo_removes_one_thing(admin_client, college_admin):
 
     assert list(PlayerEvent.objects.values_list("value", flat=True)) == [4]
     assert "Already undone" in again.content.decode()
+
+
+def test_the_public_page_says_who_won_the_toss(client, college_admin):
+    # The developer's request after the 2026-12-08 demo.
+    match = pick_squads(college_admin, scheduled(college_admin))  # COMP won, chose to bat
+    before = client.get(f"/matches/{match.pk}/").content.decode()
+    cricket.record_toss(actor=college_admin, match=match, winner=match.away_team, choice="BOWL")
+
+    after = client.get(f"/matches/{match.pk}/").content.decode()
+
+    assert "COMP won the toss and chose to bat." in before  # shown before the first ball
+    assert "MECH won the toss and chose to bowl." in after

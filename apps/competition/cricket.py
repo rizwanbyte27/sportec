@@ -117,7 +117,10 @@ def starters(match: Match, team: Team) -> list[RosterEntry]:
         place.roster_entry
         for place in SquadMember.objects.filter(
             match=match, roster_entry__team=team, is_starter=True
-        ).select_related("roster_entry__player")
+        )
+        .select_related("roster_entry__player")
+        # Shirt number, then name: the order the admin picks from (demo, 2026-12-08).
+        .order_by("roster_entry__jersey_number", "roster_entry__player__full_name")
     ]
 
 
