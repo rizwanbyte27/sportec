@@ -5,7 +5,7 @@
     {# FR-08: "LIVE" as text and a dot, never colour alone. #}
     <span class="badge bg-error-cont text-on-error-cont"><span aria-hidden="true">●</span> Live</span>
   </div>
-  <div class="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-3 text-center">
+  <div class="mt-4 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 text-center break-words">
     <p><span class="dept">{{ match.home_team.label }}</span></p>
     <p class="num text-4xl font-extrabold">
       {{ match.home_score }}{% if match.home_wickets is not None %}<span class="text-xl text-muted">/{{ match.home_wickets }}</span>{% endif %}
