@@ -18,8 +18,18 @@ from django.utils.http import urlencode
 from django.views.decorators.http import require_POST
 
 from apps.accounts.permissions import require_event_permission
-from apps.competition import clock, cricket, events, results, services, sets, squads, standings
-from apps.competition.models import Group, Match, PlayerEvent
+from apps.competition import (
+    clock,
+    cricket,
+    events,
+    results,
+    services,
+    sets,
+    squads,
+    standings,
+    subs,
+)
+from apps.competition.models import Group, Match, PlayerEvent, Substitution
 from apps.meet.models import Event, Format, Player, RosterEntry, StatType, Team
 
 from .forms import (
@@ -304,6 +314,7 @@ def _back_to_match(match, panel: str = ""):
 SCORE_PANEL = "score-{field}"  # the manual score and decider-score panels
 SET_END_PANEL = "set-end"
 SQUAD_PANEL = "squad-{team}"
+SUB_PANEL = "sub-{team}"
 CLOCK_BUTTONS = {
     # period: buttons as (action, label, primary), running / paused
     "": [("start", "Start the clock", True)],
@@ -485,6 +496,9 @@ def _open_panel(
     shown = {form["id"] for form in squad_forms or ()}
     if cricket_ctx is not None:
         shown.update(CRICKET_PANELS.values())
+    for column in columns or ():
+        if column.get("sub"):
+            shown.add(column["sub"]["id"])
     if match.status == Match.Status.LIVE:
         if match.event.sport.uses_sets:
             shown.add(SET_END_PANEL)
@@ -734,6 +748,54 @@ def cricket_undo(request, pk):
 
 @login_required
 @require_POST
+def sub_record(request, pk):
+    """P5-25, BR-38: one player off, one on, at a minute."""
+    match = _match_or_404(request, pk)
+    team = _picked_team_named(request, match, "team")
+    try:
+        sub = subs.record(
+            actor=request.user,
+            match=match,
+            team=team,
+            off=_entry(request, "off"),
+            on=_entry(request, "on"),
+            minute=_int_or_none(request.POST.get("minute", "")),
+            request_key=_uuid_or_none(request.POST.get("request_key", "")),
+        )
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+        return _back_to_match(match, SUB_PANEL.format(team=team.pk))
+    if not sub.already_recorded:
+        messages.success(request, f"Recorded: {subs.describe(sub)}.")
+    return _back_to_match(match)
+
+
+@login_required
+@require_POST
+def sub_delete(request, pk):
+    """BR-41: undo the newest substitution, or delete an older one with nothing after it."""
+    sub = (
+        Substitution.objects.select_related(
+            "player_on__player", "player_off__player", "team__department", "team__event"
+        )
+        .filter(pk=pk)
+        .first()
+    )
+    if sub is None:  # a double tap: the first already removed it
+        match_id = request.POST.get("match", "")
+        if not match_id.isdigit():
+            raise Http404("No such substitution.")
+        match = _match_or_404(request, match_id)
+        messages.info(request, "Already removed.")
+        return _back_to_match(match)
+    match = _match_or_404(request, sub.match_id)
+    text = subs.describe(sub)
+    _run_or_message(request, lambda: subs.delete(actor=request.user, sub=sub), f"Removed: {text}.")
+    return _back_to_match(match)
+
+
+@login_required
+@require_POST
 def clock_act(request, pk):
     """P5-22, BR-36: one clock button (start, pause, end half...)."""
     match = _match_or_404(request, pk)
@@ -921,8 +983,11 @@ def event_panel_id(stat_type_id: int, team_id: int) -> str:
 def _event_columns(match) -> list[dict]:
     """For each side: its scoring panels and its 'more stats' panels."""
     # P5-20: the match's squad (starters first); the roster for a match from before squads.
+    # P5-25: in football and kabaddi, only the players on the field now.
+    on = subs.uses_subs(match)
     rosters = {
-        team.pk: squads.players_for(match, team) for team in (match.home_team, match.away_team)
+        team.pk: subs.on_field(match, team) if on else squads.players_for(match, team)
+        for team in (match.home_team, match.away_team)
     }
     time_field = "over_number" if match.event.sport.uses_wickets else "minute"
     minute_now = clock.minute(match)  # P5-22, BR-37: filled in, editable before Update
@@ -957,11 +1022,43 @@ def _event_columns(match) -> list[dict]:
             # Cards sit with the main buttons (P5-23): they're needed fast in a match.
             main = stat_type.changes_score or stat_type.code in events.CARDS
             (scoring if main else more).append(panel)
-        columns.append({"team": team, "scoring": scoring, "more": more})
+        sub_panel = None
+        if on:  # live, or a correction in a finished match (review fix)
+            sub_panel = {
+                "id": SUB_PANEL.format(team=team.pk),
+                "off": rosters[team.pk],
+                "on": subs.off_field(match, team),
+                "minute_now": minute_now,
+                "request_key": uuid.uuid4(),
+            }
+        columns.append({"team": team, "scoring": scoring, "more": more, "sub": sub_panel})
     return columns
 
 
 def _timeline(match) -> list[dict]:
+    """Events and (P5-25) substitutions, newest first, each with its Undo/Delete URL."""
+    rows = [
+        {
+            "text": line["text"],
+            "url": reverse("console:event_undo", args=[line["event"].pk]),
+            "at": line["event"].created_at,
+        }
+        for line in _event_lines(match)
+    ]
+    for sub in match.substitutions.select_related(
+        "player_on__player", "player_off__player", "team__department", "team__event"
+    ):
+        rows.append(
+            {
+                "text": subs.describe(sub),
+                "url": reverse("console:sub_delete", args=[sub.pk]),
+                "at": sub.created_at,
+            }
+        )
+    return sorted(rows, key=lambda row: row["at"], reverse=True)
+
+
+def _event_lines(match) -> list[dict]:
     # P5-22: an event saved with another (an All out with its raid) is part of that
     # line, not a line of its own, so Undo and Delete take both together.
     rows = (

@@ -150,6 +150,8 @@ def undo_start(*, actor, match: Match) -> Match:
         raise ValidationError(f"{match} already has player events, so it stays live.")
     if SetPoint.objects.filter(match_set__match=match).exists():  # P5-19
         raise ValidationError(f"{match} already has points, so it stays live.")
+    if match.substitutions.exists():  # P5-25 review: they fix the starters
+        raise ValidationError(f"{match} already has substitutions, so it stays live.")
     match.sets.all().delete()  # only the empty first set is left: it is started again
     squads.undo_auto_squads(match)  # singles/doubles: Start filled them; Start will again
     match.innings.all().delete()  # cricket: an innings opened but not a ball bowled
@@ -297,6 +299,7 @@ def record_walkover(*, actor, match: Match, winner: Team, result_type: str) -> M
     match.decided_by = DecidedBy.NONE
     match.home_score = match.away_score = 0
     match.sets.all().delete()  # BR-53: a walkover has no sets
+    match.substitutions.all().delete()  # ... no substitutions (P5-25 review)
     match.squad.all().delete()  # ... and no squads (review fix, P5-20)
     match.home_wickets = match.away_wickets = None
     match.home_tiebreak = match.away_tiebreak = None

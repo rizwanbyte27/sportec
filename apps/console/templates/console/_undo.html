@@ -1,6 +1,6 @@
 {# P5-18: undo the newest entry (BR-31). Needs match, timeline. Older entries are deleted from the timeline. #}
 {% if timeline %}{% with latest=timeline.0 %}
-<form method="post" action="{% url 'console:event_undo' latest.event.pk %}" class="mt-4">
+<form method="post" action="{{ latest.url }}" class="mt-4">{# an event's or (P5-25) a substitution's #}
   {% csrf_token %}<input type="hidden" name="match" value="{{ match.pk }}">
   <button type="submit" class="btn-ghost min-h-12 w-full text-left leading-tight">↶ Undo: {{ latest.text }}</button>
 </form>

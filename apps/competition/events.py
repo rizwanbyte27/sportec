@@ -20,39 +20,20 @@ There is no "edit": delete the event and record it again (PRD v1.9 decision).
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Q
 
 from apps.meet.models import Player, StatType, Team
 
-from . import squads
+from . import squads, subs
 from .models import DecidedBy, Match, PlayerEvent, ResultType, Stage, Status
 from .results import _locked, _refuse_if_winner_plays_on, _settle, decider_for, needs_decider
 from .services import check_knockouts_still_qualify
+from .subs import CARDS, RED, YELLOW, sent_off  # noqa: F401 (part of this module's API)
 
 MAX_WICKETS = 10
 ALL_OUT = "ALL_OUT"
 ALL_OUT_WITH = ("RAID_POINT", "TACKLE_POINT")  # BR-42: what can cause an all out
-YELLOW, RED, ASSIST = "YELLOW_CARD", "RED_CARD", "ASSIST"
-CARDS = (YELLOW, RED)
+ASSIST = "ASSIST"
 ASSIST_WITH = ("GOAL",)  # P5-23: penalty goals and own goals have no assist
-
-
-def sent_off(match: Match, player: Player, before_minute: int | None = None) -> bool:
-    """
-    BR-39: a red card, or a second yellow, in this match. Worked out from the cards,
-    not stored, so undoing the second yellow brings the player back.
-
-    `before_minute`: only cards before that minute count, so a goal or card from
-    earlier, entered late (live, or as a correction), is not refused (P5-23 review).
-    A card without a minute can't be placed, so it always counts.
-    """
-    cards = PlayerEvent.objects.filter(match=match, player=player, stat_type__code__in=CARDS)
-    if before_minute is not None:
-        cards = cards.filter(Q(minute__isnull=True) | Q(minute__lt=before_minute))
-    return (
-        cards.filter(stat_type__code=RED).exists()
-        or cards.filter(stat_type__code=YELLOW).count() >= 2
-    )
 
 
 # ── Effects ───────────────────────────────────────────────────────────────
@@ -274,6 +255,16 @@ def record_event(
     # BR-39: a player sent off takes no further part in this match.
     if player is not None and "player" not in errors and sent_off(match, player, minute):
         errors["player"] = f"{player.full_name} was sent off in this match."
+    # BR-38 (P5-25): football and kabaddi credit only a player on the field then.
+    elif (
+        player is not None
+        and "player" not in errors
+        and "team" not in errors
+        and subs.uses_subs(match)
+        and not subs.is_on_field(match, team, player, minute)
+    ):
+        when = f" at {minute}'" if minute is not None else ""
+        errors["player"] = f"{player.full_name} is not on the field{when}."
     if assist is not None:  # P5-23: saved with its goal
         if stat_type.code not in ASSIST_WITH:
             errors["assist"] = f"A {stat_type.label.lower()} has no assist."
@@ -283,6 +274,8 @@ def record_event(
             errors["assist"] = f"{assist.full_name} is not in {team.label}'s squad for this match."
         elif sent_off(match, assist, minute):
             errors["assist"] = f"{assist.full_name} was sent off in this match."
+        elif subs.uses_subs(match) and not subs.is_on_field(match, team, assist, minute):
+            errors["assist"] = f"{assist.full_name} is not on the field."
     if errors:
         raise ValidationError(errors)
 

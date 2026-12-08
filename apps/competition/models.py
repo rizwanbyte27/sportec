@@ -530,3 +530,37 @@ class Over(models.Model):
 
     def __str__(self) -> str:
         return f"Over {self.number} – {self.innings}"
+
+
+class Substitution(models.Model):
+    """
+    One player off and one on, for football and kabaddi (P5-25, BR-38, BR-41).
+    Who is on the field is replayed from the starters, these, and sendings-off
+    (competition.subs.on_field), never stored. Re-entry is unlimited.
+    """
+
+    match = models.ForeignKey(Match, on_delete=models.CASCADE, related_name="substitutions")
+    team = models.ForeignKey(Team, on_delete=models.PROTECT, related_name="+")
+    player_off = models.ForeignKey(RosterEntry, on_delete=models.PROTECT, related_name="+")
+    player_on = models.ForeignKey(RosterEntry, on_delete=models.PROTECT, related_name="+")
+    # Required: "who was on the field at 30'?" needs it (filled in from the clock).
+    minute = models.PositiveSmallIntegerField()
+    request_key = models.UUIDField(null=True, blank=True, unique=True, editable=False)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["match", "minute", "created_at", "pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(player_off=F("player_on")), name="competition_sub_two_players"
+            ),
+            models.CheckConstraint(
+                condition=Q(minute__lte=200), name="competition_sub_minute_range"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.player_on} on, {self.player_off} off – {self.match}"

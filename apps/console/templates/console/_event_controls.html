@@ -6,6 +6,7 @@
   <section class="grid content-start gap-2" aria-label="{{ column.team.label }} scoring">
     <p class="text-center"><span class="dept text-sm">{{ column.team.label }}</span></p>
     {% for panel in column.scoring %}{% include "console/_event_panel.html" %}{% endfor %}
+    {% if column.sub %}{% include "console/_sub_panel.html" %}{% endif %}
   </section>
   {% endfor %}
 </div>
@@ -34,7 +35,7 @@
         {% if not forloop.first %}
         <details class="inline">
           <summary class="ml-1 inline cursor-pointer text-xs text-error">Delete</summary>
-          <form method="post" action="{% url 'console:event_undo' row.event.pk %}" class="mt-1" onsubmit="return confirm('Delete {{ row.text|escapejs }}?');">
+          <form method="post" action="{{ row.url }}" class="mt-1" onsubmit="return confirm('Delete {{ row.text|escapejs }}?');">
             {% csrf_token %}<input type="hidden" name="match" value="{{ match.pk }}">
             <button type="submit" class="btn-ghost min-h-9 px-3 text-sm text-error">Delete this event</button>
           </form>

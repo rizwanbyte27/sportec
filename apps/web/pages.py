@@ -16,7 +16,7 @@ from django.db.models import Count, F, Q
 from django.http import Http404
 from django.utils import timezone
 
-from apps.competition import awards, clock, cricket, events, sets, squads, standings
+from apps.competition import awards, clock, cricket, events, sets, squads, standings, subs
 from apps.competition.models import (
     DRAWABLE_STAGES,
     GroupEntry,
@@ -166,6 +166,16 @@ def result_line(match: Match) -> str:
     return line
 
 
+def _timeline_lines(match: Match, rows) -> list[str]:
+    """Events (cards marked, P5-23) and substitutions (P5-25), in recording order."""
+    lines = [(event.created_at, text) for event, text in events.timeline(rows)]
+    for sub in match.substitutions.select_related(
+        "player_on__player", "player_off__player", "team__department", "team__event"
+    ):
+        lines.append((sub.created_at, subs.describe(sub)))
+    return [text for _, text in sorted(lines, key=lambda line: line[0])]
+
+
 def match_context(match: Match) -> dict:
     # Recording order, not minute order: the minute is optional, so sorting by it would
     # scatter events that have none. A late correction therefore appears at the end.
@@ -177,7 +187,7 @@ def match_context(match: Match) -> dict:
     )
     return {
         "match": match,
-        "timeline": [text for _, text in events.timeline(rows)],  # P5-23: cards marked
+        "timeline": _timeline_lines(match, rows),
         "clock": clock.face(match) if clock.has_clock(match) and match.clock_period else None,
         "result": result_line(match),
         "set_lines": sets.lines(match) if match.event.sport.uses_sets else [],  # P5-19
