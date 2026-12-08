@@ -51,6 +51,18 @@
     </div>
     {% endif %}
 
+    {% if panel.assist and panel.roster %}
+    {# P5-23: optional; saved with the goal and linked, so one Undo removes both. #}
+    <fieldset>
+      <legend class="text-sm font-medium">Assisted by (optional)</legend>
+      <div class="mt-1 grid grid-cols-2 gap-2">
+        {% for entry in panel.roster %}
+        <label class="btn-ghost min-h-11 px-2 text-sm leading-tight has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:text-on-primary has-[:focus-visible]:ring-2"><input type="radio" name="assist" value="{{ entry.player_id }}" class="sr-only">{{ entry.player.full_name }}</label>
+        {% endfor %}
+        <label class="btn-ghost col-span-2 min-h-11 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:text-on-primary has-[:focus-visible]:ring-2"><input type="radio" name="assist" value="" class="sr-only">No assist</label>
+      </div>
+    </fieldset>
+    {% endif %}
     {% if panel.all_out %}
     <label class="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="all_out" value="1" class="size-5"> This caused an all out (+2)</label>
     {% endif %}

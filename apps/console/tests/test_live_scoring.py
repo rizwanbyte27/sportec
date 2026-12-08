@@ -89,8 +89,11 @@ def test_football_screen_puts_each_button_under_the_score_it_changes(admin_clien
         ("Goal", "COMP"),
         ("Penalty goal", "COMP"),  # PRD v1.10
         ("Own goal · by MECH", "MECH"),  # under COMP (it gains), recorded for MECH
+        ("Yellow card", "COMP"),  # P5-23: cards sit with the main buttons
+        ("Red card", "COMP"),
     ]
-    assert [b["label"] for b in home["more"]] == ["Assist", "Save", "Tackle"]
+    # P5-23: no standalone Assist: it is picked in the Goal panel.
+    assert [b["label"] for b in home["more"]] == ["Save", "Tackle"]
     # Review fix: screen readers name the team whose score the button changes.
     html = score_page(admin_client, match).content.decode()
     assert 'Own goal · by MECH<span class="sr-only"> for COMP</span>' in html
@@ -382,7 +385,8 @@ def test_each_rendered_form_has_its_own_key(admin_client, college_admin):
         for p in column["scoring"] + column["more"]
     ]
 
-    assert len({p["request_key"] for p in panels}) == len(panels) == 12  # 6 types, 2 sides
+    # P5-23: 7 panels a side (goal, penalty goal, own goal, two cards, save, tackle).
+    assert len({p["request_key"] for p in panels}) == len(panels) == 14
 
 
 def test_a_double_tap_on_undo_says_already_removed(admin_client, college_admin):

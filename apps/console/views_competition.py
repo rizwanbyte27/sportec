@@ -930,6 +930,8 @@ def _event_columns(match) -> list[dict]:
     for team in (match.home_team, match.away_team):
         scoring, more = [], []
         for stat_type in match.event.sport.stat_types.all():
+            if stat_type.code == events.ASSIST:
+                continue  # P5-23: an assist is saved with its goal, not on its own
             opponent_effect = stat_type.effect_side == StatType.EffectSide.OPPONENT
             recorded_for = _other(match, team) if opponent_effect else team
             team_event = stat_type.player_rule == StatType.PlayerRule.NONE
@@ -948,10 +950,13 @@ def _event_columns(match) -> list[dict]:
                 "time_field": time_field,
                 "minute_now": minute_now,
                 "all_out": stat_type.code in events.ALL_OUT_WITH,  # BR-42
+                "assist": stat_type.code in events.ASSIST_WITH,  # P5-23
                 # One key per rendered form: a double tap on Update records once.
                 "request_key": uuid.uuid4(),
             }
-            (scoring if stat_type.changes_score else more).append(panel)
+            # Cards sit with the main buttons (P5-23): they're needed fast in a match.
+            main = stat_type.changes_score or stat_type.code in events.CARDS
+            (scoring if main else more).append(panel)
         columns.append({"team": team, "scoring": scoring, "more": more})
     return columns
 
@@ -963,9 +968,11 @@ def _timeline(match) -> list[dict]:
         match.events.filter(linked_to__isnull=True)
         .select_related("stat_type", "player", "team__department", "team__event")
         .prefetch_related("linked__stat_type")
-        .order_by("-created_at", "-pk")
+        .order_by("created_at", "pk")
     )
-    return [{"event": event, "text": events.describe_with_links(event)} for event in rows]
+    # Worked out in recording order (a second yellow is marked), shown newest first.
+    lines = events.timeline(rows)
+    return [{"event": event, "text": text} for event, text in reversed(lines)]
 
 
 def _picked_event_parts(match, team_id, stat_type_id) -> tuple[Team, StatType]:
@@ -976,6 +983,12 @@ def _picked_event_parts(match, team_id, stat_type_id) -> tuple[Team, StatType]:
         raise Http404("No such team or event type in this match.")
     stat_type = get_object_or_404(StatType, pk=stat_type_id, sport=match.event.sport)
     return team, stat_type
+
+
+def _assist(request):
+    """P5-23: the "Assisted by" pick, or None (none picked, or "No assist")."""
+    raw = request.POST.get("assist", "")
+    return get_object_or_404(Player, pk=raw) if raw.isdigit() else None
 
 
 def _uuid_or_none(raw: str):
@@ -1023,6 +1036,7 @@ def event_record(request, pk):
             over_number=_int_or_none(request.POST.get("over_number", "")),
             request_key=_uuid_or_none(request.POST.get("request_key", "")),
             all_out=request.POST.get("all_out") == "1",
+            assist=_assist(request),
         )
     except ValidationError as exc:
         messages.error(request, " ".join(exc.messages))

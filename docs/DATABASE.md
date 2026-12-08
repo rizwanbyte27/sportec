@@ -564,6 +564,7 @@ The `Sport.score_label` drives the UI wording ("Goals", "Sets", "Runs").
 | P5-20 | `competition.0007_squad` — `competition_squadmember` | Schema |
 | P5-21a | `meet.0008_event_overs` — `Event.overs_per_innings` | Schema |
 | P5-22 | `meet.0009_sport_clock_event_half` — `Sport.clock` (seeded), `Event.half_minutes` | Schema + data |
+| P5-23 | `meet.0010_football_cards` — football Yellow card and Red card types (no score effect, player named); display order. Data only, additions only | Data |
 | P5-22 | `competition.0009_clock_and_links` — the match clock fields, `PlayerEvent.linked_to`; kabaddi rules (raid and bonus name the raider, bonus 1, tackle 1–2) and the All out type. **Adds only**: nothing removed or renamed | Schema + data |
 | P5-21a | `competition.0008_cricket` — the toss and overs on `match`, `competition_innings`, `competition_over`, the ball fields on `playerevent`, `is_runs` removed; then a data step replacing the old cricket types (it **refuses to run** if any cricket event exists) | Schema + data |
 

@@ -20,6 +20,7 @@ There is no "edit": delete the event and record it again (PRD v1.9 decision).
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q
 
 from apps.meet.models import Player, StatType, Team
 
@@ -31,6 +32,27 @@ from .services import check_knockouts_still_qualify
 MAX_WICKETS = 10
 ALL_OUT = "ALL_OUT"
 ALL_OUT_WITH = ("RAID_POINT", "TACKLE_POINT")  # BR-42: what can cause an all out
+YELLOW, RED, ASSIST = "YELLOW_CARD", "RED_CARD", "ASSIST"
+CARDS = (YELLOW, RED)
+ASSIST_WITH = ("GOAL",)  # P5-23: penalty goals and own goals have no assist
+
+
+def sent_off(match: Match, player: Player, before_minute: int | None = None) -> bool:
+    """
+    BR-39: a red card, or a second yellow, in this match. Worked out from the cards,
+    not stored, so undoing the second yellow brings the player back.
+
+    `before_minute`: only cards before that minute count, so a goal or card from
+    earlier, entered late (live, or as a correction), is not refused (P5-23 review).
+    A card without a minute can't be placed, so it always counts.
+    """
+    cards = PlayerEvent.objects.filter(match=match, player=player, stat_type__code__in=CARDS)
+    if before_minute is not None:
+        cards = cards.filter(Q(minute__isnull=True) | Q(minute__lt=before_minute))
+    return (
+        cards.filter(stat_type__code=RED).exists()
+        or cards.filter(stat_type__code=YELLOW).count() >= 2
+    )
 
 
 # ── Effects ───────────────────────────────────────────────────────────────
@@ -78,11 +100,36 @@ def _apply(match: Match, change, sign: int) -> None:
 
 
 def describe_with_links(event: PlayerEvent) -> str:
-    """One timeline line for an event and what was saved with it: "… + All out"."""
+    """One timeline line for an event and what was saved with it.
+
+    "… + All out" for kabaddi; "…, assist Kunal" for a goal's assist (P5-23).
+    """
     text = describe(event)
     for linked in event.linked.all():
-        text += f" + {linked.stat_type.label}"
+        if linked.stat_type.code == ASSIST and linked.player is not None:
+            text += f", assist {linked.player.full_name}"
+        else:
+            text += f" + {linked.stat_type.label}"
     return text
+
+
+def timeline(rows) -> list[tuple[PlayerEvent, str]]:
+    """
+    The timeline lines for a match's main events in recording order (FR-41): each
+    with what was saved with it, and a player's second yellow marked (BR-39).
+    """
+    yellows: dict[int, int] = {}
+    lines = []
+    for event in rows:
+        text = describe_with_links(event)
+        if event.stat_type.code == YELLOW and event.player_id is not None:
+            yellows[event.player_id] = yellows.get(event.player_id, 0) + 1
+            if yellows[event.player_id] == 2:
+                text += " · 2nd yellow: sent off"
+        elif event.stat_type.code == RED:
+            text += " · sent off"
+        lines.append((event, text))
+    return lines
 
 
 def describe(event: PlayerEvent) -> str:
@@ -173,6 +220,7 @@ def record_event(
     out_end: str = "",
     incoming_batter=None,
     all_out: bool = False,
+    assist: Player | None = None,
 ) -> PlayerEvent:
     """
     FR-32 (live) and FR-33 (correction): record one player event.
@@ -223,6 +271,18 @@ def record_event(
         errors["over_number"] = "An over between 0 and 50."
     if all_out and stat_type.code not in ALL_OUT_WITH:
         errors["all_out"] = f"An all out comes with raid or tackle points, not a {stat_type.label}."
+    # BR-39: a player sent off takes no further part in this match.
+    if player is not None and "player" not in errors and sent_off(match, player, minute):
+        errors["player"] = f"{player.full_name} was sent off in this match."
+    if assist is not None:  # P5-23: saved with its goal
+        if stat_type.code not in ASSIST_WITH:
+            errors["assist"] = f"A {stat_type.label.lower()} has no assist."
+        elif assist == player:
+            errors["assist"] = "The scorer can't assist their own goal."
+        elif "team" not in errors and not squads.may_play(match, team, assist):
+            errors["assist"] = f"{assist.full_name} is not in {team.label}'s squad for this match."
+        elif sent_off(match, assist, minute):
+            errors["assist"] = f"{assist.full_name} was sent off in this match."
     if errors:
         raise ValidationError(errors)
 
@@ -258,6 +318,16 @@ def record_event(
             created_by=actor,
         )
         change = change or extra
+    if assist is not None:  # P5-23: linked, so one Undo or Delete removes both
+        PlayerEvent.objects.create(
+            match=match,
+            stat_type=StatType.objects.get(sport=stat_type.sport, code=ASSIST),
+            team=team,
+            player=assist,
+            minute=minute,
+            linked_to=event,
+            created_by=actor,
+        )
     if change:
         _resettle_if_completed(match, old_winner)
         match.updated_by = actor
