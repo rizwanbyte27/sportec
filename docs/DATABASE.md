@@ -279,6 +279,7 @@ Seeded by a **data migration** with the 9 sports and PRD BR-08 defaults; there i
 | best_of | nullable; CHECK NULL or in (1, 3, 5, 7) (P5-19, BR-51); required for set sports and empty for the others (`Event.clean`, which the Django admin runs); seeded 3 |
 | set_target | nullable; CHECK NULL or 1–99; a hint only ("to 15"), set sports with points |
 | overs_per_innings | nullable; CHECK NULL or 1–50 (P5-21); cricket only (`Event.clean`); never seeded: a cricket match can't start until it is set |
+| max_overs_per_bowler | nullable = no limit; CHECK NULL or 1–50 (P5-26, BR-45); cricket only, at most the overs per innings, and enough for the players on the field to bowl an innings (`Event.clean`) |
 | half_minutes | nullable; CHECK NULL or 1–60 (P5-22); sports with a clock only; never seeded: kabaddi can't start until it is set, football uses it only to number second-half minutes |
 | — | **UNIQUE (sport_id, gender, discipline)** |
 
@@ -354,6 +355,7 @@ Display label is derived: `COMP` in team events, `COMP 2` when a department has 
 | best_of | nullable; CHECK NULL or in (1, 3, 5, 7); the event's value **copied when a set match starts** (BR-34), so a later admin change doesn't touch it |
 | toss_winner_id, toss_choice | cricket (P5-21, BR-43): both or neither (CHECK); the winner is one of the two teams (CHECK); choice `BAT` / `BOWL` |
 | overs_per_innings | nullable, CHECK 1–50; copied from the event at Start |
+| max_overs_per_bowler | nullable = no limit, CHECK 1–50; copied from the event at Start (P5-26, BR-34); End over refuses a bowler who has started that many overs in the innings |
 | clock_period, clock_running_since, clock_banked_seconds, clock_first_half_seconds, half_minutes | P5-22 (BR-36): the clock as facts, never a running timer. Time played in the period = banked + (now − running_since); CHECK the period is a known one, and the clock runs only in a half. `half_minutes` is copied at Start |
 
 Rules that span several rows (both teams in the same event and same group; draw allowed for this sport; winner consistent with the score) are enforced in `competition.services` — PostgreSQL `CHECK` constraints can only see one row.
@@ -581,6 +583,7 @@ The `Sport.score_label` drives the UI wording ("Goals", "Sets", "Runs").
 | P5-22 | `meet.0009_sport_clock_event_half` — `Sport.clock` (seeded), `Event.half_minutes` | Schema + data |
 | P5-23 | `meet.0010_football_cards` — football Yellow card and Red card types (no score effect, player named); display order. Data only, additions only | Data |
 | P5-22 | `competition.0009_clock_and_links` — the match clock fields, `PlayerEvent.linked_to`; kabaddi rules (raid and bonus name the raider, bonus 1, tackle 1–2) and the All out type. **Adds only**: nothing removed or renamed | Schema + data |
+| P5-26 | `meet.0011_event_max_overs_per_bowler`, `competition.0011_match_max_overs_per_bowler` — one nullable column and its CHECK each. **Adds only** | Schema |
 | P5-25 | `competition.0010_substitutions` — `competition_substitution`. **Adds only** | Schema |
 | P5-21a | `competition.0008_cricket` — the toss and overs on `match`, `competition_innings`, `competition_over`, the ball fields on `playerevent`, `is_runs` removed; then a data step replacing the old cricket types (it **refuses to run** if any cricket event exists) | Schema + data |
 

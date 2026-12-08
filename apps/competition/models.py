@@ -163,6 +163,9 @@ class Match(models.Model):
     )
     toss_choice = models.CharField(max_length=4, choices=TossChoice.choices, blank=True)
     overs_per_innings = models.PositiveSmallIntegerField(null=True, blank=True, editable=False)
+    max_overs_per_bowler = models.PositiveSmallIntegerField(  # P5-26, copied at Start
+        null=True, blank=True, editable=False
+    )
     # P5-22 (BR-36, F3): the clock as facts, never a running timer. Time played in the
     # current half = banked + (now - running_since); running_since is empty when paused.
     clock_period = models.CharField(
@@ -252,6 +255,11 @@ class Match(models.Model):
                 condition=Q(overs_per_innings__isnull=True)
                 | Q(overs_per_innings__gte=1, overs_per_innings__lte=50),
                 name="competition_match_overs",
+            ),
+            models.CheckConstraint(
+                condition=Q(max_overs_per_bowler__isnull=True)
+                | Q(max_overs_per_bowler__gte=1, max_overs_per_bowler__lte=50),
+                name="competition_match_max_overs_per_bowler",
             ),
             models.CheckConstraint(
                 condition=Q(clock_period__in=ClockPeriod.values), name="competition_match_clock"

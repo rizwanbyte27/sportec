@@ -74,6 +74,7 @@ class EventAdmin(admin.ModelAdmin):
         "best_of",
         "set_target",
         "overs_per_innings",
+        "max_overs_per_bowler",
         "half_minutes",
         "is_active",
     )
@@ -87,6 +88,7 @@ class EventAdmin(admin.ModelAdmin):
         "best_of",
         "set_target",
         "overs_per_innings",
+        "max_overs_per_bowler",
         "half_minutes",
         "is_active",
     )

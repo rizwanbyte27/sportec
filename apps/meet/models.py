@@ -264,6 +264,13 @@ class Event(models.Model):
     overs_per_innings = models.PositiveSmallIntegerField(
         null=True, blank=True, help_text="Cricket only: overs per innings (1–50)."
     )
+    # P5-26 (BR-45): empty = no limit; copied at Start (BR-34).
+    max_overs_per_bowler = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        help_text="Cricket only: most overs one bowler may bowl in an innings; empty = no "
+        "limit. The usual rule is overs ÷ 5, rounded up (5 overs → 1, 10 overs → 2).",
+    )
 
     class Meta:
         ordering = ["sport__display_order", "discipline", "-gender"]  # Men before Women
@@ -292,6 +299,11 @@ class Event(models.Model):
                 condition=Q(overs_per_innings__isnull=True)
                 | Q(overs_per_innings__gte=1, overs_per_innings__lte=50),
                 name="meet_event_overs_per_innings",
+            ),
+            models.CheckConstraint(
+                condition=Q(max_overs_per_bowler__isnull=True)
+                | Q(max_overs_per_bowler__gte=1, max_overs_per_bowler__lte=50),
+                name="meet_event_max_overs_per_bowler",
             ),
             models.CheckConstraint(
                 condition=Q(half_minutes__isnull=True)
@@ -343,6 +355,20 @@ class Event(models.Model):
             errors["half_minutes"] = f"{self.sport} has no match clock: leave this empty."
         if self.overs_per_innings is not None and not self.sport.uses_wickets:
             errors["overs_per_innings"] = f"{self.sport} has no overs: leave this empty."
+        limit = self.max_overs_per_bowler
+        if limit is not None and not self.sport.uses_wickets:
+            errors["max_overs_per_bowler"] = f"{self.sport} has no overs: leave this empty."
+        elif limit is not None and self.overs_per_innings is not None:
+            # P5-26: the limit must let an innings be bowled out by the players on the field.
+            if limit > self.overs_per_innings:
+                errors["max_overs_per_bowler"] = (
+                    f"More than the {self.overs_per_innings} overs in an innings."
+                )
+            elif self.squad_min and limit * self.squad_min < self.overs_per_innings:
+                errors["max_overs_per_bowler"] = (
+                    f"Too low: {self.squad_min} players × {limit} can't bowl "
+                    f"{self.overs_per_innings} overs."
+                )
         if errors:
             raise ValidationError(errors)
 
