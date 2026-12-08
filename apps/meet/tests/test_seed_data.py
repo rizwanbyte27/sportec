@@ -168,7 +168,20 @@ def test_event_url_slug():
 @pytest.mark.parametrize(
     ("sport", "codes"),
     [
-        ("football", ["GOAL", "PENALTY_GOAL", "OWN_GOAL", "ASSIST", "SAVE", "TACKLE"]),  # v1.10
+        # v1.10 Penalty goal; P5-23 (meet.0010) the two cards.
+        (
+            "football",
+            [
+                "GOAL",
+                "PENALTY_GOAL",
+                "OWN_GOAL",
+                "YELLOW_CARD",
+                "RED_CARD",
+                "ASSIST",
+                "SAVE",
+                "TACKLE",
+            ],
+        ),
         # P5-21 (competition.0008): ball by scoring ball, for the batting side.
         ("cricket", ["BAT", "WIDE", "NO_BALL", "BYE", "LEG_BYE", "WICKET", "SWAP"]),
         ("kabaddi", ["RAID_POINT", "BONUS_POINT", "TACKLE_POINT", "ALL_OUT"]),  # P5-22

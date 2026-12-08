@@ -177,7 +177,7 @@ def match_context(match: Match) -> dict:
     )
     return {
         "match": match,
-        "timeline": [events.describe_with_links(row) for row in rows],
+        "timeline": [text for _, text in events.timeline(rows)],  # P5-23: cards marked
         "clock": clock.face(match) if clock.has_clock(match) and match.clock_period else None,
         "result": result_line(match),
         "set_lines": sets.lines(match) if match.event.sport.uses_sets else [],  # P5-19
