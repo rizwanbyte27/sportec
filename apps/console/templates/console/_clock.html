@@ -1,0 +1,14 @@
+{# P5-22: the match clock while live (BR-36). Needs match, clock (views_competition._clock_context). #}
+{# Every button sends the period it showed, so a double tap changes nothing. #}
+<div class="mt-4 rounded-xl bg-surface-2 p-3 text-center" aria-label="Match clock">
+  <p class="text-sm font-medium">{{ clock.face.label }}{% if clock.face.period and not clock.face.running and clock.face.period in clock.halves %} · paused{% endif %}</p>
+  {% if clock.face.text %}<p class="mt-1 text-4xl font-extrabold">{% with face=clock.face server_ms=clock.server_ms %}{% include "partials/_clock.html" %}{% endwith %}</p>{% endif %}
+  <div class="mt-3 grid grid-cols-2 gap-2">
+    {% for action, label, primary in clock.buttons %}
+    <form method="post" action="{% url 'console:clock_act' match.pk %}" {% if clock.buttons|length == 1 %}class="col-span-2"{% endif %}>
+      {% csrf_token %}<input type="hidden" name="action" value="{{ action }}"><input type="hidden" name="expected" value="{{ clock.face.period }}">
+      <button type="submit" class="{% if primary %}btn-primary{% else %}btn-ghost{% endif %} h-12 w-full">{{ label }}</button>
+    </form>
+    {% endfor %}
+  </div>
+</div>

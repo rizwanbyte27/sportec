@@ -41,6 +41,7 @@ urlpatterns = [
     path("matches/<int:pk>/walkover/", views_competition.match_walkover, name="match_walkover"),
     path("matches/<int:pk>/result/", views_competition.match_result, name="match_result"),
     path("matches/<int:pk>/squad/", views_competition.squad_save, name="squad_save"),  # P5-20
+    path("matches/<int:pk>/clock/", views_competition.clock_act, name="clock_act"),  # P5-22
     # Cricket (P5-21b)
     path("matches/<int:pk>/cricket/toss/", views_competition.cricket_toss, name="cricket_toss"),
     path(

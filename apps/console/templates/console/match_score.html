@@ -26,6 +26,7 @@
   {% if sets and match.status == "LIVE" %}{% include "console/_sets.html" %}
   {% elif sets and sets.past %}<p class="mt-3 text-center text-sm text-muted">{% for line in sets.past %}{% if sets.on_points %}<span class="num">{{ line.home }}–{{ line.away }}</span>{% else %}{% if line.winner_id == match.home_team_id %}{{ match.home_team.label }}{% else %}{{ match.away_team.label }}{% endif %}{% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
   {% if match.status == "LIVE" and manual_score %}{% with field="score" changes=score_changes title="Change the score" %}{% include "console/_score_panel.html" %}{% endwith %}{% endif %}
+  {% if clock %}{% include "console/_clock.html" %}{% endif %}
   {% if match.status == "LIVE" and not cricket %}{% include "console/_undo.html" %}{% endif %}{# cricket has its own Undo (balls, End over, innings) #}
 
   {% if match.status == "COMPLETED" %}

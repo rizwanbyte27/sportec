@@ -13,11 +13,12 @@ from django.core.exceptions import ValidationError
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.http import urlencode
 from django.views.decorators.http import require_POST
 
 from apps.accounts.permissions import require_event_permission
-from apps.competition import cricket, events, results, services, sets, squads, standings
+from apps.competition import clock, cricket, events, results, services, sets, squads, standings
 from apps.competition.models import Group, Match, PlayerEvent
 from apps.meet.models import Event, Format, Player, RosterEntry, StatType, Team
 
@@ -303,6 +304,37 @@ def _back_to_match(match, panel: str = ""):
 SCORE_PANEL = "score-{field}"  # the manual score and decider-score panels
 SET_END_PANEL = "set-end"
 SQUAD_PANEL = "squad-{team}"
+CLOCK_BUTTONS = {
+    # period: buttons as (action, label, primary), running / paused
+    "": [("start", "Start the clock", True)],
+    "BREAK": [
+        ("second_half", "Start second half", True),
+        ("back_to_first", "Back to first half", False),
+    ],
+    "FULL_TIME": [("back_to_second", "Back to second half", False)],
+}
+
+
+def _clock_context(match) -> dict | None:
+    """P5-22: the clock card for a live football or kabaddi match (BR-36)."""
+    if match.status != Match.Status.LIVE or not clock.has_clock(match):
+        return None
+    face = clock.face(match)
+    if face.period in clock.HALVES:
+        ending = "End half" if face.period == "FIRST_HALF" else "Full time"
+        action = "end_half" if face.period == "FIRST_HALF" else "full_time"
+        toggle = ("pause", "Pause", False) if face.running else ("resume", "Resume", True)
+        buttons = [toggle, (action, ending, not face.running)]
+    else:
+        buttons = CLOCK_BUTTONS.get(face.period, [])
+    return {
+        "face": face,
+        "buttons": buttons,
+        "halves": list(clock.HALVES),
+        "server_ms": int(timezone.now().timestamp() * 1000),
+    }
+
+
 CRICKET_PANELS = {
     "toss": "ck-toss",
     "innings": "ck-innings",
@@ -501,6 +533,7 @@ def match_score(request, pk):
             "manual_score": not by_events and not uses_sets,
             "sets": _set_context(match) if uses_sets else None,
             "cricket": cricket_ctx,
+            "clock": _clock_context(match),
             "squad_forms": squad_forms,
             "picks": PICKS,
             "starters_needed": squads.starters_needed(match),
@@ -701,6 +734,23 @@ def cricket_undo(request, pk):
 
 @login_required
 @require_POST
+def clock_act(request, pk):
+    """P5-22, BR-36: one clock button (start, pause, end half...)."""
+    match = _match_or_404(request, pk)
+    try:
+        clock.act(
+            actor=request.user,
+            match=match,
+            action=request.POST.get("action", ""),
+            expected=request.POST.get("expected", ""),
+        )
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+    return _back_to_match(match)
+
+
+@login_required
+@require_POST
 def squad_save(request, pk):
     """P5-20, BR-32: save one team's squad: each roster player Out, Bench or Start."""
     match = _match_or_404(request, pk)
@@ -875,6 +925,7 @@ def _event_columns(match) -> list[dict]:
         team.pk: squads.players_for(match, team) for team in (match.home_team, match.away_team)
     }
     time_field = "over_number" if match.event.sport.uses_wickets else "minute"
+    minute_now = clock.minute(match)  # P5-22, BR-37: filled in, editable before Update
     columns = []
     for team in (match.home_team, match.away_team):
         scoring, more = [], []
@@ -895,6 +946,8 @@ def _event_columns(match) -> list[dict]:
                 if stat_type.value_max > 1
                 else None,
                 "time_field": time_field,
+                "minute_now": minute_now,
+                "all_out": stat_type.code in events.ALL_OUT_WITH,  # BR-42
                 # One key per rendered form: a double tap on Update records once.
                 "request_key": uuid.uuid4(),
             }
@@ -904,10 +957,15 @@ def _event_columns(match) -> list[dict]:
 
 
 def _timeline(match) -> list[dict]:
-    rows = match.events.select_related(
-        "stat_type", "player", "team__department", "team__event"
-    ).order_by("-created_at", "-pk")
-    return [{"event": event, "text": events.describe(event)} for event in rows]
+    # P5-22: an event saved with another (an All out with its raid) is part of that
+    # line, not a line of its own, so Undo and Delete take both together.
+    rows = (
+        match.events.filter(linked_to__isnull=True)
+        .select_related("stat_type", "player", "team__department", "team__event")
+        .prefetch_related("linked__stat_type")
+        .order_by("-created_at", "-pk")
+    )
+    return [{"event": event, "text": events.describe_with_links(event)} for event in rows]
 
 
 def _picked_event_parts(match, team_id, stat_type_id) -> tuple[Team, StatType]:
@@ -964,6 +1022,7 @@ def event_record(request, pk):
             minute=_int_or_none(request.POST.get("minute", "")),
             over_number=_int_or_none(request.POST.get("over_number", "")),
             request_key=_uuid_or_none(request.POST.get("request_key", "")),
+            all_out=request.POST.get("all_out") == "1",
         )
     except ValidationError as exc:
         messages.error(request, " ".join(exc.messages))

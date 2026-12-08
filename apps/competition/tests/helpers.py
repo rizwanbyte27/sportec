@@ -3,7 +3,7 @@
 from apps.competition import squads
 from apps.competition.models import Match
 from apps.meet import services as meet
-from apps.meet.models import EntryKind, Event
+from apps.meet.models import Clock, EntryKind, Event
 from apps.meet.tests.factories import PlayerFactory
 
 
@@ -14,9 +14,12 @@ def pick_squads(admin, match):
     the field (`squad_min`), the players already on it become starters first, and
     any extra sit on the bench (singles and doubles need nothing). A cricket match
     also gets its toss (home wins and bats) and, if the event has none yet, 5 overs
-    per innings (P5-21).
+    per innings (P5-21); a kabaddi event without a half length gets 20 minutes (P5-22).
     """
     event = match.event
+    if event.sport.clock == Clock.DOWN and event.half_minutes is None:  # P5-22: kabaddi
+        Event.objects.filter(pk=event.pk).update(half_minutes=20)
+        event.half_minutes = 20
     if event.sport.uses_wickets:
         if event.overs_per_innings is None:
             Event.objects.filter(pk=event.pk).update(overs_per_innings=5)

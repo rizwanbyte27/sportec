@@ -39,6 +39,10 @@ def live(admin, sport, stage=Stage.FINAL, gender="M", score=None, tiebreak=None)
         fields.update(home_score=score[0], away_score=score[1])
     if tiebreak:
         fields.update(home_tiebreak=tiebreak[0], away_tiebreak=tiebreak[1])
+    if match.event.sport.code == "kabaddi":
+        # P5-22: kabaddi finishes only at full time. These tests are about results; the
+        # clock rule has its own tests (test_clock.py), so the clock is put there directly.
+        fields.update(clock_period=Match.ClockPeriod.FULL_TIME)
     Match.objects.filter(pk=match.pk).update(**fields) if fields else None
     match.refresh_from_db()
     return match

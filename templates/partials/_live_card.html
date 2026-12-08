@@ -14,6 +14,10 @@
     </p>
     <p><span class="dept">{{ match.away_team.label }}</span></p>
   </div>
+  {% if match.clock_face %}
+  {# P5-22: the match clock, ticking (clock.js). #}
+  <p class="mt-3 text-center text-sm font-semibold">{{ match.clock_face.label }} · {% with face=match.clock_face %}{% include "partials/_clock.html" %}{% endwith %}</p>
+  {% endif %}
   {% if match.current_set %}
   {# P5-19: the score above counts sets won; this is the set being played. #}
   <p class="mt-3 text-center text-sm font-semibold">{% if match.event.sport.scoring == "SETS" %}Pull{% else %}Set{% endif %} {{ match.current_set.number }}{% if match.event.sport.scoring == "SET_POINTS" %}: <span class="num">{{ match.current_set.home }}–{{ match.current_set.away }}</span>{% endif %}</p>

@@ -36,7 +36,7 @@ from django.utils import timezone
 from django.utils.cache import patch_cache_control
 from django.utils.dateparse import parse_datetime
 
-from apps.competition import sets
+from apps.competition import clock, sets
 from apps.competition.models import Match
 from apps.meet.models import Event
 
@@ -88,6 +88,10 @@ def _live_section(event: Event | None) -> dict:
     )
     live = list(live)
     sets.attach_current_sets(live)  # P5-19: the points of the set being played
+    for match in live:  # P5-22: the clock, from fields already loaded (no query)
+        match.clock_face = (
+            clock.face(match) if clock.has_clock(match) and match.clock_period else None
+        )
     return {
         "matches": live,
         "newest": newest,

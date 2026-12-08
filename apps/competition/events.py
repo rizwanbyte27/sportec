@@ -29,6 +29,8 @@ from .results import _locked, _refuse_if_winner_plays_on, _settle, decider_for, 
 from .services import check_knockouts_still_qualify
 
 MAX_WICKETS = 10
+ALL_OUT = "ALL_OUT"
+ALL_OUT_WITH = ("RAID_POINT", "TACKLE_POINT")  # BR-42: what can cause an all out
 
 
 # ── Effects ───────────────────────────────────────────────────────────────
@@ -73,6 +75,14 @@ def _apply(match: Match, change, sign: int) -> None:
             "The score is out of step with its events. Run `manage.py check_scores`."
         )
     setattr(match, column, new_value)
+
+
+def describe_with_links(event: PlayerEvent) -> str:
+    """One timeline line for an event and what was saved with it: "… + All out"."""
+    text = describe(event)
+    for linked in event.linked.all():
+        text += f" + {linked.stat_type.label}"
+    return text
 
 
 def describe(event: PlayerEvent) -> str:
@@ -162,6 +172,7 @@ def record_event(
     over=None,
     out_end: str = "",
     incoming_batter=None,
+    all_out: bool = False,
 ) -> PlayerEvent:
     """
     FR-32 (live) and FR-33 (correction): record one player event.
@@ -210,6 +221,8 @@ def record_event(
         errors["minute"] = "A minute between 0 and 200."
     if over_number is not None and over_number > 50:
         errors["over_number"] = "An over between 0 and 50."
+    if all_out and stat_type.code not in ALL_OUT_WITH:
+        errors["all_out"] = f"An all out comes with raid or tackle points, not a {stat_type.label}."
     if errors:
         raise ValidationError(errors)
 
@@ -230,6 +243,21 @@ def record_event(
         request_key=request_key,
         created_by=actor,
     )
+    if all_out:
+        # BR-42: +2 to the same team, saved by the same Update score and linked, so
+        # one Undo or Delete removes both.
+        all_out_type = StatType.objects.get(sport=stat_type.sport, code=ALL_OUT)
+        extra = effect(match, all_out_type, team.pk, 1)
+        _apply(match, extra, +1)
+        PlayerEvent.objects.create(
+            match=match,
+            stat_type=all_out_type,
+            team=team,
+            minute=minute,
+            linked_to=event,
+            created_by=actor,
+        )
+        change = change or extra
     if change:
         _resettle_if_completed(match, old_winner)
         match.updated_by = actor
@@ -262,10 +290,17 @@ def delete_event(*, actor, event: PlayerEvent) -> Match:
         if newest.pk != event.pk:
             raise ValidationError("Undo back to it: later balls depend on it.")
 
+    if event.linked_to_id is not None:
+        # It was saved with another event: remove that one, and this goes with it.
+        return delete_event(actor=actor, event=event.linked_to)
     old_winner = match.winner
     change = effect(match, event.stat_type, event.team_id, event.value)
     _apply(match, change, -1)
-    event.delete()
+    for linked in event.linked.select_related("stat_type"):  # e.g. its All out
+        extra = effect(match, linked.stat_type, linked.team_id, linked.value)
+        _apply(match, extra, -1)
+        change = change or extra
+    event.delete()  # its linked events go with it (CASCADE)
     if change:
         _resettle_if_completed(match, old_winner)
         match.updated_by = actor
