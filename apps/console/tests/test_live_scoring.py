@@ -143,7 +143,8 @@ def test_nothing_is_saved_without_update_score(admin_client, college_admin):
     # BR-30: every form that writes has exactly one submit button, Update score,
     # and no player is picked in advance, so opening a panel or tapping a player
     # changes nothing on its own.
-    for sport in ("football", "kabaddi", "cricket", "chess"):
+    # (Cricket's ball panels are tested in test_cricket_screens.py: P5-21b.)
+    for sport in ("football", "kabaddi", "chess"):
         html = score_page(admin_client, live(college_admin, sport)).content.decode()
         forms = writing_forms(html)
 

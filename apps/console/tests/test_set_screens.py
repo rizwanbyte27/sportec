@@ -180,3 +180,17 @@ def test_an_older_finished_set_match_offers_the_form_not_reopen(admin_client, co
     html = page(admin_client, match)
 
     assert "Correct the result" in html and "Reopen to correct" not in html
+
+
+def test_a_double_tap_on_undo_removes_one_point(admin_client, college_admin):
+    # P5-21b review: Undo removes "the newest", so a repeated request would take two.
+    match = started(college_admin)
+    sets.add_point(actor=college_admin, match=match, team=match.home_team)
+    sets.add_point(actor=college_admin, match=match, team=match.away_team)
+    token = sets.undo_token(match)
+
+    admin_client.post(url(match, "set_undo"), {"undo": token})
+    again = admin_client.post(url(match, "set_undo"), {"undo": token}, follow=True)
+
+    assert list(SetPoint.objects.values_list("team", flat=True)) == [match.home_team_id]
+    assert "Already undone" in again.content.decode()

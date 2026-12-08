@@ -16,7 +16,7 @@ from django.db.models import Count, F, Q
 from django.http import Http404
 from django.utils import timezone
 
-from apps.competition import awards, events, sets, squads, standings
+from apps.competition import awards, cricket, events, sets, squads, standings
 from apps.competition.models import (
     DRAWABLE_STAGES,
     GroupEntry,
@@ -179,6 +179,7 @@ def match_context(match: Match) -> dict:
         "timeline": [events.describe(row) for row in rows],
         "result": result_line(match),
         "set_lines": sets.lines(match) if match.event.sport.uses_sets else [],  # P5-19
+        "innings": cricket.cards(match) if match.event.sport.uses_wickets else [],  # P5-21b
         # P5-20: a team event's played match only (a walkover has no line-ups).
         "lineups": squads.lineups(match)
         if match.event.entry_kind == "TEAM" and match.result_type == ResultType.PLAYED

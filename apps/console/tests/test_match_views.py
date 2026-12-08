@@ -115,6 +115,9 @@ def test_level_knockout_shows_the_shootout_controls(admin_client, college_admin)
 
 def test_level_super_over_asks_who_won(admin_client, college_admin):
     match = live(college_admin, "cricket", score=(120, 120))
+    # A score set directly, with no innings: a cricket match from before P5-21 (no overs
+    # copied). Under the P5-21 rules a tie is played out (test_cricket_screens.py).
+    Match.objects.filter(pk=match.pk).update(overs_per_innings=None)
 
     page = admin_client.get(url(match, "score")).content.decode()
     assert "who won the super over?" in page

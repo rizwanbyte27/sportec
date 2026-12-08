@@ -41,6 +41,20 @@ urlpatterns = [
     path("matches/<int:pk>/walkover/", views_competition.match_walkover, name="match_walkover"),
     path("matches/<int:pk>/result/", views_competition.match_result, name="match_result"),
     path("matches/<int:pk>/squad/", views_competition.squad_save, name="squad_save"),  # P5-20
+    # Cricket (P5-21b)
+    path("matches/<int:pk>/cricket/toss/", views_competition.cricket_toss, name="cricket_toss"),
+    path(
+        "matches/<int:pk>/cricket/innings/",
+        views_competition.cricket_innings,
+        name="cricket_innings",
+    ),
+    path("matches/<int:pk>/cricket/ball/", views_competition.cricket_ball, name="cricket_ball"),
+    path(
+        "matches/<int:pk>/cricket/end-over/",
+        views_competition.cricket_end_over,
+        name="cricket_end_over",
+    ),
+    path("matches/<int:pk>/cricket/undo/", views_competition.cricket_undo, name="cricket_undo"),
     # Set sports (P5-19)
     path("matches/<int:pk>/sets/point/", views_competition.set_point, name="set_point"),
     path("matches/<int:pk>/sets/end/", views_competition.set_end, name="set_end"),

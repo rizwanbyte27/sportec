@@ -56,7 +56,7 @@ def is_cricket(match: Match) -> bool:
     return match.event.sport.uses_wickets
 
 
-def _other(match: Match, team: Team) -> Team:
+def other(match: Match, team: Team) -> Team:
     return match.away_team if team.pk == match.home_team_id else match.home_team
 
 
@@ -65,7 +65,7 @@ def batting_first(match: Match) -> Team | None:
     if match.toss_winner_id is None:
         return None
     winner = match.toss_winner
-    return winner if match.toss_choice == TossChoice.BAT else _other(match, winner)
+    return winner if match.toss_choice == TossChoice.BAT else other(match, winner)
 
 
 # ── The toss ──────────────────────────────────────────────────────────────
@@ -111,7 +111,8 @@ class InningsState:
         return self.innings.batting_team
 
 
-def _starters(match: Match, team: Team) -> list[RosterEntry]:
+def starters(match: Match, team: Team) -> list[RosterEntry]:
+    """The team's starters in this match's squad: who may bat or bowl (BR-44)."""
     return [
         place.roster_entry
         for place in SquadMember.objects.filter(
@@ -172,7 +173,7 @@ def state(innings: Innings) -> InningsState:
         first = match.innings.filter(number=1).first()
         if first is not None:
             st.target = state(first).runs + 1
-    all_out_at = max(len(_starters(match, innings.batting_team)), match.event.squad_min) - 1
+    all_out_at = max(len(starters(match, innings.batting_team)), match.event.squad_min) - 1
     if st.wickets >= all_out_at:
         st.is_over, st.reason = True, "all out"
     elif st.target is not None and st.runs >= st.target:
@@ -194,7 +195,7 @@ def _starter_of(match: Match, team: Team, entry: RosterEntry, role: str) -> None
     if (
         entry is None
         or entry.team_id != team.pk
-        or entry.pk not in {e.pk for e in _starters(match, team)}
+        or entry.pk not in {e.pk for e in starters(match, team)}
     ):
         raise ValidationError({role: f"Pick a {team.label} starter."})
 
@@ -214,12 +215,12 @@ def open_innings(
         first = current(match)
         if not first.is_over:
             raise ValidationError(f"{first.batting_team.label}'s innings isn't over yet.")
-        batting = _other(match, first.batting_team)
+        batting = other(match, first.batting_team)
     else:
         batting = batting_first(match)
         if batting is None:
             raise ValidationError("Record the toss first.")
-    fielding = _other(match, batting)
+    fielding = other(match, batting)
     if striker == non_striker:
         raise ValidationError({"non_striker": "Pick two different openers."})
     _starter_of(match, batting, striker, "striker")
@@ -290,10 +291,10 @@ def record_ball(
         out = st.striker if out_end == OutEnd.STRIKER else st.non_striker
         player, outgoing_end = out.player, out_end
         last_wicket = (
-            st.wickets + 1 >= max(len(_starters(match, batting)), match.event.squad_min) - 1
+            st.wickets + 1 >= max(len(starters(match, batting)), match.event.squad_min) - 1
         )
         if not last_wicket:
-            waiting = {e.pk for e in _starters(match, batting)} - st.batted
+            waiting = {e.pk for e in starters(match, batting)} - st.batted
             if incoming is None or incoming.pk not in waiting:
                 raise ValidationError(
                     {"incoming": f"Pick who comes in: a {batting.label} starter yet to bat."}
@@ -320,22 +321,30 @@ def record_ball(
 
 
 @transaction.atomic
-def end_over(*, actor, match: Match, next_bowler: RosterEntry | None = None) -> Over:
+def end_over(
+    *, actor, match: Match, next_bowler: RosterEntry | None = None, expected_over: int | None = None
+) -> Over:
     """
     BR-45: close the over being bowled; start the next with `next_bowler` (a
-    fielding starter) unless that over finished the innings.
+    fielding starter) unless that over finished the innings. `expected_over` is
+    the over the form was showing: a repeated request (a double tap) finds it
+    already ended and changes nothing (P5-21b review).
     """
     match = _locked(match, actor)
     if match.status != Status.LIVE:
         raise ValidationError("Overs end while the match is live.")
     st = current(match)
     if st is None or st.current_over is None:
+        if expected_over is not None:
+            raise ValidationError(f"Over {expected_over} has already ended.")
         raise ValidationError("No over is being bowled.")
     over = st.current_over
+    if expected_over is not None and over.number != expected_over:
+        raise ValidationError(f"Over {expected_over} has already ended.")
     over.ended_at = timezone.now()
     over.save(update_fields=["ended_at"])
     if not state(st.innings).is_over:
-        fielding = _other(match, st.batting_team)
+        fielding = other(match, st.batting_team)
         _starter_of(match, fielding, next_bowler, "next_bowler")
         Over.objects.create(innings=st.innings, number=over.number + 1, bowler=next_bowler)
     match.updated_by = actor
@@ -346,18 +355,14 @@ def end_over(*, actor, match: Match, next_bowler: RosterEntry | None = None) -> 
 # ── Undo (BR-31) ──────────────────────────────────────────────────────────
 
 
-@transaction.atomic
-def undo_last(*, actor, match: Match) -> str:
+def _newest(match: Match):
     """
-    Remove the newest action: a ball, an End over (the next over, still empty,
-    goes with it), or opening an innings (with its empty first over).
+    The newest action Undo would remove: ("ball", PlayerEvent), ("end", Over) for an
+    End over, ("innings", Innings) for opening one; None when there is nothing.
     """
-    match = _locked(match, actor)
-    if match.status != Status.LIVE:
-        raise ValidationError("Undo works while the match is live.")
     innings = match.innings.order_by("number").last()
     if innings is None:
-        raise ValidationError("Nothing to undo yet.")
+        return None
     last_ball = (
         PlayerEvent.objects.filter(over__innings__match=match)
         .select_related("stat_type", "player", "team__department", "team__event")
@@ -365,34 +370,73 @@ def undo_last(*, actor, match: Match) -> str:
         .last()
     )
     last_end = Over.objects.filter(innings__match=match).aggregate(t=Max("ended_at"))["t"]
-    candidates = [("innings", innings.created_at)]
+    candidates = [(innings.created_at, "innings", innings)]
     if last_ball is not None:
-        candidates.append(("ball", last_ball.created_at))
+        candidates.append((last_ball.created_at, "ball", last_ball))
     if last_end is not None:
-        candidates.append(("end", last_end))
-    kind = max(candidates, key=lambda c: c[1])[0]
+        candidates.append(
+            (last_end, "end", Over.objects.get(innings__match=match, ended_at=last_end))
+        )
+    _, kind, obj = max(candidates, key=lambda c: c[0])
+    return kind, obj
 
+
+def undo_token(match: Match) -> str:
+    """Names the newest action, so a repeated Undo can tell it already went."""
+    newest = _newest(match)
+    return f"{newest[0]}:{newest[1].pk}" if newest else ""
+
+
+def describe_last(match: Match) -> str:
+    """What Undo would remove, for its button; "" when there is nothing."""
+    newest = _newest(match)
+    if newest is None:
+        return ""
+    kind, obj = newest
     if kind == "ball":
-        text = events.describe(last_ball)
-        events.delete_event(actor=actor, event=last_ball)
+        return events.describe(obj)
+    if kind == "end":
+        return f"End of over {obj.number}"
+    return f"Start of innings {obj.number}"
+
+
+@transaction.atomic
+def undo_last(*, actor, match: Match, expected: str | None = None) -> str:
+    """
+    Remove the newest action: a ball, an End over (the next over, still empty,
+    goes with it), or opening an innings (with its empty first over). `expected`
+    (undo_token) is what the button showed: if something else is newest now, a
+    repeated tap already removed it, and nothing more goes (P5-21b review).
+    """
+    match = _locked(match, actor)
+    if match.status != Status.LIVE:
+        raise ValidationError("Undo works while the match is live.")
+    if expected is not None and undo_token(match) != expected:
+        raise ValidationError("Already undone: an earlier tap removed it.")
+    newest = _newest(match)
+    if newest is None:
+        raise ValidationError("Nothing to undo yet.")
+    kind, obj = newest
+    text = describe_last(match)
+    if kind == "ball":
+        events.delete_event(actor=actor, event=obj)
         return text
     if kind == "end":
-        ended = Over.objects.get(innings__match=match, ended_at=last_end)
-        later = Over.objects.filter(innings=ended.innings, number=ended.number + 1).first()
+        later = Over.objects.filter(innings=obj.innings, number=obj.number + 1).first()
         if later is not None:
             if later.balls.exists():
                 raise ValidationError("The next over already has balls: undo those first.")
             later.delete()
-        ended.ended_at = None
-        ended.save(update_fields=["ended_at"])
+        obj.ended_at = None
+        obj.save(update_fields=["ended_at"])
         _touch(match, actor)
-        return f"End of over {ended.number}"
-    if PlayerEvent.objects.filter(over__innings=innings).exists():
+        return text
+    if PlayerEvent.objects.filter(over__innings=obj).exists():
         raise ValidationError("This innings already has balls: undo those first.")
-    innings.overs.all().delete()
-    innings.delete()
+    obj.overs.all().delete()
+    obj.delete()
     _touch(match, actor)
-    return f"Start of innings {innings.number}"
+    return text
 
 
 def _touch(match: Match, actor) -> None:
@@ -401,6 +445,17 @@ def _touch(match: Match, actor) -> None:
 
 
 # ── Scorecards ────────────────────────────────────────────────────────────
+
+
+def cards(match: Match) -> list[dict]:
+    """Each innings' state and scorecard, for the match pages (P5-21b)."""
+    out = []
+    for innings in match.innings.select_related(
+        "batting_team__department", "batting_team__event", "match__event"
+    ):
+        batting, bowling = scorecard(innings)
+        out.append({"state": state(innings), "batting": batting, "bowling": bowling})
+    return out
 
 
 @dataclass

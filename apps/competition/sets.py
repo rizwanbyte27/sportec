@@ -79,6 +79,17 @@ def open_set(match: Match) -> MatchSet | None:
     return match.sets.filter(winner__isnull=True).order_by("number").last()
 
 
+def undo_token(match: Match) -> str:
+    """Names what Undo would remove (the newest point, else the last ended set)."""
+    current = open_set(match)
+    if current is not None:
+        point = current.points.last()
+        if point is not None:
+            return f"point:{point.pk}"
+    last = match.sets.filter(winner__isnull=False).order_by("number").last()
+    return f"set:{last.pk}" if last is not None else ""
+
+
 def describe_last(match: Match) -> str:
     """What Undo would remove, for its button: "Point to COMP (set 2)"; "" if nothing."""
     current = open_set(match)
@@ -191,10 +202,16 @@ def end_set(*, actor, match: Match, winner: Team | None = None) -> MatchSet:
 
 
 @transaction.atomic
-def undo_last(*, actor, match: Match) -> str:
-    """BR-31: remove the newest point; if the open set has none, reopen the last set."""
+def undo_last(*, actor, match: Match, expected: str | None = None) -> str:
+    """
+    BR-31: remove the newest point; if the open set has none, reopen the last set.
+    `expected` (undo_token) is what the button showed: a repeated tap finds it
+    gone and removes nothing more (P5-21b review).
+    """
     match = _locked(match, actor)
     _require_live_set_match(match)
+    if expected is not None and undo_token(match) != expected:
+        raise ValidationError("Already undone: an earlier tap removed it.")
     current = open_set(match)
     if current is not None:
         point = current.points.select_related("team__department", "team__event").last()

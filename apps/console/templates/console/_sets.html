@@ -52,7 +52,7 @@
 
 {% if sets.undo %}
 <form method="post" action="{% url 'console:set_undo' match.pk %}" class="mt-4">
-  {% csrf_token %}
+  {% csrf_token %}<input type="hidden" name="undo" value="{{ sets.undo_token }}">{# a double tap undoes once #}
   <button type="submit" class="btn-ghost min-h-12 w-full text-left leading-tight">↶ Undo: {{ sets.undo }}</button>
 </form>
 {% endif %}

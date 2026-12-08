@@ -17,9 +17,9 @@ from django.utils.http import urlencode
 from django.views.decorators.http import require_POST
 
 from apps.accounts.permissions import require_event_permission
-from apps.competition import events, results, services, sets, squads, standings
+from apps.competition import cricket, events, results, services, sets, squads, standings
 from apps.competition.models import Group, Match, PlayerEvent
-from apps.meet.models import Event, Format, Player, StatType, Team
+from apps.meet.models import Event, Format, Player, RosterEntry, StatType, Team
 
 from .forms import (
     DeciderForm,
@@ -303,6 +303,82 @@ def _back_to_match(match, panel: str = ""):
 SCORE_PANEL = "score-{field}"  # the manual score and decider-score panels
 SET_END_PANEL = "set-end"
 SQUAD_PANEL = "squad-{team}"
+CRICKET_PANELS = {
+    "toss": "ck-toss",
+    "innings": "ck-innings",
+    cricket.BAT: "ck-runs",
+    cricket.WIDE: "ck-extras",
+    cricket.NO_BALL: "ck-extras",
+    cricket.BYE: "ck-extras",
+    cricket.LEG_BYE: "ck-extras",
+    cricket.WICKET: "ck-wicket",
+    cricket.SWAP: "ck-swap",
+    "end": "ck-end",
+}
+BALL_CODES = {cricket.BAT, *cricket.EXTRAS, cricket.WICKET, cricket.SWAP}
+EXTRA_CHOICES = [
+    (cricket.WIDE, "Wide"),
+    (cricket.NO_BALL, "No-ball"),
+    (cricket.BYE, "Bye"),
+    (cricket.LEG_BYE, "Leg-bye"),
+]
+
+
+def _cricket_context(match) -> dict | None:
+    """
+    P5-21b: the cricket screen for a match under the P5-21 rules (scheduled, or
+    started with its overs copied). A cricket match live from before keeps the
+    general panels. Everything shown is replayed from the innings (cricket.state).
+    """
+    if not cricket.is_cricket(match) or match.result_type != Match.ResultType.PLAYED:
+        return None
+    if match.status != Match.Status.SCHEDULED and match.overs_per_innings is None:
+        return None
+    ctx = {
+        "teams": [match.home_team, match.away_team],
+        "choices": Match._meta.get_field("toss_choice").choices,
+        "batting_first": cricket.batting_first(match),
+        "innings": [],
+    }
+    if match.status == Match.Status.SCHEDULED:
+        return ctx
+    ctx["innings"] = cricket.cards(match)
+    if match.status != Match.Status.LIVE:
+        return ctx  # finished: the scorecards only
+    current = ctx["innings"][-1]["state"] if ctx["innings"] else None
+    ctx["current"] = current if current is not None and not current.is_over else None
+    ctx["can_finish"] = current is not None and current.innings.number == 2 and current.is_over
+    if current is None or (current.is_over and current.innings.number == 1):
+        batting = (
+            ctx["batting_first"] if current is None else cricket.other(match, current.batting_team)
+        )
+        ctx["open"] = {
+            "number": 1 if current is None else 2,
+            "team": batting,
+            "batters": cricket.starters(match, batting),
+            "bowlers": cricket.starters(match, cricket.other(match, batting)),
+            "target": None if current is None else current.runs + 1,
+        }
+    if ctx["current"] is not None:
+        st = ctx["current"]
+        batters = {line.entry.pk: line for line in ctx["innings"][-1]["batting"]}
+        team_starters = cricket.starters(match, st.batting_team)
+        ctx["striker"] = batters.get(st.striker.pk) if st.striker else None
+        ctx["non_striker"] = batters.get(st.non_striker.pk) if st.non_striker else None
+        ctx["waiting"] = [e for e in team_starters if e.pk not in st.batted]
+        ctx["last_wicket"] = st.wickets + 1 >= max(len(team_starters), match.event.squad_min) - 1
+        ctx["bowlers"] = cricket.starters(match, cricket.other(match, st.batting_team))
+        ctx["last_over"] = st.overs_done + 1 >= match.overs_per_innings
+        ctx["need"] = st.target - st.runs if st.target else None
+        ctx["runs"] = [1, 2, 3, 4, 5, 6]
+        ctx["extra_choices"] = EXTRA_CHOICES
+        ctx["extra_values"] = [1, 2, 3, 4, 5]
+        ctx["keys"] = {name: uuid.uuid4() for name in ("runs", "extras", "wicket", "swap")}
+    ctx["undo"] = cricket.describe_last(match)
+    ctx["undo_token"] = cricket.undo_token(match)
+    return ctx
+
+
 PICKS = (("out", "Out"), (squads.BENCH, "Bench"), (squads.STARTER, "Start"))
 
 
@@ -351,6 +427,7 @@ def _set_context(match) -> dict:
         "leader": leader,
         "past": [line for line in lines if not line.is_open],
         "undo": sets.describe_last(match) if match.status == Match.Status.LIVE else "",
+        "undo_token": sets.undo_token(match) if match.status == Match.Status.LIVE else "",
         # One key per rendered tile: a double tap on +1 counts once.
         "keys": {"home": uuid.uuid4(), "away": uuid.uuid4()},
         "sides": [(match.home_team, "home"), (match.away_team, "away")],
@@ -358,7 +435,13 @@ def _set_context(match) -> dict:
 
 
 def _open_panel(
-    request, match, columns, by_events: bool, show_tiebreak: bool, squad_forms=None
+    request,
+    match,
+    columns,
+    by_events: bool,
+    show_tiebreak: bool,
+    squad_forms=None,
+    cricket_ctx=None,
 ) -> str:
     """
     The panel a refusal asked to re-open (`?open=`), if this page shows it. Its
@@ -368,6 +451,8 @@ def _open_panel(
     """
     wanted = request.GET.get("open", "")
     shown = {form["id"] for form in squad_forms or ()}
+    if cricket_ctx is not None:
+        shown.update(CRICKET_PANELS.values())
     if match.status == Match.Status.LIVE:
         if match.event.sport.uses_sets:
             shown.add(SET_END_PANEL)
@@ -403,6 +488,9 @@ def match_score(request, pk):
     columns = _event_columns(match) if by_events else None
     uses_sets = match.event.sport.uses_sets
     squad_forms = _squad_forms(match)
+    cricket_ctx = _cricket_context(match)
+    if cricket_ctx is not None:
+        columns = None  # cricket balls go through the cricket panels (P5-21b)
     return render(
         request,
         "console/match_score.html",
@@ -412,13 +500,14 @@ def match_score(request, pk):
             "sport": match.event.sport,
             "manual_score": not by_events and not uses_sets,
             "sets": _set_context(match) if uses_sets else None,
+            "cricket": cricket_ctx,
             "squad_forms": squad_forms,
             "picks": PICKS,
             "starters_needed": squads.starters_needed(match),
             "score_changes": _score_changes(match, "score"),
             "tiebreak_changes": _score_changes(match, "tiebreak"),
             "open_panel": _open_panel(
-                request, match, columns, by_events, show_tiebreak, squad_forms
+                request, match, columns, by_events, show_tiebreak, squad_forms, cricket_ctx
             ),
             "event_columns": columns,
             "timeline": _timeline(match) if by_events else None,
@@ -483,6 +572,130 @@ def match_adjust(request, pk):
     except ValidationError as exc:
         messages.error(request, " ".join(exc.messages))
         return _back_to_match(match, SCORE_PANEL.format(field=field))
+    return _back_to_match(match)
+
+
+def _entry(request, field: str) -> RosterEntry | None:
+    """A roster entry a POST field names; the cricket service checks it fits."""
+    raw = request.POST.get(field, "")
+    return RosterEntry.objects.filter(pk=raw).first() if raw.isdigit() else None
+
+
+def _cricket_call(request, match, panel: str, call, success: str = ""):
+    """Run one cricket service call; on a refusal, back with that panel open."""
+    try:
+        result = call()
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+        return _back_to_match(match, panel)
+    if success:
+        messages.success(request, success.format(result=result))
+    return _back_to_match(match)
+
+
+@login_required
+@require_POST
+def cricket_toss(request, pk):
+    """BR-43: who won the toss, and bat or bowl."""
+    match = _match_or_404(request, pk)
+    winner = _picked_team(request, match)
+    if winner is None:
+        messages.error(request, "Pick who won the toss.")
+        return _back_to_match(match, CRICKET_PANELS["toss"])
+    choice = request.POST.get("choice", "")
+    return _cricket_call(
+        request,
+        match,
+        CRICKET_PANELS["toss"],
+        lambda: cricket.record_toss(actor=request.user, match=match, winner=winner, choice=choice),
+        f"Toss: {winner.label} chose to {'bat' if choice == 'BAT' else 'bowl'}.",
+    )
+
+
+@login_required
+@require_POST
+def cricket_innings(request, pk):
+    """BR-44: open an innings with its openers and first bowler."""
+    match = _match_or_404(request, pk)
+    return _cricket_call(
+        request,
+        match,
+        CRICKET_PANELS["innings"],
+        lambda: cricket.open_innings(
+            actor=request.user,
+            match=match,
+            striker=_entry(request, "striker"),
+            non_striker=_entry(request, "non_striker"),
+            bowler=_entry(request, "bowler"),
+        ),
+        "Innings {result.number} under way.",
+    )
+
+
+@login_required
+@require_POST
+def cricket_ball(request, pk):
+    """BR-45: one ball that counts, sent by its panel's Update score."""
+    match = _match_or_404(request, pk)
+    code = request.POST.get("code", "")
+    if code not in BALL_CODES:
+        raise Http404("No such ball.")
+    return _ball(request, match, code, _int_or_none(request.POST.get("value", "")) or 1)
+
+
+def _ball(request, match, code, value):
+    try:
+        ball = cricket.record_ball(
+            actor=request.user,
+            match=match,
+            code=code,
+            value=value,
+            out_end=request.POST.get("out_end", "STRIKER"),
+            incoming=_entry(request, "incoming"),
+            request_key=_uuid_or_none(request.POST.get("request_key", "")),
+        )
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+        return _back_to_match(match, CRICKET_PANELS[code])
+    if ball.already_recorded:
+        messages.info(request, f"Already recorded: {events.describe(ball)}.")
+    else:
+        messages.success(request, f"Recorded: {events.describe(ball)}.")
+    return _back_to_match(match)
+
+
+@login_required
+@require_POST
+def cricket_end_over(request, pk):
+    """BR-45: close the over; the next starts with the bowler picked."""
+    match = _match_or_404(request, pk)
+    return _cricket_call(
+        request,
+        match,
+        CRICKET_PANELS["end"],
+        lambda: cricket.end_over(
+            actor=request.user,
+            match=match,
+            next_bowler=_entry(request, "next_bowler"),
+            expected_over=_int_or_none(request.POST.get("over", "")),
+        ),
+        "Over {result.number} ended.",
+    )
+
+
+@login_required
+@require_POST
+def cricket_undo(request, pk):
+    """BR-31: remove the newest ball, End over or innings opening."""
+    match = _match_or_404(request, pk)
+    try:
+        removed = cricket.undo_last(
+            actor=request.user, match=match, expected=request.POST.get("undo")
+        )
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+    else:
+        messages.success(request, f"Removed: {removed}.")
     return _back_to_match(match)
 
 
@@ -554,7 +767,7 @@ def set_undo(request, pk):
     """BR-31: remove the newest point, or reopen the last set."""
     match = _match_or_404(request, pk)
     try:
-        removed = sets.undo_last(actor=request.user, match=match)
+        removed = sets.undo_last(actor=request.user, match=match, expected=request.POST.get("undo"))
     except ValidationError as exc:
         messages.error(request, " ".join(exc.messages))
     else:
