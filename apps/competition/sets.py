@@ -167,14 +167,25 @@ def add_point(*, actor, match: Match, team: Team, request_key=None) -> SetPoint:
 
 
 @transaction.atomic
-def end_set(*, actor, match: Match, winner: Team | None = None) -> MatchSet:
+def end_set(
+    *, actor, match: Match, winner: Team | None = None, expected: int | None = None
+) -> MatchSet:
     """
     BR-50/51: close the set being played. On points, the side with more wins it
     and a level set is refused; tug of war names the winner. The sets-won score
     moves in the same transaction, and a new set starts only if nobody has won.
+    `expected` is the set the form was showing: a repeated or stale request finds
+    that set already ended and changes nothing (a double tap on a pull would
+    otherwise end the next one too).
     """
     match = _locked(match, actor)
     _require_live_set_match(match)
+    if expected is not None:
+        playing = open_set(match)
+        number = playing.number if playing else match.home_score + match.away_score + 1
+        if number != expected:
+            word = "Set" if match.event.sport.scoring == Scoring.SET_POINTS else "Pull"
+            raise ValidationError(f"{word} {expected} has already ended.")
     current = _current_or_new_set(match)
     if match.event.sport.scoring == Scoring.SET_POINTS:
         line = next(line for line in lines(match) if line.number == current.number)

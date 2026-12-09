@@ -27,7 +27,7 @@
 <details id="set-end" name="panels" class="group/panel mt-3 scroll-mt-24" {% if open_panel == "set-end" %}open{% endif %}>
   <summary class="btn-ghost h-14 w-full list-none text-lg group-open/panel:ring-4 group-open/panel:ring-accent [&::-webkit-details-marker]:hidden">End {% if sets.on_points %}set{% else %}pull{% endif %} {{ sets.current.number }}</summary>
   <form method="post" action="{% url 'console:set_end' match.pk %}" class="card mt-2 grid gap-3 p-3">
-    {% csrf_token %}
+    {% csrf_token %}<input type="hidden" name="set" value="{{ sets.current.number }}">{# a double tap ends one set #}
     {% if open_panel == "set-end" %}{% for message in messages %}<p role="alert" class="rounded-lg bg-error-cont p-2 text-sm text-on-error-cont">{{ message }}</p>{% endfor %}{% endif %}
     {% if sets.on_points %}
       {% if sets.leader %}

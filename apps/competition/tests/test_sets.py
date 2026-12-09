@@ -403,3 +403,53 @@ def test_the_database_allows_one_open_set_per_match(college_admin):
 
     with pytest.raises(IntegrityError), transaction.atomic():
         MatchSet.objects.create(match=match, number=2)
+
+
+# ── A stale or repeated End set (demo finding, 2026-12-09) ─────
+
+
+def test_a_double_tap_on_end_pull_counts_one_pull(college_admin):
+    # Without the set number, the second tap ended pull 2 too and decided the match 2–0.
+    match = started(college_admin, "tug-of-war")
+
+    sets.end_set(actor=college_admin, match=match, winner=match.home_team, expected=1)
+    with pytest.raises(ValidationError, match="Pull 1 has already ended"):
+        sets.end_set(actor=college_admin, match=match, winner=match.home_team, expected=1)
+
+    match = refreshed(match)
+    assert (match.home_score, match.away_score) == (1, 0)
+    assert [line.number for line in sets.lines(match)] == [1, 2]
+
+
+def test_a_stale_end_set_leaves_the_next_set_alone(college_admin):
+    match = started(college_admin)
+    points(college_admin, match, home=2, away=1)
+    sets.end_set(actor=college_admin, match=match, expected=1)
+    points(college_admin, match, home=3, away=5)  # set 2 under way
+
+    with pytest.raises(ValidationError, match="Set 1 has already ended"):
+        sets.end_set(actor=college_admin, match=match, expected=1)
+
+    assert (refreshed(match).home_score, match.away_score) == (1, 0)
+    assert sets.open_set(match).number == 2
+    assert sets.end_set(actor=college_admin, match=match, expected=2).winner == match.away_team
+
+
+def test_a_stale_end_set_after_the_match_is_decided_says_so(college_admin):
+    match = started(college_admin)
+    play_set(college_admin, match, 2, 0)
+    points(college_admin, match, home=2)
+    sets.end_set(actor=college_admin, match=match, expected=2)
+
+    with pytest.raises(ValidationError, match="Set 2 has already ended"):
+        sets.end_set(actor=college_admin, match=match, expected=2)
+
+
+def test_an_older_live_match_without_set_rows_ends_its_next_pull(college_admin):
+    match = new_match(college_admin, "tug-of-war")
+    match.status, match.home_score = Status.LIVE, 1  # live at deploy: no set rows yet
+    match.save()
+
+    ended = sets.end_set(actor=college_admin, match=match, winner=match.away_team, expected=2)
+
+    assert (ended.number, refreshed(match).away_score) == (2, 1)
