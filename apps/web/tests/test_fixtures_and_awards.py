@@ -329,3 +329,15 @@ def test_query_count_does_not_grow_with_matches(client, college_admin, meet_day)
     after = query_counts(client, paths)
 
     assert all(a <= b for a, b in zip(after, before, strict=True)), (before, after)
+
+
+def test_a_cricket_result_shows_its_wickets_in_the_lists(client, college_admin):
+    """Demo nit: the fixtures list read "14–0" for a side on 14/1."""
+    match = live_match(college_admin, "cricket")
+    Match.objects.filter(pk=match.pk).update(
+        home_score=14, home_wickets=1, away_score=0, away_wickets=0
+    )
+
+    html = client.get(reverse("web:fixtures")).content.decode()
+
+    assert "14/1–0/0" in html

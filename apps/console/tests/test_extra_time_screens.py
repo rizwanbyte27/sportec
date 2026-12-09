@@ -100,3 +100,25 @@ def test_public_pages_show_a_break_or_full_time_once(client, college_admin):
     for url in ("/", f"/matches/{match.pk}/"):
         html = client.get(url).content.decode()
         assert "Extra time break" in html and "Extra time break · " not in html
+
+
+def test_the_console_clock_names_a_break_or_full_time_once(admin_client, college_admin):
+    """Demo nit: the card said "End of extra time" as its label and again as its time."""
+    match = started(college_admin)
+    to_full_time(college_admin, match)
+
+    assert page(admin_client, match).count("Full time") == 1
+
+    for action in ("extra_time", "end_et_half", "et_second_half", "end_extra_time"):
+        act(college_admin, match, action)
+    html = page(admin_client, match)
+    card = html[html.index('aria-label="Match clock"') :]
+    assert card[: card.index("<form")].count("End of extra time") == 1
+
+
+def test_the_console_clock_still_shows_the_time_in_a_half(admin_client, college_admin):
+    match = started(college_admin)
+    act(college_admin, match, "start")
+
+    card = page(admin_client, match).split('aria-label="Match clock"')[1]
+    assert "First half" in card and "00:00" in card

@@ -79,6 +79,11 @@ def open_set(match: Match) -> MatchSet | None:
     return match.sets.filter(winner__isnull=True).order_by("number").last()
 
 
+def unit(match: Match) -> str:
+    """What one set is called: a "pull" in tug of war, a "set" on points."""
+    return "set" if match.event.sport.scoring == Scoring.SET_POINTS else "pull"
+
+
 def undo_token(match: Match) -> str:
     """Names what Undo would remove (the newest point, else the last ended set)."""
     current = open_set(match)
@@ -102,7 +107,7 @@ def describe_last(match: Match) -> str:
     )
     last = ended.order_by("number").last()
     if last is not None:
-        return f"End of set {last.number} (won by {last.winner.label})"
+        return f"End of {unit(match)} {last.number} (won by {last.winner.label})"
     return ""
 
 
@@ -184,8 +189,7 @@ def end_set(
         playing = open_set(match)
         number = playing.number if playing else match.home_score + match.away_score + 1
         if number != expected:
-            word = "Set" if match.event.sport.scoring == Scoring.SET_POINTS else "Pull"
-            raise ValidationError(f"{word} {expected} has already ended.")
+            raise ValidationError(f"{unit(match).capitalize()} {expected} has already ended.")
     current = _current_or_new_set(match)
     if match.event.sport.scoring == Scoring.SET_POINTS:
         line = next(line for line in lines(match) if line.number == current.number)
@@ -243,7 +247,7 @@ def undo_last(*, actor, match: Match, expected: str | None = None) -> str:
         current.delete()  # the empty set that ending `last` started
     side = "home" if last.winner_id == match.home_team_id else "away"
     setattr(match, f"{side}_score", getattr(match, f"{side}_score") - 1)
-    text = f"End of set {last.number} (won by {last.winner.label})"
+    text = f"End of {unit(match)} {last.number} (won by {last.winner.label})"
     last.winner, last.ended_at = None, None
     last.save(update_fields=["winner", "ended_at"])
     match.updated_by = actor

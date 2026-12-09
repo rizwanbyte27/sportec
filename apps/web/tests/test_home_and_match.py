@@ -318,3 +318,25 @@ def test_live_skips_inactive_events_everywhere(client, college_admin):
 
 # Keep the helpers used, so a refactor of test_live doesn't silently drop them here.
 assert changed and unchanged
+
+
+# ── Demo nits (2026-12-09) ──────────────────────────────
+
+
+def test_the_public_timeline_reads_in_minute_order(client, college_admin):
+    """A goal entered late for the 1st minute was listed after the 41st minute."""
+    match = live_without_squads(live_match(college_admin, start=False))
+    scorer = rostered(college_admin, match.home_team, "Rohan Verma")
+    record(college_admin, match, "GOAL", match.home_team, scorer, minute=41)
+    record(college_admin, match, "GOAL", match.home_team, scorer)  # no minute: after the 41'
+    record(college_admin, match, "GOAL", match.home_team, scorer, minute=1)  # entered late
+
+    html = client.get(match_url(match)).content.decode()
+    timeline = html[html.index('id="timeline-heading"') :]
+    lines = [li.split(">", 1)[1].split("</li>")[0] for li in timeline.split("<li")[1:]]
+
+    assert lines == [
+        "1&#x27; · Goal · Rohan Verma (COMP)",
+        "41&#x27; · Goal · Rohan Verma (COMP)",
+        "Goal · Rohan Verma (COMP)",
+    ]

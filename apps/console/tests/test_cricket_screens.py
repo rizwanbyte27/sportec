@@ -326,3 +326,17 @@ def test_the_public_page_says_who_won_the_toss(client, college_admin):
 
     assert "COMP won the toss and chose to bat." in before  # shown before the first ball
     assert "MECH won the toss and chose to bowl." in after
+
+
+def test_the_fixtures_list_shows_wickets(admin_client, college_admin):
+    """Demo nit: lists read "14–0" for a side on 14/1."""
+    from apps.web.tests.test_live import live_match
+
+    match = live_match(college_admin, "cricket")
+    Match.objects.filter(pk=match.pk).update(
+        home_score=14, home_wickets=1, away_score=0, away_wickets=0
+    )
+
+    html = admin_client.get(url(match.event, "event_fixtures")).content.decode()
+
+    assert "14/1–0/0" in html
