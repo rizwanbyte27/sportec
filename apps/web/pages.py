@@ -163,6 +163,8 @@ def result_line(match: Match) -> str:
         line += f" on {match.get_decided_by_display().lower()}"
         if match.home_tiebreak is not None:
             line += f", {match.home_tiebreak}–{match.away_tiebreak}"
+    if match.clock_normal_seconds is not None:  # P5-24: extra time was played
+        line += " (after extra time)"
     return line
 
 

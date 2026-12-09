@@ -21,11 +21,11 @@ from django.utils import timezone
 
 from apps.meet.models import Clock
 
-from .models import ClockPeriod, Match, Status
-from .results import _locked
+from .models import PLAYING_PERIODS, ClockPeriod, Match, Status
+from .results import _locked, needs_decider
 
 P = ClockPeriod
-HALVES = (P.FIRST_HALF, P.SECOND_HALF)
+HALVES = tuple(PLAYING_PERIODS)  # P5-24: the extra-time halves too
 
 
 def has_clock(match: Match) -> bool:
@@ -46,12 +46,36 @@ def seconds_played(match: Match, now: datetime | None = None) -> int:
 
 
 def offset_minutes(match: Match) -> int:
-    """Minutes before this period starts: 20 in a second half of 20-minute halves (BR-37)."""
-    if match.clock_period != P.SECOND_HALF:
-        return 0
-    if match.half_minutes:
-        return match.half_minutes
-    return (match.clock_first_half_seconds or 0) // 60  # football without a half length
+    """
+    Minutes before this period starts: 20 in a second half of 20-minute halves (BR-37).
+    Extra time runs on from normal time (P5-24): 90 in its first half after 45-minute
+    halves; its second half adds the time its first half took (it has no set length).
+    """
+    period = match.clock_period
+    if period == P.SECOND_HALF:
+        if match.half_minutes:
+            return match.half_minutes
+        return (match.clock_first_half_seconds or 0) // 60  # football without a half length
+    if period in (P.ET_FIRST, P.ET_SECOND):
+        if match.half_minutes:
+            normal = 2 * match.half_minutes
+        else:
+            normal = (match.clock_normal_seconds or 0) // 60
+        if period == P.ET_SECOND:
+            return normal + (match.clock_et_first_seconds or 0) // 60
+        return normal
+    return 0
+
+
+def can_go_to_extra_time(match: Match) -> bool:
+    """BR-40: a football knockout level at full time, with no penalties entered yet."""
+    return (
+        match.event.sport.clock == Clock.UP
+        and match.is_knockout
+        and match.clock_period == P.FULL_TIME
+        and needs_decider(match)
+        and match.home_tiebreak is None
+    )
 
 
 def minute(match: Match, now: datetime | None = None) -> int | None:
@@ -74,6 +98,7 @@ class Face:
     limit: int | None  # seconds in a half, for a countdown
     offset: int  # minutes before this half
     text: str  # the value right now, for pages without JavaScript
+    in_play: bool = False  # a half is being played (running or paused): show the time
 
 
 def face(match: Match, now: datetime | None = None) -> Face:
@@ -82,7 +107,12 @@ def face(match: Match, now: datetime | None = None) -> Face:
     down = counts_down(match)
     limit = (match.half_minutes or 0) * 60 if down else None
     if match.clock_period not in HALVES:
-        text = {P.BREAK: "Break", P.FULL_TIME: "Full time"}.get(match.clock_period, "")
+        text = {
+            P.BREAK: "Break",
+            P.FULL_TIME: "Full time",
+            P.ET_BREAK: "Extra time break",
+            P.ET_END: "End of extra time",
+        }.get(match.clock_period, "")
     elif down:
         left = max(0, limit - played)
         text = "Time up" if left == 0 else f"{left // 60:02d}:{left % 60:02d} left"
@@ -100,6 +130,7 @@ def face(match: Match, now: datetime | None = None) -> Face:
         limit=limit,
         offset=offset_minutes(match),
         text=text,
+        in_play=match.clock_period in HALVES,
     )
 
 
@@ -115,6 +146,14 @@ ACTIONS = {
     "full_time": ((P.SECOND_HALF,), P.FULL_TIME),
     "back_to_first": ((P.BREAK,), P.FIRST_HALF),
     "back_to_second": ((P.FULL_TIME,), P.SECOND_HALF),
+    # P5-24 (BR-40): extra time, the same steps again; "back to" undoes a mis-tap.
+    "extra_time": ((P.FULL_TIME,), P.ET_FIRST),
+    "end_et_half": ((P.ET_FIRST,), P.ET_BREAK),
+    "et_second_half": ((P.ET_BREAK,), P.ET_SECOND),
+    "end_extra_time": ((P.ET_SECOND,), P.ET_END),
+    "back_to_full_time": ((P.ET_FIRST,), P.FULL_TIME),
+    "back_to_et_first": ((P.ET_BREAK,), P.ET_FIRST),
+    "back_to_et_second": ((P.ET_END,), P.ET_SECOND),
 }
 
 
@@ -152,7 +191,28 @@ def act(*, actor, match: Match, action: str, expected: str) -> Match:
     elif action == "start":
         match.clock_period, match.clock_banked_seconds = goes_to, 0
         match.clock_running_since = now
-    elif action in ("end_half", "full_time"):
+    elif action == "extra_time":
+        if not can_go_to_extra_time(match):
+            raise ValidationError(
+                "Extra time is only for a knockout that is level at full time, before penalties."
+            )
+        match.clock_normal_seconds = (match.clock_first_half_seconds or 0) + seconds_played(
+            match, now
+        )
+        match.clock_period, match.clock_banked_seconds = goes_to, 0
+        match.clock_running_since = now
+    elif action == "et_second_half":
+        match.clock_et_first_seconds = match.clock_banked_seconds
+        match.clock_period, match.clock_banked_seconds = goes_to, 0
+        match.clock_running_since = now
+    elif action == "back_to_full_time":  # a mis-tap: normal time as it was, paused
+        match.clock_banked_seconds = (match.clock_normal_seconds or 0) - (
+            match.clock_first_half_seconds or 0
+        )
+        match.clock_normal_seconds = None
+        match.clock_running_since = None
+        match.clock_period = goes_to
+    elif action in ("end_half", "full_time", "end_et_half", "end_extra_time"):
         match.clock_banked_seconds = seconds_played(match, now)  # kept: "back to" uses it
         match.clock_running_since = None
         match.clock_period = goes_to

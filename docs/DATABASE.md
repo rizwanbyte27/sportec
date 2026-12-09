@@ -356,7 +356,7 @@ Display label is derived: `COMP` in team events, `COMP 2` when a department has 
 | toss_winner_id, toss_choice | cricket (P5-21, BR-43): both or neither (CHECK); the winner is one of the two teams (CHECK); choice `BAT` / `BOWL` |
 | overs_per_innings | nullable, CHECK 1–50; copied from the event at Start |
 | max_overs_per_bowler | nullable = no limit, CHECK 1–50; copied from the event at Start (P5-26, BR-34); End over refuses a bowler who has started that many overs in the innings |
-| clock_period, clock_running_since, clock_banked_seconds, clock_first_half_seconds, half_minutes | P5-22 (BR-36): the clock as facts, never a running timer. Time played in the period = banked + (now − running_since); CHECK the period is a known one, and the clock runs only in a half. `half_minutes` is copied at Start |
+| clock_period, clock_running_since, clock_banked_seconds, clock_first_half_seconds, half_minutes | P5-22 (BR-36): the clock as facts, never a running timer. Time played in the period = banked + (now − running_since); CHECK the period is a known one, and the clock runs only in a half. `half_minutes` is copied at Start. **P5-24 (BR-40):** extra time adds periods `ET_FIRST`, `ET_BREAK`, `ET_SECOND`, `ET_END` (CHECK widened) and `clock_normal_seconds` (both halves, saved when extra time starts) and `clock_et_first_seconds` (saved when its second half starts), so minutes run on and "Back to" restores the time played |
 
 Rules that span several rows (both teams in the same event and same group; draw allowed for this sport; winner consistent with the score) are enforced in `competition.services` — PostgreSQL `CHECK` constraints can only see one row.
 
@@ -583,6 +583,7 @@ The `Sport.score_label` drives the UI wording ("Goals", "Sets", "Runs").
 | P5-22 | `meet.0009_sport_clock_event_half` — `Sport.clock` (seeded), `Event.half_minutes` | Schema + data |
 | P5-23 | `meet.0010_football_cards` — football Yellow card and Red card types (no score effect, player named); display order. Data only, additions only | Data |
 | P5-22 | `competition.0009_clock_and_links` — the match clock fields, `PlayerEvent.linked_to`; kabaddi rules (raid and bonus name the raider, bonus 1, tackle 1–2) and the All out type. **Adds only**: nothing removed or renamed | Schema + data |
+| P5-24 | `competition.0012_extra_time` — two nullable clock columns; the clock-period CHECK dropped and re-added with `ET_END` (wider; nothing removed) | Schema |
 | P5-26 | `meet.0011_event_max_overs_per_bowler`, `competition.0011_match_max_overs_per_bowler` — one nullable column and its CHECK each. **Adds only** | Schema |
 | P5-25 | `competition.0010_substitutions` — `competition_substitution`. **Adds only** | Schema |
 | P5-21a | `competition.0008_cricket` — the toss and overs on `match`, `competition_innings`, `competition_over`, the ball fields on `playerevent`, `is_runs` removed; then a data step replacing the old cricket types (it **refuses to run** if any cricket event exists) | Schema + data |

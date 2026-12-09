@@ -22,6 +22,7 @@ a second admin's tap wait for the first, so no tap is lost.
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q
+from django.utils import timezone
 
 from apps.accounts.permissions import require_event_permission
 from apps.meet.models import Clock, Sport, StatType, Team
@@ -72,6 +73,19 @@ def needs_decider(match: Match) -> bool:
     level = match.home_score == match.away_score
     can_draw = not match.is_knockout and match.event.sport.allows_draw
     return level and not can_draw
+
+
+def penalties_due(match: Match) -> bool:
+    """
+    BR-40 (P5-24): a level match that needs its decider score may take it now. In
+    football with the clock in use, only at full time (if extra time isn't played)
+    or at the end of extra time; a match scored without the clock: whenever level.
+    """
+    if not needs_decider(match):
+        return False
+    if match.event.sport.clock != Clock.UP or match.clock_period == ClockPeriod.NOT_STARTED:
+        return True
+    return match.clock_period in (ClockPeriod.FULL_TIME, ClockPeriod.ET_END)
 
 
 def winner_is_picked(match: Match) -> bool:
@@ -186,6 +200,8 @@ def adjust_score(*, actor, match: Match, side: str, field: str, delta: int) -> M
         decider = decider_for(match)
         if decider not in SCORED_DECIDERS or not needs_decider(match):
             raise ValidationError("A tie-breaker score only when a level match needs a winner.")
+        if not penalties_due(match):  # P5-24: after full time or extra time
+            raise ValidationError("Penalties come after full time or extra time on the clock.")
         if match.home_tiebreak is None:  # first tap starts both sides at 0
             match.home_tiebreak = match.away_tiebreak = 0
 
@@ -279,11 +295,37 @@ def finish_match(*, actor, match: Match, winner: Team | None = None) -> Match:
                 f"a best of {best_of(match)} needs {needed} won."
             )
         match.sets.filter(winner__isnull=True, points__isnull=True).delete()
+    if needs_decider(match) and not penalties_due(match):  # P5-24, BR-40
+        raise ValidationError(
+            "The score is level: end normal time (or extra time) on the clock, then "
+            "enter the penalties."
+        )
     _settle(match, winner)
+    _stop_clock(match)
     match.status = Status.COMPLETED
     match.updated_by = actor
     match.save()
     return match
+
+
+def _stop_clock(match: Match) -> None:
+    """
+    P5-24 review: a finished match's clock is at an end point, never in a half. A
+    correction that later makes a knockout level then shows the penalties at once
+    (they are due at full time or the end of extra time), and no clock runs on.
+    """
+    extra = (ClockPeriod.ET_FIRST, ClockPeriod.ET_BREAK, ClockPeriod.ET_SECOND)
+    if match.clock_period in (ClockPeriod.FIRST_HALF, ClockPeriod.BREAK, ClockPeriod.SECOND_HALF):
+        end = ClockPeriod.FULL_TIME
+    elif match.clock_period in extra:
+        end = ClockPeriod.ET_END
+    else:
+        return  # not started, or already at full time / the end of extra time
+    if match.clock_running_since is not None:
+        played = int((timezone.now() - match.clock_running_since).total_seconds())
+        match.clock_banked_seconds += max(0, played)
+        match.clock_running_since = None
+    match.clock_period = end
 
 
 @transaction.atomic

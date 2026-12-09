@@ -16,7 +16,7 @@
   </div>
   {% if match.clock_face %}
   {# P5-22: the match clock, ticking (clock.js). #}
-  <p class="mt-3 text-center text-sm font-semibold">{{ match.clock_face.label }} · {% with face=match.clock_face %}{% include "partials/_clock.html" %}{% endwith %}</p>
+  <p class="mt-3 text-center text-sm font-semibold">{{ match.clock_face.label }}{% if match.clock_face.in_play %} · {% with face=match.clock_face %}{% include "partials/_clock.html" %}{% endwith %}{% endif %}</p>{# a break or full time: the label alone (it was shown twice) #}
   {% endif %}
   {% if match.current_set %}
   {# P5-19: the score above counts sets won; this is the set being played. #}

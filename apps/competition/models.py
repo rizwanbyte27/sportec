@@ -98,6 +98,7 @@ class ClockPeriod(models.TextChoices):
     ET_FIRST = "ET_FIRST", "Extra time, first half"
     ET_BREAK = "ET_BREAK", "Extra time break"
     ET_SECOND = "ET_SECOND", "Extra time, second half"
+    ET_END = "ET_END", "End of extra time"  # P5-24
 
 
 PLAYING_PERIODS = [
@@ -174,6 +175,10 @@ class Match(models.Model):
     clock_running_since = models.DateTimeField(null=True, blank=True)
     clock_banked_seconds = models.PositiveIntegerField(default=0)
     clock_first_half_seconds = models.PositiveIntegerField(null=True, blank=True)
+    # P5-24 (BR-40): saved when extra time starts and when its second half starts, so
+    # minutes run on (91', 92' ...) and "Back to" can restore the time played.
+    clock_normal_seconds = models.PositiveIntegerField(null=True, blank=True)
+    clock_et_first_seconds = models.PositiveIntegerField(null=True, blank=True)
     half_minutes = models.PositiveSmallIntegerField(null=True, blank=True, editable=False)
 
     updated_by = models.ForeignKey(
