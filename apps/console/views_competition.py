@@ -891,7 +891,12 @@ def set_end(request, pk):
     match = _match_or_404(request, pk)
     winner = _picked_team(request, match)
     try:
-        ended = sets.end_set(actor=request.user, match=match, winner=winner)
+        ended = sets.end_set(
+            actor=request.user,
+            match=match,
+            winner=winner,
+            expected=_int_or_none(request.POST.get("set", "")),
+        )
     except ValidationError as exc:
         messages.error(request, " ".join(exc.messages))
         return _back_to_match(match, SET_END_PANEL)

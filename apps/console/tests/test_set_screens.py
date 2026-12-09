@@ -194,3 +194,23 @@ def test_a_double_tap_on_undo_removes_one_point(admin_client, college_admin):
 
     assert list(SetPoint.objects.values_list("team", flat=True)) == [match.home_team_id]
     assert "Already undone" in again.content.decode()
+
+
+def test_the_end_set_form_sends_the_set_it_shows(admin_client, college_admin):
+    match = started(college_admin, "tug-of-war")
+
+    html = page(admin_client, match)
+
+    assert '<input type="hidden" name="set" value="1">' in html
+
+
+def test_a_double_tap_on_end_pull_from_the_screen_counts_once(admin_client, college_admin):
+    match = started(college_admin, "tug-of-war")
+    form = {"winner": match.home_team_id, "set": 1}
+
+    admin_client.post(url(match, "set_end"), form)
+    again = admin_client.post(url(match, "set_end"), form, follow=True)
+
+    match.refresh_from_db()
+    assert (match.home_score, match.away_score) == (1, 0)
+    assert "Pull 1 has already ended" in again.content.decode()
