@@ -323,6 +323,19 @@ CLOCK_BUTTONS = {
         ("back_to_first", "Back to first half", False),
     ],
     "FULL_TIME": [("back_to_second", "Back to second half", False)],
+    # P5-24 (BR-40): extra time
+    "ET_BREAK": [
+        ("et_second_half", "Start 2nd half of extra time", True),
+        ("back_to_et_first", "Back to 1st half of extra time", False),
+    ],
+    "ET_END": [("back_to_et_second", "Back to 2nd half of extra time", False)],
+}
+# The button that ends each half, and (extra time) a way back from a mis-tap.
+HALF_ENDS = {
+    "FIRST_HALF": ("end_half", "End half"),
+    "SECOND_HALF": ("full_time", "Full time"),
+    "ET_FIRST": ("end_et_half", "End half"),
+    "ET_SECOND": ("end_extra_time", "End extra time"),
 }
 
 
@@ -332,12 +345,15 @@ def _clock_context(match) -> dict | None:
         return None
     face = clock.face(match)
     if face.period in clock.HALVES:
-        ending = "End half" if face.period == "FIRST_HALF" else "Full time"
-        action = "end_half" if face.period == "FIRST_HALF" else "full_time"
+        action, ending = HALF_ENDS[face.period]
         toggle = ("pause", "Pause", False) if face.running else ("resume", "Resume", True)
         buttons = [toggle, (action, ending, not face.running)]
+        if face.period == "ET_FIRST":
+            buttons.append(("back_to_full_time", "Back to full time", False))
     else:
-        buttons = CLOCK_BUTTONS.get(face.period, [])
+        buttons = list(CLOCK_BUTTONS.get(face.period, []))
+        if clock.can_go_to_extra_time(match):  # P5-24: beside the penalties panel
+            buttons.insert(0, ("extra_time", "Extra time", True))
     return {
         "face": face,
         "buttons": buttons,
@@ -540,7 +556,7 @@ def match_score(request, pk):
     match = _match_or_404(request, pk)
     decider = results.decider_for(match)
     by_events = results.scores_by_events(match.event.sport)
-    show_tiebreak = decider in results.SCORED_DECIDERS and results.needs_decider(match)
+    show_tiebreak = decider in results.SCORED_DECIDERS and results.penalties_due(match)
     columns = _event_columns(match) if by_events else None
     uses_sets = match.event.sport.uses_sets
     squad_forms = _squad_forms(match)

@@ -54,13 +54,15 @@ def test_500_page_renders_without_any_context():
 
 @pytest.mark.django_db
 def test_public_footer_credits_the_developer(client):
-    # PRD v1.10: "Built by Rizwan Khan" with GitHub and LinkedIn, on public pages.
-    html = client.get("/").content.decode()
+    # PRD v1.10: "Built by Rizwan Khan" with LinkedIn, on public pages. The GitHub
+    # link was removed on 2026-12-09 at the developer's request (public and login pages).
+    for url in ("/", "/accounts/login/"):
+        html = client.get(url).content.decode()
 
-    assert "Built by <strong" in html and "Rizwan Khan</strong>" in html
-    assert 'href="https://github.com/rizwanbyte27"' in html
-    assert 'href="https://www.linkedin.com/in/rizwan-khan-00570824a/"' in html
-    assert "mailto:" not in html  # no email on the public site (spam)
+        assert "Built by <strong" in html and "Rizwan Khan</strong>" in html
+        assert 'href="https://www.linkedin.com/in/rizwan-khan-00570824a/"' in html
+        assert "github.com" not in html
+        assert "mailto:" not in html  # no email on the public site (spam)
 
 
 @pytest.mark.django_db
