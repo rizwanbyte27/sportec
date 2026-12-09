@@ -1,0 +1,105 @@
+# Nightly database backup (P9-01, NFR-06; runbook: docs/runbooks/backup-restore.md).
+#
+# Neon's free plan keeps only 6 hours of restore history and has no scheduled backups,
+# so this job dumps production every night with a READ-ONLY role, saves the exact row
+# count of every table next to the dump, and encrypts both with the owner's GPG public
+# key before anything leaves the runner. The repository is public: an unencrypted
+# backup must never be uploaded. Only the owner's private key, kept offline, decrypts.
+name: Backup
+
+on:
+  schedule:
+    - cron: "30 20 * * *" # 02:00 IST, when nobody is scoring
+  workflow_dispatch: # "Run workflow" button: a backup on demand (before the meet, after a bad day)
+
+# Two backups never run at once; a newer one waits rather than cancelling the older.
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+# Least privilege: reading the repository is all this job needs.
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    name: Dump, verify, encrypt
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    env:
+      # Same major version as Neon (Postgres 18): pg_dump refuses a newer server.
+      PG_IMAGE: postgres:18
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+
+      - name: Check the secrets are set
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          BACKUP_GPG_PUBLIC_KEY: ${{ secrets.BACKUP_GPG_PUBLIC_KEY }}
+        run: |
+          missing=""
+          [ -n "$BACKUP_DATABASE_URL" ] || missing="$missing BACKUP_DATABASE_URL"
+          [ -n "$BACKUP_GPG_PUBLIC_KEY" ] || missing="$missing BACKUP_GPG_PUBLIC_KEY"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing (see docs/runbooks/backup-restore.md)"
+            exit 1
+          fi
+
+      - name: Dump the database and count its rows
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/plain"
+          # The URL reaches the container as an environment variable, never as an argument,
+          # so it can't show up in a process list or a log line.
+          docker run --rm -e BACKUP_DATABASE_URL -v "$PWD/scripts/backup:/sql:ro" "$PG_IMAGE" \
+            sh -c 'psql "$BACKUP_DATABASE_URL" --no-psqlrc --quiet --tuples-only --no-align --field-separator="	" --set ON_ERROR_STOP=1 -f /sql/row_counts.sql' \
+            > "$RUNNER_TEMP/plain/row_counts.tsv"
+          docker run --rm -e BACKUP_DATABASE_URL "$PG_IMAGE" \
+            sh -c 'pg_dump "$BACKUP_DATABASE_URL" --format=custom --schema=public --no-owner --no-privileges' \
+            > "$RUNNER_TEMP/plain/sportec.dump"
+          echo "Tables counted: $(wc -l < "$RUNNER_TEMP/plain/row_counts.tsv")"
+          echo "Dump size: $(du -h "$RUNNER_TEMP/plain/sportec.dump" | cut -f1)"
+
+      - name: Check the dump is readable
+        run: |
+          set -euo pipefail
+          # A truncated or empty dump fails here, before it is mistaken for a backup.
+          docker run --rm -v "$RUNNER_TEMP/plain:/plain:ro" "$PG_IMAGE" \
+            pg_restore --list /plain/sportec.dump > "$RUNNER_TEMP/toc.txt"
+          tables=$(grep -c " TABLE DATA public " "$RUNNER_TEMP/toc.txt" || true)
+          echo "Tables in the dump: $tables"
+          if [ "$tables" -lt 10 ]; then
+            echo "::error::The dump holds only $tables tables: refusing to keep it as a backup."
+            exit 1
+          fi
+
+      - name: Encrypt with the owner's public key
+        env:
+          BACKUP_GPG_PUBLIC_KEY: ${{ secrets.BACKUP_GPG_PUBLIC_KEY }}
+        run: |
+          set -euo pipefail
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"
+          mkdir -p -m 700 "$GNUPGHOME" "$RUNNER_TEMP/out"
+          printf '%s\n' "$BACKUP_GPG_PUBLIC_KEY" | gpg --batch --quiet --import
+          recipient=$(gpg --batch --with-colons --list-keys | awk -F: '$1 == "fpr" {print $10; exit}')
+          stamp=$(date -u +%Y%m%d-%H%M)
+          echo "STAMP=$stamp" >> "$GITHUB_ENV"
+          tar -C "$RUNNER_TEMP/plain" -cf - sportec.dump row_counts.tsv \
+            | gpg --batch --yes --trust-model always --recipient "$recipient" --encrypt \
+                  --output "$RUNNER_TEMP/out/sportec-$stamp.tar.gpg"
+          # Nothing readable stays on the runner once the encrypted copy exists.
+          shred -u "$RUNNER_TEMP/plain/sportec.dump" "$RUNNER_TEMP/plain/row_counts.tsv"
+          echo "Encrypted for key ${recipient: -16}: sportec-$stamp.tar.gpg"
+
+      - name: Keep the encrypted backup for 14 days
+        uses: actions/upload-artifact@v7
+        with:
+          name: sportec-backup-${{ env.STAMP }}
+          path: ${{ runner.temp }}/out/*.tar.gpg
+          if-no-files-found: error
+          retention-days: 14
