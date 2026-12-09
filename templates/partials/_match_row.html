@@ -4,7 +4,7 @@
     <span class="num text-sm text-muted">{% if match.status == "LIVE" %}<span class="badge bg-error-cont text-on-error-cont"><span aria-hidden="true">●</span> Live</span>{% elif match.scheduled_at %}{{ match.scheduled_at|date:"D j M, H:i" }}{% elif match.status == "COMPLETED" %}Finished{% else %}Time not fixed{% endif %}</span>
     <span class="min-w-0">
       <span class="whitespace-nowrap"><span class="dept">{{ match.home_team.label }}</span>
-      {% if match.status == "SCHEDULED" %}<span class="text-muted">v</span>{% elif match.result_type != "PLAYED" %}<span class="text-muted">v</span>{% else %}<span class="num font-bold">{{ match.home_score }}–{{ match.away_score }}</span>{% endif %}
+      {% if match.status == "SCHEDULED" %}<span class="text-muted">v</span>{% elif match.result_type != "PLAYED" %}<span class="text-muted">v</span>{% else %}<span class="num font-bold">{{ match.home_score }}{% if match.home_wickets is not None %}/{{ match.home_wickets }}{% endif %}–{{ match.away_score }}{% if match.away_wickets is not None %}/{{ match.away_wickets }}{% endif %}</span>{% endif %}
       <span class="dept">{{ match.away_team.label }}</span></span>
       <span class="block text-sm text-muted">{{ match.event }} · {% if match.group %}Group {{ match.group.name }}{% else %}{{ match.get_stage_display }}{% endif %}{% if match.venue %} · {{ match.venue }}{% endif %}</span>
     </span>

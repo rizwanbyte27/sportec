@@ -900,7 +900,9 @@ def set_end(request, pk):
     except ValidationError as exc:
         messages.error(request, " ".join(exc.messages))
         return _back_to_match(match, SET_END_PANEL)
-    messages.success(request, f"Set {ended.number} to {ended.winner.label}.")
+    messages.success(
+        request, f"{sets.unit(match).capitalize()} {ended.number} to {ended.winner.label}."
+    )
     return _back_to_match(match)
 
 

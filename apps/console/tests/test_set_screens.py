@@ -214,3 +214,35 @@ def test_a_double_tap_on_end_pull_from_the_screen_counts_once(admin_client, coll
     match.refresh_from_db()
     assert (match.home_score, match.away_score) == (1, 0)
     assert "Pull 1 has already ended" in again.content.decode()
+
+
+def test_undo_names_a_pull_in_tug_of_war(admin_client, college_admin):
+    """Demo nit: Undo said "End of set 1" for a pull."""
+    match = started(college_admin, "tug-of-war")
+    sets.end_set(actor=college_admin, match=match, winner=match.home_team)
+
+    html = page(admin_client, match)
+
+    assert f"Undo: End of pull 1 (won by {match.home_team.label})" in html
+
+
+def test_undo_still_names_a_set_on_points(admin_client, college_admin):
+    match = started(college_admin)
+    sets.add_point(actor=college_admin, match=match, team=match.home_team)
+    sets.end_set(actor=college_admin, match=match)
+
+    assert "Undo: End of set 1" in page(admin_client, match)
+
+
+def test_ending_and_undoing_a_pull_say_pull(admin_client, college_admin):
+    match = started(college_admin, "tug-of-war")
+
+    ended = admin_client.post(
+        url(match, "set_end"), {"winner": match.home_team_id, "set": 1}, follow=True
+    ).content.decode()
+    undone = admin_client.post(
+        url(match, "set_undo"), {"undo": sets.undo_token(match)}, follow=True
+    ).content.decode()
+
+    assert f"Pull 1 to {match.home_team.label}." in ended
+    assert f"Removed: End of pull 1 (won by {match.home_team.label})." in undone

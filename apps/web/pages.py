@@ -169,18 +169,25 @@ def result_line(match: Match) -> str:
 
 
 def _timeline_lines(match: Match, rows) -> list[str]:
-    """Events (cards marked, P5-23) and substitutions (P5-25), in recording order."""
-    lines = [(event.created_at, text) for event, text in events.timeline(rows)]
+    """
+    Events (cards marked, P5-23) and substitutions (P5-25) in minute order, so a goal
+    entered late still reads where it happened. A line without a minute keeps its
+    place after the line recorded before it (cricket has no minutes: recording order).
+    """
+    lines = [(event.created_at, event.minute, text) for event, text in events.timeline(rows)]
     for sub in match.substitutions.select_related(
         "player_on__player", "player_off__player", "team__department", "team__event"
     ):
-        lines.append((sub.created_at, subs.describe(sub)))
-    return [text for _, text in sorted(lines, key=lambda line: line[0])]
+        lines.append((sub.created_at, sub.minute, subs.describe(sub)))
+    ordered, latest = [], 0
+    for at, minute, text in sorted(lines, key=lambda line: line[0]):
+        latest = max(latest, minute or 0)
+        ordered.append((minute if minute is not None else latest, at, text))
+    return [text for *_, text in sorted(ordered, key=lambda line: line[:2])]
 
 
 def match_context(match: Match) -> dict:
-    # Recording order, not minute order: the minute is optional, so sorting by it would
-    # scatter events that have none. A late correction therefore appears at the end.
+    # Recording order here: _timeline_lines puts the lines in minute order afterwards.
     rows = (
         PlayerEvent.objects.filter(match=match, linked_to__isnull=True)  # P5-22: merged
         .select_related("stat_type", "player", "team__department", "team__event")

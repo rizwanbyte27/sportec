@@ -25,7 +25,7 @@
         <tr class="border-t border-outline">
           <th scope="row" class="cell">
             <span class="whitespace-nowrap"><span class="dept">{{ match.home_team.label }}</span> v <span class="dept">{{ match.away_team.label }}</span></span>
-            <span class="mt-1 block text-xs font-normal text-muted">{% if match.group %}Group {{ match.group.name }}{% else %}{{ match.get_stage_display }}{% endif %}{% if match.status != "SCHEDULED" %} · <span class="num">{{ match.home_score }}–{{ match.away_score }}</span> {{ match.get_status_display|lower }}{% endif %}</span>
+            <span class="mt-1 block text-xs font-normal text-muted">{% if match.group %}Group {{ match.group.name }}{% else %}{{ match.get_stage_display }}{% endif %}{% if match.status != "SCHEDULED" %} · <span class="num">{{ match.home_score }}{% if match.home_wickets is not None %}/{{ match.home_wickets }}{% endif %}–{{ match.away_score }}{% if match.away_wickets is not None %}/{{ match.away_wickets }}{% endif %}</span> {{ match.get_status_display|lower }}{% endif %}</span>
           </th>
           <td class="num cell whitespace-nowrap">{{ match.scheduled_at|date:"D j M, H:i"|default:"Not fixed" }}</td>
           <td class="hidden sm:table-cell cell">{{ match.venue|default:"–" }}</td>
