@@ -7,4 +7,5 @@ SELECT table_name,
        ))[1]::text::bigint AS row_count
 FROM information_schema.tables
 WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
+  AND table_name <> 'django_session'  -- sessions are not backed up (live login keys)
 ORDER BY table_name;

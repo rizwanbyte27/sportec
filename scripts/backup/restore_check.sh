@@ -8,6 +8,8 @@
 # 2. Empties the scratch database and restores the dump into it.
 # 3. Counts every table again and compares with the counts saved at backup time.
 # 4. Runs `manage.py check_scores` against the restored data.
+# 5. Empties the scratch database again: it held real student data. KEEP_RESTORE=1 keeps it
+#    to look around, and then empty it yourself (DROP SCHEMA public CASCADE).
 #
 # Runs in Git Bash on Windows or any Unix shell. It refuses any database that is not on
 # this computer or whose name lacks "restore", so it can never touch production.
@@ -28,7 +30,14 @@ case "${url##*/}" in
 esac
 
 work="$(mktemp -d)"
-trap 'rm -rf "$work"' EXIT
+cleanup() {
+  rm -rf "$work"
+  if [ "${KEEP_RESTORE:-}" != "1" ]; then
+    psql "$url" --no-psqlrc --quiet -c "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;" > /dev/null 2>&1 \
+      && echo "Scratch database emptied (it held real student data)."
+  fi
+}
+trap cleanup EXIT
 
 echo "1/4 Decrypting $(basename "$backup")"
 gpg --quiet --decrypt --output "$work/backup.tar" "$backup"

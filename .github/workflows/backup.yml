@@ -5,6 +5,8 @@
 # count of every table next to the dump, and encrypts both with the owner's GPG public
 # key before anything leaves the runner. The repository is public: an unencrypted
 # backup must never be uploaded. Only the owner's private key, kept offline, decrypts.
+# Session rows (django_session) are left out: they are live login keys and a restore
+# doesn't need them (everyone just signs in again).
 name: Backup
 
 on:
@@ -35,18 +37,25 @@ jobs:
       - name: Check out code
         uses: actions/checkout@v7
 
-      - name: Check the secrets are set
+      - name: Check the secrets are set and well formed
         env:
           BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
           BACKUP_GPG_PUBLIC_KEY: ${{ secrets.BACKUP_GPG_PUBLIC_KEY }}
         run: |
-          missing=""
-          [ -n "$BACKUP_DATABASE_URL" ] || missing="$missing BACKUP_DATABASE_URL"
-          [ -n "$BACKUP_GPG_PUBLIC_KEY" ] || missing="$missing BACKUP_GPG_PUBLIC_KEY"
-          if [ -n "$missing" ]; then
-            echo "::error::Missing repository secrets:$missing (see docs/runbooks/backup-restore.md)"
-            exit 1
+          # Plain-language errors instead of psql's or gpg's (setup on 2026-12-10 hit both).
+          # Nothing here prints a secret: only which rule it breaks.
+          fail() { echo "::error::$1 (see docs/runbooks/backup-restore.md, One-time setup)"; bad=1; }
+          bad=0
+          url="$BACKUP_DATABASE_URL"
+          if [ -z "$url" ]; then fail "BACKUP_DATABASE_URL is not set."
+          elif [ "$url" != "$(printf '%s' "$url" | tr -d '[:space:]')" ]; then fail "BACKUP_DATABASE_URL contains spaces or line breaks: paste the connection string alone."
+          elif ! printf '%s' "$url" | grep -Eq '^postgres(ql)?://[^:@/]+:[^@/]+@[^/]+/[^/?]+'; then fail "BACKUP_DATABASE_URL is not a full connection string: it needs postgresql://ROLE:PASSWORD@HOST/DATABASE."
+          elif printf '%s' "$url" | grep -q -- '-pooler'; then fail "BACKUP_DATABASE_URL uses the pooled host (-pooler): copy it with connection pooling off."
           fi
+          if [ -z "$BACKUP_GPG_PUBLIC_KEY" ]; then fail "BACKUP_GPG_PUBLIC_KEY is not set."
+          elif ! printf '%s' "$BACKUP_GPG_PUBLIC_KEY" | grep -q -- '-----BEGIN PGP PUBLIC KEY BLOCK-----'; then fail "BACKUP_GPG_PUBLIC_KEY is not a public key block: paste the output of gpg --armor --export."
+          fi
+          exit $bad
 
       - name: Dump the database and count its rows
         env:
@@ -60,7 +69,7 @@ jobs:
             sh -c 'psql "$BACKUP_DATABASE_URL" --no-psqlrc --quiet --tuples-only --no-align --field-separator="	" --set ON_ERROR_STOP=1 -f /sql/row_counts.sql' \
             > "$RUNNER_TEMP/plain/row_counts.tsv"
           docker run --rm -e BACKUP_DATABASE_URL "$PG_IMAGE" \
-            sh -c 'pg_dump "$BACKUP_DATABASE_URL" --format=custom --schema=public --no-owner --no-privileges' \
+            sh -c 'pg_dump "$BACKUP_DATABASE_URL" --format=custom --schema=public --no-owner --no-privileges --exclude-table-data=django_session' \
             > "$RUNNER_TEMP/plain/sportec.dump"
           echo "Tables counted: $(wc -l < "$RUNNER_TEMP/plain/row_counts.tsv")"
           echo "Dump size: $(du -h "$RUNNER_TEMP/plain/sportec.dump" | cut -f1)"

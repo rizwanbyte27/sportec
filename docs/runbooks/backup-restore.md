@@ -12,7 +12,9 @@ pressure on a meet day.
 | **Nightly backup** | Anything older than 6 hours, or Neon itself losing the project | **14 days** | GitHub → Actions → **Backup** → a run → Artifacts |
 | **Manual snapshot** | A known-good starting point | Until replaced (the free plan allows **one**) | Neon Console → Backup & Restore → snapshots |
 
-The nightly backup (`.github/workflows/backup.yml`) runs at **02:00 IST**. It uses a
+The nightly backup (`.github/workflows/backup.yml`) runs at **02:00 IST**. Signed-in sessions
+(`django_session` rows) are left out: they are live login keys, and after a restore everyone
+simply signs in again. It uses a
 **read-only** database role, so the job can't change data. It saves the exact row count
 of every table next to the dump, and **encrypts both with the owner's GPG public key**
 before uploading. The repository is public, so a plain backup must never be uploaded.
@@ -99,7 +101,8 @@ the `.tar.gpg`. The script:
 1. decrypts the backup (gpg asks for the passphrase);
 2. replaces the scratch database's `public` schema with the backup;
 3. compares every table's row count with the counts saved at backup time;
-4. runs `manage.py check_scores`, which checks every stored score against its events.
+4. runs `manage.py check_scores`, which checks every stored score against its events;
+5. empties the scratch database again, because it held real student data. Set `KEEP_RESTORE=1` to keep it for a look, then empty it yourself.
 
 It ends with **PASS** or says exactly what failed. It refuses any database that isn't on
 `localhost` or whose name lacks `restore`, so it cannot touch production.
@@ -141,7 +144,7 @@ one PowerShell window, and clear it in that same window when done:
 
 ```powershell
 $secure = Read-Host "Neon production URL" -AsSecureString
-$env:DATABASE_URL = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure))
+$env:DATABASE_URL = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure))
 ([uri]($env:DATABASE_URL -replace '^postgres(ql)?://', 'http://')).Host   # check the host before running anything
 # ... the commands ...
 Remove-Item Env:DATABASE_URL; Remove-Variable secure
