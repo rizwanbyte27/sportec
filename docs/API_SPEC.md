@@ -104,7 +104,7 @@ Response header: `Cache-Control: public, s-maxage=5` so Vercel's edge can answer
 
 | Method | Path | Auth | Notes |
 |---|---|---|---|
-| GET, POST | `/accounts/login/` | Public | Email + password; rate-limited (Phase 7); `?next=` redirect |
+| GET, POST | `/accounts/login/` | Public | Email + password; `?next=` redirect. **Rate limited (P7-01):** after 5 wrong passwords for one email or 20 failures from one IP within 15 minutes, `429` with "Too many sign-in attempts. Try again in a few minutes." (the same for real and unknown emails; even a correct password is refused until the window passes). `/django-admin/login/` redirects here. |
 | POST | `/accounts/logout/` | Admin | POST only, so a link can't log you out |
 | GET, POST | `/accounts/password/change/` | Admin | Django built-in view |
 
