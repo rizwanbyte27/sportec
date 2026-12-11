@@ -1,0 +1,155 @@
+"""
+P7-02: the Django admin can't change results behind the console's rules.
+
+Matches: view, and delete one at a time (never while live, never in bulk); no add or
+edit. Groups: view only. Found 2026-12-03, when a bulk delete removed live matches.
+"""
+
+import pytest
+from django.contrib.admin.models import DELETION, LogEntry
+from django.urls import reverse
+
+from apps.accounts.models import User
+from apps.competition import results
+from apps.competition.models import Group, GroupEntry, Match, PlayerEvent, Stage
+from apps.competition.tests.test_results import new_match
+from apps.web.tests.test_live import goal
+
+pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture
+def boss(client):
+    """A College Admin with Django-admin access (production's owner account)."""
+    user = User.objects.create_superuser("head@terna.ac.in", "s3cure-pass!", full_name="Head")
+    client.force_login(user)
+    return user
+
+
+def admin_url(name, *args):
+    return reverse(f"admin:competition_{name}", args=args)
+
+
+def finished(admin):
+    match = results.start_match(actor=admin, match=new_match(admin, "football"))
+    goal(admin, match)
+    return results.finish_match(actor=admin, match=match)
+
+
+# ── Matches: view ───────────────────────────────────────
+
+
+def test_the_match_list_and_page_open_read_only(client, boss):
+    match = finished(boss)
+
+    listing = client.get(admin_url("match_changelist"))
+    page = client.get(admin_url("match_change", match.pk))
+
+    assert listing.status_code == page.status_code == 200
+    html = page.content.decode()
+    assert 'name="_save"' not in html and 'name="_continue"' not in html
+    assert 'name="home_score"' not in html  # shown, not editable
+
+
+def test_each_match_links_to_its_console_page(client, boss):
+    match = finished(boss)
+    console = reverse("console:match_score", args=[match.pk])
+
+    assert console in client.get(admin_url("match_change", match.pk)).content.decode()
+    assert console in client.get(admin_url("match_changelist")).content.decode()
+
+
+# ── Matches: no add, no edit ────────────────────────────
+
+
+def test_a_match_cannot_be_added_in_the_admin(client, boss):
+    assert client.get(admin_url("match_add")).status_code == 403
+    assert client.post(admin_url("match_add"), {}).status_code == 403
+
+
+def test_a_hand_made_save_is_refused(client, boss):
+    match = finished(boss)
+
+    response = client.post(admin_url("match_change", match.pk), {"home_score": 9, "away_score": 0})
+
+    assert response.status_code == 403
+    match.refresh_from_db()
+    assert (match.home_score, match.away_score) == (1, 0)
+
+
+# ── Matches: delete one, never live, never in bulk ──────
+
+
+def test_a_finished_match_can_be_deleted_from_its_page(client, boss):
+    match = finished(boss)
+
+    confirm = client.get(admin_url("match_delete", match.pk))
+    done = client.post(admin_url("match_delete", match.pk), {"post": "yes"})
+
+    assert confirm.status_code == 200 and "Goal" in confirm.content.decode()  # lists what goes
+    assert done.status_code == 302
+    assert not Match.objects.filter(pk=match.pk).exists()
+    assert not PlayerEvent.objects.filter(match_id=match.pk).exists()
+
+
+def test_a_deletion_is_recorded_with_who_did_it(client, boss):
+    match = finished(boss)
+    label = str(match)
+
+    client.post(admin_url("match_delete", match.pk), {"post": "yes"})
+
+    entry = LogEntry.objects.get(action_flag=DELETION)
+    assert entry.user == boss and entry.object_repr == label
+
+
+def test_a_live_match_cannot_be_deleted(client, boss):
+    match = results.start_match(actor=boss, match=new_match(boss, "football"))
+
+    page = client.get(admin_url("match_change", match.pk)).content.decode()
+    refused = client.post(admin_url("match_delete", match.pk), {"post": "yes"}, follow=True)
+
+    assert admin_url("match_delete", match.pk) not in page  # no Delete link
+    assert Match.objects.filter(pk=match.pk).exists()
+    assert "is live" in refused.content.decode() and "Undo start" in refused.content.decode()
+
+
+def test_a_scheduled_match_can_still_be_deleted(client, boss):
+    match = new_match(boss, "football")
+
+    client.post(admin_url("match_delete", match.pk), {"post": "yes"})
+
+    assert not Match.objects.filter(pk=match.pk).exists()
+
+
+def test_there_is_no_bulk_delete(client, boss):
+    one, two = finished(boss), new_match(boss, "volleyball")
+
+    listing = client.get(admin_url("match_changelist")).content.decode()
+    forced = client.post(
+        admin_url("match_changelist"),
+        {"action": "delete_selected", "_selected_action": [one.pk, two.pk], "post": "yes"},
+    )
+
+    assert "delete_selected" not in listing
+    assert forced.status_code in (200, 302)
+    assert Match.objects.filter(pk__in=[one.pk, two.pk]).count() == 2
+
+
+# ── Groups: view only ───────────────────────────────────
+
+
+def test_groups_are_view_only(client, boss):
+    match = new_match(boss, "football", Stage.GROUP)
+    group = match.group
+    entries = GroupEntry.objects.filter(group=group).count()
+
+    page = client.get(admin_url("group_change", group.pk))
+    saved = client.post(admin_url("group_change", group.pk), {"name": "Z"})
+    deleted = client.post(admin_url("group_delete", group.pk), {"post": "yes"})
+
+    assert page.status_code == 200 and 'name="_save"' not in page.content.decode()
+    assert saved.status_code == deleted.status_code == 403
+    assert client.get(admin_url("group_add")).status_code == 403
+    group.refresh_from_db()
+    assert group.name == "A" and GroupEntry.objects.filter(group=group).count() == entries
+    assert Group.objects.filter(pk=group.pk).exists()
