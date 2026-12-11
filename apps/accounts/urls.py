@@ -7,15 +7,10 @@ name "password_change_done".
 from django.contrib.auth import views as auth_views
 from django.urls import path
 
+from .views import RateLimitedLoginView
+
 urlpatterns = [
-    path(
-        "login/",
-        auth_views.LoginView.as_view(
-            template_name="accounts/login.html",
-            redirect_authenticated_user=True,  # a logged-in admin goes straight to the console
-        ),
-        name="login",
-    ),
+    path("login/", RateLimitedLoginView.as_view(), name="login"),  # P7-01: rate limited
     # Django's LogoutView accepts POST only, so a link or <img> can't log someone out.
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
     path(

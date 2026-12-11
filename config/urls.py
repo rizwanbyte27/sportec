@@ -3,6 +3,7 @@
 from django.contrib import admin
 from django.urls import include, path
 
+from apps.accounts.views import admin_login
 from config.views import health
 
 urlpatterns = [
@@ -11,5 +12,7 @@ urlpatterns = [
     path("console/", include("apps.console.urls")),
     path("", include("apps.web.urls")),
     # Not the default /admin/, so automated scanners probing /admin/ find nothing (API_SPEC §5.6).
+    # Before admin.site.urls: its own login would skip the rate limit (P7-01).
+    path("django-admin/login/", admin_login),
     path("django-admin/", admin.site.urls),
 ]

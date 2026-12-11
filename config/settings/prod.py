@@ -25,6 +25,9 @@ DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = True  # noqa: F405
 # Vercel terminates HTTPS and forwards the original scheme in this header.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SECURE_SSL_REDIRECT = True
+# P7-01: Vercel overwrites this header with the client's IP, so it can't be faked
+# (vercel.com/docs/headers/request-headers, checked 2026-12-10).
+LOGIN_CLIENT_IP_HEADER = "HTTP_X_VERCEL_FORWARDED_FOR"
 SESSION_COOKIE_SECURE = True  # login cookie only sent over HTTPS
 CSRF_COOKIE_SECURE = True
 SECURE_HSTS_SECONDS = 60 * 60 * 24 * 30  # 30 days; browsers refuse plain HTTP afterwards

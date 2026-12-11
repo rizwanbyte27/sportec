@@ -117,3 +117,24 @@ class EventAssignment(models.Model):
 
     def __str__(self) -> str:
         return f"{self.user.full_name} manages {self.event}"
+
+
+class LoginFailure(models.Model):
+    """
+    One failed login (P7-01). Counted per email and per IP over a short window to
+    refuse password guessing. Kept in the database, not in memory, because every
+    request on Vercel may land on a different serverless instance.
+    """
+
+    email = models.CharField(max_length=254, blank=True)  # as typed, normalised; may not exist
+    ip = models.CharField(max_length=64)  # from the trusted header, else the connection
+    created_at = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["email", "created_at"], name="accounts_loginfail_email"),
+            models.Index(fields=["ip", "created_at"], name="accounts_loginfail_ip"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.email or '(no email)'} from {self.ip} at {self.created_at:%Y-%m-%d %H:%M}"

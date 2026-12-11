@@ -97,6 +97,9 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 AUTH_USER_MODEL = "accounts.User"
 LOGIN_URL = "/accounts/login/"
 LOGIN_REDIRECT_URL = "/console/"
+# P7-01: the request header that names the visitor's IP, when a trusted proxy sets it.
+# None here: a client-sent header could be faked, so only the connection address counts.
+LOGIN_CLIENT_IP_HEADER = None
 LOGOUT_REDIRECT_URL = "/"
 
 AUTH_PASSWORD_VALIDATORS = [

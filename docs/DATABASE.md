@@ -15,6 +15,7 @@
 |---|---|---|
 | `User` | accounts | An admin login (College Admin or Sport Admin) |
 | `EventAssignment` | accounts | "This Sport Admin manages this event" |
+| `LoginFailure` | accounts | One failed login, counted by email and IP for the rate limit (P7-01) |
 | `Sport` | meet | One of the 9 sports, with its scoring rules |
 | `Department` | meet | A college department, e.g. Computer |
 | `Event` | meet | A sport × gender competition, e.g. Cricket (Women) |
@@ -249,6 +250,15 @@ Every table has a surrogate `id BIGINT` primary key (Django default). Natural ke
 | user_id | FK → user, ON DELETE CASCADE |
 | event_id | FK → event, ON DELETE CASCADE |
 | — | UNIQUE (user_id, event_id) |
+
+### accounts_loginfailure (P7-01)
+| Column | Constraints |
+|---|---|
+| email | varchar(254), may be blank; lower-cased; need not be a real account (no FK, so guessing unknown emails is counted too) |
+| ip | varchar(64); Vercel's client-IP header in production, else the connection address |
+| created_at | timestamptz, indexed |
+
+Rows older than a day are deleted whenever a new failure is saved; a successful login deletes that email's rows.
 
 ### meet_sport
 | Column | Constraints |
@@ -543,6 +553,7 @@ PostgreSQL indexes primary keys and `UNIQUE` constraints automatically. Django a
 | `player (full_name)` with `varchar_pattern_ops` | Admin player search by name prefix |
 | `playerevent (match_id, created_at)` | Match timeline, newest first, and the live poll |
 | `playerevent (stat_type_id, player_id)` | Stat leaderboards: count events of a type per player |
+| `loginfailure (email, created_at)`, `loginfailure (ip, created_at)` | Login rate limit: failures for this email / IP in the last 15 minutes (P7-01) |
 
 The medal query uses `rosterentry (team_id)` and `rosterentry (player_id)`, which already exist as foreign-key indexes.
 
