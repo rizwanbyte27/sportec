@@ -413,3 +413,17 @@ def _why_not(team, event, player, in_event) -> str:
     if not player.eligibility_confirmed:
         return "Eligibility not confirmed"
     return ""
+
+
+class MonitoringTestError(RuntimeError):
+    """Raised on purpose by test_error, so its Sentry issue is easy to recognise."""
+
+
+@login_required
+def test_error(request):
+    """
+    P9-02: a deliberate error, to check that errors reach Sentry (docs/runbooks/monitoring.md).
+    College Admins only; it changes nothing and shows the normal error page.
+    """
+    require_college_admin(request.user)
+    raise MonitoringTestError("Deliberate test error from /console/system/test-error/ (P9-02)")

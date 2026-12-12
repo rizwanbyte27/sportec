@@ -119,3 +119,19 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]  # our sources (compiled Tailwind lands in static/dist)
 STATIC_ROOT = BASE_DIR / "staticfiles"  # `collectstatic` output; Vercel serves it from its CDN
+
+# ── Logging (P9-02) ────────────────────────────────────
+# Warnings and errors go to stderr, which Vercel keeps in its runtime logs (e.g. the
+# login rate limit's refusals). Errors also reach Sentry when it is on (below).
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "root": {"handlers": ["console"], "level": "WARNING"},
+}
+
+# ── Error tracking (P9-02) ─────────────────────────────
+# On only where SENTRY_DSN is set (Vercel); see config/monitoring.py for what is sent.
+from config.monitoring import init_sentry  # noqa: E402
+
+init_sentry(os.environ)

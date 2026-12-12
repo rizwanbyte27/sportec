@@ -8,6 +8,7 @@ app_name = "console"
 
 urlpatterns = [
     path("", views.dashboard, name="dashboard"),
+    path("system/test-error/", views.test_error, name="test_error"),  # P9-02
     path("departments/", views.departments, name="departments"),
     path("departments/<int:pk>/edit/", views.department_edit, name="department_edit"),
     path("departments/<int:pk>/delete/", views.department_delete, name="department_delete"),

@@ -23,3 +23,16 @@ def health(request):
     except DatabaseError:
         return JsonResponse({"status": "error", "database": "unavailable"}, status=503)
     return JsonResponse({"status": "ok", "database": "ok"})
+
+
+@require_GET
+@never_cache
+def health_live(request):
+    """
+    Liveness only, for the uptime monitor (P9-02): answers without touching the
+    database. A check every few minutes on /health/ would keep Neon's compute awake
+    around the clock (~180 of the free plan's 100 CU-hours a month) and the project
+    would be suspended mid-month. Database failures still surface: pages that need it
+    fail, and their errors go to Sentry.
+    """
+    return JsonResponse({"status": "ok"})

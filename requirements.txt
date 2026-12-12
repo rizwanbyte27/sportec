@@ -12,3 +12,7 @@ psycopg[binary]==3.3.9
 
 # Parses DATABASE_URL (e.g. Neon's connection string) into Django's DATABASES setting.
 dj-database-url==3.1.2
+
+# Error tracking (P9-02). Sends an error and its stack trace to Sentry when SENTRY_DSN is
+# set (Vercel only). What may be collected is locked down in config/monitoring.py.
+sentry-sdk==3.1.0
