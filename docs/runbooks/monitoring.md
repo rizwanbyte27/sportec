@@ -42,6 +42,17 @@ pages that need it fail, and those errors reach Sentry.
 
 `/health/` stays for manual checks and after a deploy.
 
+## Current setup (done 2026-12-13)
+
+| | |
+|---|---|
+| Sentry | Organisation `rizwan-khan`, project `sportec`, data stored in the EU |
+| Alert | "Send a notification for high priority issues" → email to the owner |
+| Uptime monitor | "Sportec site is up": `/health/live/`, every 5 minutes, 10 s timeout, alert after 3 failed checks in a row (about 15 minutes), recovered after 1 good check |
+
+Both were tested for real: a deliberate error from production, and a simulated outage.
+The steps below are for setting it up again from scratch.
+
 ## One-time setup (the owner, ~10 minutes)
 
 1. **Sentry account.** Go to sentry.io → sign up (free, Developer) → **Create project**
