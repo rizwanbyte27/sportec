@@ -1,0 +1,33 @@
+# Update alerts (P7-04): Dependabot opens pull requests for outdated packages, once a week.
+# Each one has to pass CI like any other change. Runbook: docs/runbooks/secrets-and-updates.md
+version: 2
+updates:
+  - package-ecosystem: pip
+    directories:
+      - / # requirements.txt: what production runs
+      - /requirements # dev.txt: tests and linting
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Kolkata
+    open-pull-requests-limit: 5
+    groups:
+      small-updates: # one pull request for all the low-risk ones
+        update-types: [minor, patch]
+    ignore:
+      # Stay on 5.2, the long-term support line (ADR 0001); its patches still come through.
+      - dependency-name: Django
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Kolkata
+    open-pull-requests-limit: 5
+    groups:
+      actions:
+        patterns: ["*"]

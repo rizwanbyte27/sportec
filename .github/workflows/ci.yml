@@ -94,3 +94,27 @@ jobs:
             echo "::error file=static/css/sportec.css::Compiled CSS is out of date. Run: tailwindcss -i frontend/input.css -o static/css/sportec.css --minify, then commit it."
             exit 1
           }
+
+  # P7-04: the repository is public, so a leaked password must never reach main. Separate
+  # from the tests, so a red check says which of the two it is.
+  secret-scan:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - name: Check out every commit
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # a secret deleted later is still in the old commits
+
+      - name: Download gitleaks (pinned and checked)
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/gitleaks.tar.gz" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+
+      - name: Scan for leaked secrets
+        run: scripts/secret_scan.sh "$RUNNER_TEMP/gitleaks"

@@ -1,0 +1,33 @@
+# Secret scan rules (P7-04), used by scripts/secret_scan.sh in CI and on a laptop.
+# gitleaks' own rules cover common keys (GitHub, AWS, Sentry, private keys...) but not
+# the two secrets this project really has, so those get rules of their own.
+title = "Sportec secret scan"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "database-url-with-password"
+description = "Database connection string with its password"
+regex = '''postgres(?:ql)?://[^\s:@/'"`]+:([^\s@/'"`]{4,})@[^\s/'"`]+'''
+secretGroup = 1
+keywords = ["postgres"]
+
+# Placeholders and test-only values, matched whole. Add an exact value here, never a
+# folder or a loose pattern: either would hide a real password too.
+[[rules.allowlists]]
+regexTarget = "secret"
+regexes = ['''^(?:<password>|PASSWORD|PASS|replace-me|ci-only-password|s3cret)$''']
+
+[[rules]]
+id = "neon-password"
+description = "Neon database password"
+regex = '''\bnpg_[A-Za-z0-9]{10,}'''
+keywords = ["npg_"]
+
+[[rules]]
+id = "django-secret-key"
+description = "Django SECRET_KEY value"
+regex = '''(?:DJANGO_)?SECRET_KEY["']?\s*[=:]\s*["']?([^\s"']{24,})'''
+secretGroup = 1
+keywords = ["secret_key"]
