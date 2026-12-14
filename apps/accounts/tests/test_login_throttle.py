@@ -10,11 +10,12 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
-from django.test import override_settings
+from django.contrib.auth.backends import ModelBackend
+from django.test import Client, override_settings
 from django.utils import timezone
 
 from apps.accounts import throttle
-from apps.accounts.models import LoginFailure
+from apps.accounts.models import LoginFailure, User
 
 pytestmark = pytest.mark.django_db
 
@@ -196,3 +197,97 @@ def test_production_reads_vercels_client_ip_header():
     would lock everyone out."""
     prod = (Path(__file__).resolve().parents[3] / "config/settings/prod.py").read_text("utf-8")
     assert 'LOGIN_CLIENT_IP_HEADER = "HTTP_X_VERCEL_FORWARDED_FOR"' in prod
+
+
+# ── The security review's findings (P7-03) ─────────────
+
+
+@pytest.mark.parametrize(
+    "spelling",
+    [
+        "\uff43ollege@terna.ac.in",  # a full-width c
+        "college\uff20terna.ac.in",  # a full-width @
+        "\u00a0college@terna.ac.in",  # a no-break space in front
+        "COLLEGE@TERNA.AC.\uff29N",
+    ],
+)
+def test_a_look_alike_spelling_shares_the_emails_count(client, college_admin, spelling):
+    fail(client, college_admin.email, throttle.EMAIL_LIMIT)
+
+    assert attempt(client, spelling, PASSWORD).status_code == 429
+
+
+def test_guesses_arriving_together_cannot_pass_the_limit(client, college_admin, monkeypatch):
+    """Each password check is slow. Here the next guess arrives while the one before is
+    still being checked, which is what sending them all at once does."""
+    checked = []
+
+    def slow_check(self, request, username=None, password=None, **kwargs):
+        checked.append(username)
+        if len(checked) < 30:
+            attempt(Client(), college_admin.email)
+        return None
+
+    monkeypatch.setattr(ModelBackend, "authenticate", slow_check)
+
+    attempt(client, college_admin.email)
+
+    assert len(checked) == throttle.EMAIL_LIMIT
+
+
+def test_trying_while_locked_does_not_extend_the_lock(client, college_admin):
+    fail(client, college_admin.email, throttle.EMAIL_LIMIT)
+
+    for _ in range(3):
+        assert attempt(client, college_admin.email).status_code == 429
+
+    assert LoginFailure.objects.count() == throttle.EMAIL_LIMIT
+
+
+@pytest.mark.parametrize("email", ["a\x00b@terna.ac.in", "a" * 300 + "@terna.ac.in"])
+def test_an_impossible_email_is_a_refused_login_not_an_error(client, email):
+    assert attempt(client, email).status_code == 200
+    assert LoginFailure.objects.get().email == ""  # still counted for the address
+
+
+def test_a_college_admin_can_unlock_an_email(client, college_admin, sport_admin):
+    User.objects.filter(pk=college_admin.pk).update(is_staff=True, is_superuser=True)
+    admin = Client()
+    admin.force_login(User.objects.get(pk=college_admin.pk))
+    fail(client, sport_admin.email, throttle.EMAIL_LIMIT)
+    listed = "/django-admin/accounts/loginfailure/"
+    assert sport_admin.email in admin.get(listed, {"q": sport_admin.email}).content.decode()
+
+    admin.post(
+        listed,
+        {
+            "action": "delete_selected",
+            "_selected_action": list(LoginFailure.objects.values_list("pk", flat=True)),
+            "post": "yes",
+        },
+    )
+
+    assert attempt(client, sport_admin.email, PASSWORD).status_code == 302
+    assert admin.get(f"{listed}add/").status_code == 403
+
+
+def test_a_sport_admin_at_the_django_admin_is_refused_not_sent_in_circles(client, sport_admin):
+    client.force_login(sport_admin)
+
+    response = client.get("/django-admin/", follow=True)
+
+    assert response.status_code == 403
+    assert "College Admins with staff access" in response.content.decode()
+
+
+def test_users_cannot_be_deleted_so_history_keeps_its_author(client, college_admin, sport_admin):
+    User.objects.filter(pk=college_admin.pk).update(is_staff=True, is_superuser=True)
+    client.force_login(User.objects.get(pk=college_admin.pk))
+    users = "/django-admin/accounts/user/"
+
+    client.post(
+        users, {"action": "delete_selected", "_selected_action": sport_admin.pk, "post": "yes"}
+    )
+
+    assert client.post(f"{users}{sport_admin.pk}/delete/", {"post": "yes"}).status_code == 403
+    assert User.objects.filter(pk=sport_admin.pk).exists()

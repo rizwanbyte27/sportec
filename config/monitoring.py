@@ -8,6 +8,7 @@ local variables in each stack frame, SQL parameters), so every category is switc
 off here and only the error itself, its stack trace and the page's path are sent.
 """
 
+import re
 from collections.abc import Mapping
 
 import sentry_sdk
@@ -28,6 +29,18 @@ PRIVATE_DATA_COLLECTION = {
 }
 
 
+# PostgreSQL's error text ends with the row that clashed: "DETAIL: Key (roll_number)=(...)".
+DATABASE_DETAIL = re.compile(r"\s*DETAIL:.*", re.DOTALL)
+
+
+def _without_row_data(event, hint):
+    """P7-03: keep which database rule failed, drop the values that broke it."""
+    for error in (event.get("exception") or {}).get("values") or []:
+        if error.get("value"):
+            error["value"] = DATABASE_DETAIL.sub("", error["value"])
+    return event
+
+
 def sentry_options(env: Mapping[str, str]) -> dict | None:
     """Sentry's settings for this environment, or None to keep it off."""
     dsn = env.get("SENTRY_DSN", "").strip()
@@ -39,6 +52,7 @@ def sentry_options(env: Mapping[str, str]) -> dict | None:
         "release": env.get("VERCEL_GIT_COMMIT_SHA") or None,  # which commit broke
         "max_request_body_size": "never",
         "data_collection": PRIVATE_DATA_COLLECTION,
+        "before_send": _without_row_data,
         "traces_sample_rate": None,  # errors only: no performance tracing, no quota spent
     }
 

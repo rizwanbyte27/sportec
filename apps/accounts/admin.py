@@ -4,7 +4,7 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.forms import AdminUserCreationForm, UserChangeForm
 
-from .models import EventAssignment, User
+from .models import EventAssignment, LoginFailure, User
 
 
 class UserCreationAdminForm(AdminUserCreationForm):
@@ -57,3 +57,26 @@ class UserAdmin(BaseUserAdmin):
     )
     readonly_fields = ("last_login", "date_joined")
     inlines = [EventAssignmentInline]
+
+    def has_delete_permission(self, request, obj=None):
+        # Deleting a user would blank who entered a result or changed a locked roster
+        # (BR-16, BR-21). Untick "active" instead: it ends their access at once (P7-03).
+        return False
+
+
+@admin.register(LoginFailure)
+class LoginFailureAdmin(admin.ModelAdmin):
+    """
+    The way out of a login lock (P7-03; docs/runbooks/login-lock.md): a signed-in College
+    Admin deletes the failures for a locked email or address, and it can sign in at once.
+    """
+
+    list_display = ("email", "ip", "created_at")
+    search_fields = ("email", "ip")
+    ordering = ("-created_at",)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False

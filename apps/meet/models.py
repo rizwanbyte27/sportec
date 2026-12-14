@@ -584,6 +584,12 @@ class Player(models.Model):
         self.roll_number = self.roll_number.strip().upper()
         super().save(*args, **kwargs)
 
+    def clean(self):
+        if self.pk is not None:
+            from apps.meet.rules import check_player_change  # local import: rules imports models
+
+            check_player_change(self)
+
 
 class RosterEntry(models.Model):
     """

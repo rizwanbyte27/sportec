@@ -183,13 +183,25 @@ def undo_start(*, actor, match: Match) -> Match:
     return match
 
 
+def score_token(match: Match, field: str) -> str:
+    """The score a manual panel shows, e.g. "1-0" ("None-None" before a decider starts)."""
+    return f"{getattr(match, f'home_{field}')}-{getattr(match, f'away_{field}')}"
+
+
 @transaction.atomic
-def adjust_score(*, actor, match: Match, side: str, field: str, delta: int) -> Match:
-    """FR-28a: one tap on +1 / -1 (-1 undoes a mis-tap)."""
+def adjust_score(
+    *, actor, match: Match, side: str, field: str, delta: int, expected: str | None = None
+) -> Match:
+    """
+    FR-28a: one tap on +1 / -1 (-1 undoes a mis-tap). `expected` (score_token) is the
+    score the panel was showing: a double tap finds it already changed and counts once.
+    """
     if side not in SIDES or field not in SCORE_FIELDS or delta not in (1, -1):
         raise ValidationError("Unknown score button.")
     match = _locked(match, actor)
     _require_status(match, Status.LIVE, "scored")
+    if expected is not None and expected != score_token(match, field):
+        raise ValidationError("The score has already changed: check it before changing it again.")
     sport = match.event.sport
 
     if field == "score" and scores_by_events(sport):

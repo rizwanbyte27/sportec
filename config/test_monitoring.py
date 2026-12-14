@@ -203,3 +203,18 @@ def test_errors_are_sent_before_vercel_freezes_the_function(monkeypatch):
         assert "sportec-sentry-flush" in uids
     finally:
         got_request_exception.disconnect(dispatch_uid="sportec-sentry-flush")
+
+
+def test_a_database_error_is_sent_without_the_values_that_caused_it(sentry_on):
+    """P7-03: PostgreSQL names the clashing value, e.g. a student's roll number."""
+    try:
+        raise ValueError(
+            'duplicate key value violates unique constraint "meet_player_roll_unique"\n'
+            "DETAIL:  Key (roll_number)=(ROLL99X) already exists."
+        )
+    except ValueError as exc:
+        sentry_sdk.capture_exception(exc)
+
+    [event] = sentry_on
+    assert "ROLL99X" not in json.dumps(event["exception"]["values"][-1]["value"])
+    assert "meet_player_roll_unique" in event["exception"]["values"][-1]["value"]
