@@ -160,8 +160,10 @@ class ResultForm(forms.Form):
     decider adds its two scores, a picked decider adds the winner choice.
     """
 
-    home_score = forms.IntegerField(min_value=0)
-    away_score = forms.IntegerField(min_value=0)
+    MAX_SCORE = 999  # far above any real score; the column stops at 32767
+
+    home_score = forms.IntegerField(min_value=0, max_value=MAX_SCORE)
+    away_score = forms.IntegerField(min_value=0, max_value=MAX_SCORE)
 
     def __init__(self, *args, match, **kwargs):
         super().__init__(*args, **kwargs)
@@ -180,7 +182,10 @@ class ResultForm(forms.Form):
             what = Match.DecidedBy(decider).label
             for side, team in (("home", home), ("away", away)):
                 self.fields[f"{side}_tiebreak"] = forms.IntegerField(
-                    min_value=0, required=False, label=f"{team} ({what.lower()})"
+                    min_value=0,
+                    max_value=self.MAX_SCORE,
+                    required=False,
+                    label=f"{team} ({what.lower()})",
                 )
                 self.initial[f"{side}_tiebreak"] = getattr(match, f"{side}_tiebreak")
         elif decider:

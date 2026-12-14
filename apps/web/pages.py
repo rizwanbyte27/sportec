@@ -28,6 +28,8 @@ from apps.competition.models import (
 )
 from apps.meet.models import Department, Event, Format, Gender, MeetInfo, RosterEntry, Sport, Team
 
+from . import marks
+
 HOME_LIST_SIZE = 5
 
 MATCH_RELATED = (
@@ -168,16 +170,14 @@ def result_line(match: Match) -> str:
     return line
 
 
-def _timeline_lines(match: Match, rows) -> list[str]:
+def _timeline_lines(rows, substitutions) -> list[str]:
     """
     Events (cards marked, P5-23) and substitutions (P5-25) in minute order, so a goal
     entered late still reads where it happened. A line without a minute keeps its
     place after the line recorded before it (cricket has no minutes: recording order).
     """
     lines = [(event.created_at, event.minute, text) for event, text in events.timeline(rows)]
-    for sub in match.substitutions.select_related(
-        "player_on__player", "player_off__player", "team__department", "team__event"
-    ):
+    for sub in substitutions:
         lines.append((sub.created_at, sub.minute, subs.describe(sub)))
     ordered, latest = [], 0
     for at, minute, text in sorted(lines, key=lambda line: line[0]):
@@ -188,23 +188,37 @@ def _timeline_lines(match: Match, rows) -> list[str]:
 
 def match_context(match: Match) -> dict:
     # Recording order here: _timeline_lines puts the lines in minute order afterwards.
-    rows = (
+    rows = list(
         PlayerEvent.objects.filter(match=match, linked_to__isnull=True)  # P5-22: merged
         .select_related("stat_type", "player", "team__department", "team__event")
         .prefetch_related("linked__stat_type")
         .order_by("created_at", "pk")
     )
+    substitutions = list(
+        match.substitutions.select_related(
+            "player_on__player", "player_off__player", "team__department", "team__event"
+        )
+    )
+    innings = cricket.cards(match) if match.event.sport.uses_wickets else []  # P5-21b
+    player_marks, score_lines = marks.for_match(match, rows, substitutions, innings)
+    # P5-20: a team event's played match only (a walkover has no line-ups).
+    lineups = (
+        squads.lineups(match)
+        if match.event.entry_kind == "TEAM" and match.result_type == ResultType.PLAYED
+        else []
+    )
+    for side in lineups:
+        for entry in (*side["starters"], *side["bench"]):
+            entry.marks = player_marks.get(entry.player_id, [])
     return {
         "match": match,
-        "timeline": _timeline_lines(match, rows),
+        "timeline": _timeline_lines(rows, substitutions),
+        "score_lines": score_lines,
         "clock": clock.face(match) if clock.has_clock(match) and match.clock_period else None,
         "result": result_line(match),
         "set_lines": sets.lines(match) if match.event.sport.uses_sets else [],  # P5-19
-        "innings": cricket.cards(match) if match.event.sport.uses_wickets else [],  # P5-21b
-        # P5-20: a team event's played match only (a walkover has no line-ups).
-        "lineups": squads.lineups(match)
-        if match.event.entry_kind == "TEAM" and match.result_type == ResultType.PLAYED
-        else [],
+        "innings": innings,
+        "lineups": lineups,
         "since": match.updated_at.isoformat(),
         # A finished match rarely changes; its page cache is enough.
         "polling": match.status != Status.COMPLETED,

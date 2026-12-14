@@ -14,7 +14,7 @@ from collections.abc import Callable
 
 from django.core.exceptions import ValidationError
 
-from apps.meet.models import EntryKind, RosterEntry, Team
+from apps.meet.models import EntryKind, Player, RosterEntry, Team
 
 
 def check_team(team: Team) -> None:
@@ -112,6 +112,26 @@ def check_roster_entry(entry: RosterEntry) -> None:
 
     if errors:
         raise ValidationError(errors)
+
+
+def check_player_change(player: Player) -> None:
+    """BR-02, BR-03: department and gender are frozen while the player is on a roster."""
+    if not player.roster_entries.exists():
+        return
+    saved = Player.objects.get(pk=player.pk)
+    changed = []
+    if player.department_id != saved.department_id:
+        changed.append("department")
+    if player.gender != saved.gender:
+        changed.append("gender")
+    if changed:
+        raise ValidationError(
+            {
+                field: f"{saved.full_name} is on a roster, so their {field} can't change. "
+                "Remove them from their rosters first."
+                for field in changed
+            }
+        )
 
 
 def roster_is_complete(team: Team) -> bool:
