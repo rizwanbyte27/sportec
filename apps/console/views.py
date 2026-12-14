@@ -361,6 +361,7 @@ def _render_roster(request, team, failed=None):
     q = request.GET.get("q", "").strip()
     if failed is not None and not q:
         q = request.POST.get("q", "").strip()
+    q = q.replace("\x00", "")  # PostgreSQL refuses a NUL character (P7-03)
     found = Player.objects.select_related("department")
     if q:
         found = found.filter(Q(full_name__icontains=q) | Q(roll_number__istartswith=q))

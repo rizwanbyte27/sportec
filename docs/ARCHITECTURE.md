@@ -188,9 +188,10 @@ sequenceDiagram
 - **XSS:** Django templates auto-escape; no `|safe` on user-entered text.
 - **SQL injection:** ORM only; no raw SQL with string formatting.
 - **Authorization:** server-side per-event check (above); tested with negative cases (acceptance criterion 2).
-- **Brute force:** login rate limiting (exact mechanism chosen in Phase 7).
+- **Brute force:** login rate limiting in the database (P7-01); an attempt is saved before its password is checked, so simultaneous guesses are limited too (P7-03). Locked out: [runbook](runbooks/login-lock.md).
 - **Secrets:** `SECRET_KEY`, `DATABASE_URL` from environment variables; `.env` never committed.
 - **Transport:** HTTPS only (Vercel), `SECURE_*` and secure-cookie settings in production.
+- **Response headers:** `config/middleware.py` (P7-03) adds a partial Content-Security-Policy to every response and `Cache-Control: private, no-store` to any that doesn't name its own caching (the console).
 - **Personal data:** only name, department, gender, roll number, year (PRD Q3). Roll numbers shown to admins only, not on public pages.
 
 ## 9. Scalability & performance

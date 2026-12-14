@@ -25,7 +25,7 @@
   <p class="mt-3 text-center text-sm text-muted">{{ sport.score_label }}{% if match.status == "LIVE" and event_columns %} · recorded as player events{% endif %}</p>
   {% if sets and match.status == "LIVE" %}{% include "console/_sets.html" %}
   {% elif sets and sets.past %}<p class="mt-3 text-center text-sm text-muted">{% for line in sets.past %}{% if sets.on_points %}<span class="num">{{ line.home }}–{{ line.away }}</span>{% else %}{% if line.winner_id == match.home_team_id %}{{ match.home_team.label }}{% else %}{{ match.away_team.label }}{% endif %}{% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
-  {% if match.status == "LIVE" and manual_score %}{% with field="score" changes=score_changes title="Change the score" %}{% include "console/_score_panel.html" %}{% endwith %}{% endif %}
+  {% if match.status == "LIVE" and manual_score %}{% with field="score" shown=score_shown changes=score_changes title="Change the score" %}{% include "console/_score_panel.html" %}{% endwith %}{% endif %}
   {% if clock %}{% include "console/_clock.html" %}{% endif %}
   {% if match.status == "LIVE" and not cricket %}{% include "console/_undo.html" %}{% endif %}{# cricket has its own Undo (balls, End over, innings) #}
 
@@ -60,7 +60,7 @@
     <div><p><span class="dept text-sm">{{ match.home_team.label }}</span></p><p class="num mt-1 text-4xl font-extrabold">{{ match.home_tiebreak|default_if_none:"–" }}</p></div>
     <div><p><span class="dept text-sm">{{ match.away_team.label }}</span></p><p class="num mt-1 text-4xl font-extrabold">{{ match.away_tiebreak|default_if_none:"–" }}</p></div>
   </div>
-  {% with field="tiebreak" changes=tiebreak_changes title=tiebreak_title %}{% include "console/_score_panel.html" %}{% endwith %}
+  {% with field="tiebreak" shown=tiebreak_shown changes=tiebreak_changes title=tiebreak_title %}{% include "console/_score_panel.html" %}{% endwith %}
 </details>
 {% endif %}
 

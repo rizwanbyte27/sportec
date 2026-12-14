@@ -184,7 +184,13 @@ def _save_department(department: Department, name: str, short_code: str) -> Depa
     department.name = name.strip()
     department.short_code = short_code.strip().upper()
     department.full_clean()  # name unique (any case), code format and uniqueness
-    department.save()
+    try:
+        with transaction.atomic():  # savepoint: see add_player
+            department.save()
+    except IntegrityError as exc:  # another admin saved it since full_clean looked
+        raise ValidationError(
+            "A department with that name or code was just added. Refresh and check the list."
+        ) from exc
     return department
 
 
@@ -222,8 +228,14 @@ def _apply_player_fields(player: Player, data: dict) -> Player:
         setattr(player, field, data[field])
     player.full_name = player.full_name.strip()
     player.roll_number = player.roll_number.strip().upper()  # stored in capitals (BR-13)
-    player.full_clean()
-    player.save()
+    player.full_clean()  # also BR-02, BR-03: rules.check_player_change
+    try:
+        with transaction.atomic():  # savepoint: see add_player
+            player.save()
+    except IntegrityError as exc:  # another admin saved it since full_clean looked
+        raise ValidationError(
+            {"roll_number": "A player with this roll number was just added. Search for them."}
+        ) from exc
     return player
 
 
@@ -239,16 +251,6 @@ def update_player(*, actor, player: Player, data: dict) -> Player:
     """Department and gender are frozen while the player is on a roster (BR-02, BR-03)."""
     require_college_admin(actor)
     player = Player.objects.select_for_update().get(pk=player.pk)
-    if player.roster_entries.exists():
-        changed = [f for f in ("department", "gender") if data[f] != getattr(player, f)]
-        if changed:
-            raise ValidationError(
-                {
-                    field: f"{player.full_name} is on a roster, so their {field} can't change. "
-                    "Remove them from their rosters first."
-                    for field in changed
-                }
-            )
     return _apply_player_fields(player, data)
 
 

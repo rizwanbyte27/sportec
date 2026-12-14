@@ -31,6 +31,7 @@ from apps.competition import (
 )
 from apps.competition.models import Group, Match, PlayerEvent, Substitution
 from apps.meet.models import Event, Format, Player, RosterEntry, StatType, Team
+from config.numbers import whole_number
 
 from .forms import (
     DeciderForm,
@@ -154,8 +155,7 @@ def table_decider(request, pk):
         table, lines = standings.league_table(event), standings.LEAGUE_LINES
         back = redirect("console:event_fixtures", pk=event.pk)
     else:
-        group_id = request.POST.get("group", "")
-        group = get_object_or_404(event.groups, pk=group_id if group_id.isdigit() else 0)
+        group = get_object_or_404(event.groups, pk=whole_number(request.POST.get("group")))
         table, lines = standings.group_table(group), (event.qualifiers_per_group,)
         back = redirect("console:event_groups", pk=event.pk)
 
@@ -579,6 +579,8 @@ def match_score(request, pk):
             "starters_needed": squads.starters_needed(match),
             "score_changes": _score_changes(match, "score"),
             "tiebreak_changes": _score_changes(match, "tiebreak"),
+            "score_shown": results.score_token(match, "score"),
+            "tiebreak_shown": results.score_token(match, "tiebreak"),
             "open_panel": _open_panel(
                 request, match, columns, by_events, show_tiebreak, squad_forms, cricket_ctx
             ),
@@ -630,6 +632,7 @@ def match_adjust(request, pk):
     """
     match = _match_or_404(request, pk)
     field = request.POST.get("field", "")
+    shown = request.POST.get("shown")  # the score the panel was showing
     side, _, raw_delta = request.POST.get("change", "").partition(":")
     if not side:
         side, raw_delta = request.POST.get("side", ""), request.POST.get("delta", "")
@@ -641,7 +644,9 @@ def match_adjust(request, pk):
     except ValueError:
         delta = 0  # the service refuses it
     try:
-        results.adjust_score(actor=request.user, match=match, side=side, field=field, delta=delta)
+        results.adjust_score(
+            actor=request.user, match=match, side=side, field=field, delta=delta, expected=shown
+        )
     except ValidationError as exc:
         messages.error(request, " ".join(exc.messages))
         return _back_to_match(match, SCORE_PANEL.format(field=field))
@@ -650,8 +655,7 @@ def match_adjust(request, pk):
 
 def _entry(request, field: str) -> RosterEntry | None:
     """A roster entry a POST field names; the cricket service checks it fits."""
-    raw = request.POST.get(field, "")
-    return RosterEntry.objects.filter(pk=raw).first() if raw.isdigit() else None
+    return RosterEntry.objects.filter(pk=whole_number(request.POST.get(field))).first()
 
 
 def _cricket_call(request, match, panel: str, call, success: str = ""):
@@ -713,7 +717,7 @@ def cricket_ball(request, pk):
     code = request.POST.get("code", "")
     if code not in BALL_CODES:
         raise Http404("No such ball.")
-    return _ball(request, match, code, _int_or_none(request.POST.get("value", "")) or 1)
+    return _ball(request, match, code, whole_number(request.POST.get("value", "")) or 1)
 
 
 def _ball(request, match, code, value):
@@ -750,7 +754,7 @@ def cricket_end_over(request, pk):
             actor=request.user,
             match=match,
             next_bowler=_entry(request, "next_bowler"),
-            expected_over=_int_or_none(request.POST.get("over", "")),
+            expected_over=whole_number(request.POST.get("over", "")),
         ),
         "Over {result.number} ended.",
     )
@@ -785,7 +789,7 @@ def sub_record(request, pk):
             team=team,
             off=_entry(request, "off"),
             on=_entry(request, "on"),
-            minute=_int_or_none(request.POST.get("minute", "")),
+            minute=whole_number(request.POST.get("minute", "")),
             request_key=_uuid_or_none(request.POST.get("request_key", "")),
         )
     except ValidationError as exc:
@@ -808,8 +812,8 @@ def sub_delete(request, pk):
         .first()
     )
     if sub is None:  # a double tap: the first already removed it
-        match_id = request.POST.get("match", "")
-        if not match_id.isdigit():
+        match_id = whole_number(request.POST.get("match"))
+        if match_id is None:
             raise Http404("No such substitution.")
         match = _match_or_404(request, match_id)
         messages.info(request, "Already removed.")
@@ -845,11 +849,13 @@ def squad_save(request, pk):
     team = _picked_team_named(request, match, "team")
     starters, bench = [], []
     for key, pick in request.POST.items():
-        if key.startswith("pick-") and key[5:].isdigit():
-            if pick == squads.STARTER:
-                starters.append(int(key[5:]))
-            elif pick == squads.BENCH:
-                bench.append(int(key[5:]))
+        entry_id = whole_number(key.removeprefix("pick-")) if key.startswith("pick-") else None
+        if entry_id is None:
+            continue
+        if pick == squads.STARTER:
+            starters.append(entry_id)
+        elif pick == squads.BENCH:
+            bench.append(entry_id)
     try:
         squads.save_squad(
             actor=request.user, match=match, team=team, starters=starters, bench=bench
@@ -895,7 +901,7 @@ def set_end(request, pk):
             actor=request.user,
             match=match,
             winner=winner,
-            expected=_int_or_none(request.POST.get("set", "")),
+            expected=whole_number(request.POST.get("set", "")),
         )
     except ValidationError as exc:
         messages.error(request, " ".join(exc.messages))
@@ -1109,7 +1115,8 @@ def _picked_event_parts(match, team_id, stat_type_id) -> tuple[Team, StatType]:
     """The team and stat type a request names; 404 unless they fit this match."""
     teams = {str(match.home_team_id): match.home_team, str(match.away_team_id): match.away_team}
     team = teams.get(str(team_id))
-    if team is None or not str(stat_type_id).isdigit():
+    stat_type_id = whole_number(stat_type_id)
+    if team is None or stat_type_id is None:
         raise Http404("No such team or event type in this match.")
     stat_type = get_object_or_404(StatType, pk=stat_type_id, sport=match.event.sport)
     return team, stat_type
@@ -1117,8 +1124,8 @@ def _picked_event_parts(match, team_id, stat_type_id) -> tuple[Team, StatType]:
 
 def _assist(request):
     """P5-23: the "Assisted by" pick, or None (none picked, or "No assist")."""
-    raw = request.POST.get("assist", "")
-    return get_object_or_404(Player, pk=raw) if raw.isdigit() else None
+    pk = whole_number(request.POST.get("assist"))
+    return get_object_or_404(Player, pk=pk) if pk is not None else None
 
 
 def _uuid_or_none(raw: str):
@@ -1126,11 +1133,6 @@ def _uuid_or_none(raw: str):
         return uuid.UUID(raw)
     except TypeError, ValueError:
         return None
-
-
-def _int_or_none(raw: str) -> int | None:
-    raw = (raw or "").strip()
-    return int(raw) if raw.isdigit() else None
 
 
 @login_required
@@ -1147,10 +1149,8 @@ def event_record(request, pk):
         messages.error(request, "Pick the player first (or Not sure).")
         return _back_to_match(match, event_panel_id(stat_type.pk, team.pk))
     if raw_player not in ("", "none"):
-        if not raw_player.isdigit():
-            raise Http404("No such player.")
-        player = get_object_or_404(Player, pk=raw_player)
-    value = _int_or_none(request.POST.get("value", "")) if "value" in request.POST else 1
+        player = get_object_or_404(Player, pk=whole_number(raw_player))
+    value = whole_number(request.POST.get("value", "")) if "value" in request.POST else 1
     was_completed = match.status == Match.Status.COMPLETED
     try:
         if value is None:
@@ -1162,8 +1162,8 @@ def event_record(request, pk):
             team=team,
             player=player,
             value=value,
-            minute=_int_or_none(request.POST.get("minute", "")),
-            over_number=_int_or_none(request.POST.get("over_number", "")),
+            minute=whole_number(request.POST.get("minute", "")),
+            over_number=whole_number(request.POST.get("over_number", "")),
             request_key=_uuid_or_none(request.POST.get("request_key", "")),
             all_out=request.POST.get("all_out") == "1",
             assist=_assist(request),
@@ -1191,8 +1191,8 @@ def event_undo(request, pk):
         .first()
     )
     if event is None:  # a double tap on Undo: the first tap already removed it
-        match_id = request.POST.get("match", "")
-        if not match_id.isdigit():
+        match_id = whole_number(request.POST.get("match"))
+        if match_id is None:
             raise Http404("No such player event.")
         match = _match_or_404(request, match_id)
         messages.info(request, "Already removed.")

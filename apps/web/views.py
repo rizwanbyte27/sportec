@@ -39,6 +39,7 @@ from django.utils.dateparse import parse_datetime
 from apps.competition import clock, sets
 from apps.competition.models import Match
 from apps.meet.models import Event
+from config.numbers import whole_number
 
 from . import pages
 
@@ -62,9 +63,10 @@ def _since(raw: str) -> datetime | None:
 def _event_filter(raw: str | None) -> Event | None:
     if raw in (None, ""):
         return None
-    if not raw.isdigit():
+    pk = whole_number(raw)
+    if pk is None:
         raise Http404("No such event.")
-    return get_object_or_404(Event, pk=raw, is_active=True)
+    return get_object_or_404(Event, pk=pk, is_active=True)
 
 
 def _live_section(event: Event | None) -> dict:

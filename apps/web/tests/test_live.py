@@ -293,3 +293,10 @@ def test_vendored_htmx_is_the_published_file():
     path = Path(settings.BASE_DIR) / "static" / "js" / "htmx.min.js"
 
     assert hashlib.sha256(path.read_bytes()).hexdigest() == HTMX_SHA256
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("odd", ["\u00b2", "9" * 5000, "1 OR 1=1"])
+def test_an_odd_event_number_is_not_found_rather_than_an_error(client, odd):
+    """P7-03: anyone could cause a 500 here and use up the error tracker's monthly quota."""
+    assert client.get("/live/fragment/", {"event": odd}).status_code == 404
