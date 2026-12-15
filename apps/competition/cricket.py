@@ -41,6 +41,10 @@ BAT, WIDE, NO_BALL, BYE, LEG_BYE, WICKET, SWAP = (
     "SWAP",
 )
 EXTRAS = (WIDE, NO_BALL, BYE, LEG_BYE)
+# P5-29 (BR-45): the balls that count towards an over's six. A wide or a no-ball is
+# bowled again; a strike swap is a correction, not a ball.
+LEGAL = (BAT, BYE, LEG_BYE, WICKET)
+BALLS_PER_OVER = 6
 PENALTY = {WIDE: 1, NO_BALL: 1}  # the run a wide or no-ball gives before any running
 
 
@@ -99,6 +103,7 @@ class InningsState:
     wickets: int = 0
     overs_done: int = 0
     current_over: Over | None = None
+    balls: int = 0  # P5-29: legal balls so far in the over being bowled
     striker: RosterEntry | None = None
     non_striker: RosterEntry | None = None
     batted: set = field(default_factory=set)  # roster entry ids who have come in
@@ -110,6 +115,29 @@ class InningsState:
     @property
     def batting_team(self) -> Team:
         return self.innings.batting_team
+
+    @property
+    def over_full(self) -> bool:
+        """P5-29: six legal balls bowled, so the scorer should End over."""
+        return self.balls >= BALLS_PER_OVER
+
+    @property
+    def next_ball(self) -> int:
+        return self.balls + 1
+
+    @property
+    def dots(self) -> list[bool]:
+        """Six marks for the over: True for each ball already bowled."""
+        return [n < self.balls for n in range(BALLS_PER_OVER)]
+
+    @property
+    def overs_text(self) -> str:
+        """Overs as cricket writes them (P5-29): "2", "2.3", and "3.0" after six balls."""
+        if self.over_full:
+            return f"{self.overs_done + 1}.0"
+        if self.balls:
+            return f"{self.overs_done}.{self.balls}"
+        return str(self.overs_done)
 
 
 def starters(match: Match, team: Team) -> list[RosterEntry]:
@@ -149,8 +177,11 @@ def state(innings: Innings) -> InningsState:
         st.striker, st.non_striker = st.non_striker, st.striker
 
     for over in overs:
+        legal = 0
         for ball in by_over.get(over.pk, []):
             code = ball.stat_type.code
+            if code in LEGAL:
+                legal += 1
             if ball.stat_type.effect_field == StatType.EffectField.SCORE:
                 st.runs += ball.stat_type.effect_amount * ball.value
             if code == SWAP or runs_run(code, ball.value) % 2:
@@ -171,7 +202,7 @@ def state(innings: Innings) -> InningsState:
             st.overs_done += 1
             swap()
         else:
-            st.current_over = over
+            st.current_over, st.balls = over, legal
 
     if innings.number == 2:
         first = match.innings.filter(number=1).first()

@@ -236,7 +236,7 @@ def test_cricket_runs_go_to_a_batter_and_a_wicket_to_the_batting_side():
     runs, wicket = _stat("cricket", "BAT"), _stat("cricket", "WICKET")
 
     assert (runs.effect_field, runs.effect_amount, runs.player_rule) == ("SCORE", 1, "REQUIRED")
-    assert (runs.value_min, runs.value_max) == (1, 6)
+    assert (runs.value_min, runs.value_max) == (0, 6)  # P5-29: 0 is a dot ball (was 1, 6)
     assert (wicket.effect_field, wicket.effect_side, wicket.player_rule) == (
         "WICKETS",
         "OWN",

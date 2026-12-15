@@ -118,8 +118,8 @@ def describe(event: PlayerEvent) -> str:
     """One timeline line (FR-41): "23' · Goal · Rohan (COMP)", "Over 14 · Team runs +2 (IT)"."""
     stat_type = event.stat_type
     what = stat_type.label
-    if stat_type.code == "BAT":  # cricket runs off the bat: "Runs 4"
-        what += f" {event.value}"
+    if stat_type.code == "BAT":  # cricket runs off the bat: "Runs 4"; 0 is a dot ball (P5-29)
+        what = "Dot ball" if event.value == 0 else f"{what} {event.value}"
     elif stat_type.code == "SWAP":
         pass
     elif stat_type.player_rule == StatType.PlayerRule.NONE:

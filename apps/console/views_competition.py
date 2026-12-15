@@ -440,7 +440,7 @@ def _cricket_context(match) -> dict | None:
         ]
         ctx["last_over"] = st.overs_done + 1 >= match.overs_per_innings
         ctx["need"] = st.target - st.runs if st.target else None
-        ctx["runs"] = [1, 2, 3, 4, 5, 6]
+        ctx["runs"] = [0, 1, 2, 3, 4, 5, 6]  # 0: a dot ball (P5-29)
         ctx["extra_choices"] = EXTRA_CHOICES
         ctx["extra_values"] = [1, 2, 3, 4, 5]
         ctx["keys"] = {name: uuid.uuid4() for name in ("runs", "extras", "wicket", "swap")}
@@ -720,7 +720,9 @@ def cricket_ball(request, pk):
     code = request.POST.get("code", "")
     if code not in BALL_CODES:
         raise Http404("No such ball.")
-    return _ball(request, match, code, whole_number(request.POST.get("value", "")) or 1)
+    value = whole_number(request.POST.get("value", ""))
+    # P5-29: 0 is a dot ball, so only a missing or unreadable value means 1.
+    return _ball(request, match, code, 1 if value is None else value)
 
 
 def _ball(request, match, code, value):

@@ -52,7 +52,7 @@
     {# P5-21b: each innings' total and overs; the chase shows its target. #}
     <ul class="mt-3 grid justify-center gap-1 text-center text-sm" aria-label="Innings">
       {% for card in innings %}{% with st=card.state %}
-      <li><span class="dept text-xs">{{ st.batting_team.label }}</span> <span class="num font-semibold">{{ st.runs }}/{{ st.wickets }}</span> <span class="text-muted">({{ st.overs_done }} ov{% if st.current_over and not st.is_over %} · over {{ st.current_over.number }}{% endif %})</span>{% if st.target and not st.is_over and match.status == "LIVE" %} · target {{ st.target }}{% endif %}</li>
+      <li><span class="dept text-xs">{{ st.batting_team.label }}</span> <span class="num font-semibold">{{ st.runs }}/{{ st.wickets }}</span> <span class="text-muted">({{ st.overs_text }} ov)</span>{% if st.target and not st.is_over and match.status == "LIVE" %} · target {{ st.target }}{% endif %}</li>
       {% endwith %}{% endfor %}
     </ul>
     {% endif %}
