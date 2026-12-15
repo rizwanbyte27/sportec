@@ -1,8 +1,8 @@
 """
 Vercel build step (ADR 0009): a production deploy stops here when the
 production database is missing a migration, so the live site never runs new
-code against an old schema. Production migrations stay a manual step (HANDOFF
-§7); this only makes forgetting one loud instead of silent.
+code against an old schema. Production migrations stay a manual step
+(docs/runbooks/production-migration.md); this only makes forgetting one loud instead of silent.
 
 Run from the project root by vercel.json:  python -m config.vercel_build
 Preview builds skip the check: they use their own Neon branch, and a PR that
@@ -38,7 +38,7 @@ def main(env=os.environ) -> int:
         for name in pending:
             print(f"  - {name}")
         print("Deploy stopped; the previous deployment stays live.")
-        print("Fix: run the HANDOFF §7 checklist (migrate Neon), then Redeploy in Vercel.")
+        print("Fix: docs/runbooks/production-migration.md (migrate Neon), then Redeploy in Vercel.")
         return 1
     print("Migration guard: production database is up to date.")
     return 0

@@ -214,7 +214,7 @@ Build days: Dec 5–13 (9 days). Sprint 4 hardening Dec 14–17 stays. Estimate 
 | P5-26 | **Bowler over limit** (cut 1st; built 2026-12-08) | meet, cricket picker | bowler at the limit refused | 0.25 d | yes |
 
 Each stage: ruff, the full pytest suite, `makemigrations --check`, the CSS build, a 375 px browser
-check on `[::1]:8002` with the QA users, then your Neon migration (HANDOFF §7) for stages with migrations.
+check on `[::1]:8002` with the QA users, then your Neon migration (docs/runbooks/production-migration.md) for stages with migrations.
 PRD v1.12 and the tracker rows go in with P5-18.
 
 ## 7. Conflicts with what was agreed before
