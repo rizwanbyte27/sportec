@@ -3,7 +3,7 @@
 - **Status:** Accepted (2026-12-03). Fills in the migration step ADR 0008 left open.
 
 ## Context
-Production migrations are a manual step after merging (HANDOFF §7): run `migrate` from the laptop against Neon's direct URL. On 2026-12-03 we found it had been forgotten. `accounts.0002` (PR #7) and `competition.0001` (PR #10) were both missing on Neon while the code that needs them was live. Nothing reported it, because a missing table only fails on the pages that query it.
+Production migrations are a manual step after merging ([runbook](../runbooks/production-migration.md)): run `migrate` from the laptop against Neon's direct URL. On 2026-12-03 we found it had been forgotten. `accounts.0002` (PR #7) and `competition.0001` (PR #10) were both missing on Neon while the code that needs them was live. Nothing reported it, because a missing table only fails on the pages that query it.
 
 The same check found that Vercel **Preview** deployments shared Production's `DATABASE_URL`, so unmerged code from any branch read and wrote real data.
 

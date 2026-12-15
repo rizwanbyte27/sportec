@@ -199,6 +199,7 @@ hand first; until then the deploy stops on purpose.
 
 | Topic | Where |
 |---|---|
+| Migrating the database after a merge | [production-migration.md](docs/runbooks/production-migration.md) |
 | Nightly encrypted backups, and how to restore one | [backup-restore.md](docs/runbooks/backup-restore.md) |
 | An admin locked out of signing in | [login-lock.md](docs/runbooks/login-lock.md) |
 | Error reports and the uptime check | [monitoring.md](docs/runbooks/monitoring.md) |
