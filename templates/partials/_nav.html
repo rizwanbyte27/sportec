@@ -10,7 +10,8 @@
       SPORTEC 2027
     </a>
     {# Five links need about 1000 px beside the brand and buttons: below lg they get their own row. #}
-    <ul class="order-last -mx-1 flex w-full gap-1 overflow-x-auto px-1 lg:order-none lg:mx-0 lg:w-auto lg:px-0">
+    {# scroll-row: no scrollbar drawn over the links, and a fade at the end; from lg the row fits, so neither applies. #}
+    <ul class="scroll-row order-last -mx-1 flex w-full gap-1 overflow-x-auto ps-1 pe-8 lg:order-none lg:mx-0 lg:w-auto lg:ps-0 lg:pe-0 lg:[mask-image:none]">
       <li><a href="{% url 'web:home' %}" class="nav-link whitespace-nowrap" {% if here == "home" %}aria-current="page"{% endif %}>Home</a></li>
       <li><a href="{% url 'web:live' %}" class="nav-link inline-flex items-center gap-2 whitespace-nowrap" {% if here == "live" %}aria-current="page"{% endif %}>Live{% if live_count %} <span class="badge bg-error-cont text-on-error-cont"><span aria-hidden="true">●</span> {{ live_count }}<span class="sr-only"> matches live</span></span>{% endif %}</a></li>
       <li><a href="{% url 'web:fixtures' %}" class="nav-link whitespace-nowrap" {% if here == "fixtures" %}aria-current="page"{% endif %}>Fixtures</a></li>
