@@ -240,7 +240,7 @@ def test_the_public_page_shows_the_innings_target_and_scorecard(client, college_
     html = client.get(f"/matches/{match.pk}/").content.decode()
 
     assert '<span class="num font-semibold">4/0</span>' in html
-    assert "(0 ov · over 1)" in html
+    assert "(0.1 ov)" in html  # P5-29: overs and balls, cricket style (was "0 ov · over 1")
     assert "Scorecard" in html and bat[0].player.full_name in html
     assert bowl[0].player.full_name in html
     assert bat[0].player.roll_number not in html  # never roll numbers in public

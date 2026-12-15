@@ -25,7 +25,12 @@
 {% if cricket.current %}{% with st=cricket.current %}
 <section class="card mt-4 p-4" aria-label="Innings {{ st.innings.number }}">
   <p class="text-sm text-muted">Innings {{ st.innings.number }} · <span class="dept text-xs">{{ st.batting_team.label }}</span> batting</p>
-  <p class="num mt-1 text-3xl font-extrabold">{{ st.runs }}/{{ st.wickets }} <span class="text-base font-semibold text-muted">{{ st.overs_done }} ov · over {{ st.current_over.number|default:"–" }}</span></p>
+  <p class="num mt-1 text-3xl font-extrabold">{{ st.runs }}/{{ st.wickets }} <span class="text-base font-semibold text-muted">{{ st.overs_text }} ov · over {{ st.current_over.number|default:"–" }}</span></p>
+  {% if st.current_over and not st.is_over %}
+  {# P5-29: the over's legal balls; wides and no-balls are bowled again (BR-45). #}
+  <p class="mt-1 flex items-center gap-2 text-sm"><span class="font-semibold">{% if st.over_full %}{{ st.balls }} balls bowled{% else %}Ball {{ st.next_ball }} of 6{% endif %}</span>
+    <span class="inline-flex gap-1.5" aria-hidden="true">{% for bowled in st.dots %}<span class="size-3 rounded-full {% if bowled %}bg-accent{% else %}border-2 border-outline-strong{% endif %}"></span>{% endfor %}</span></p>
+  {% endif %}
   {% if st.target %}<p class="text-sm font-semibold">Target {{ st.target }} · need {{ cricket.need }}</p>{% endif %}
   <div class="mt-2 grid grid-cols-2 gap-2 text-sm">
     <p>★ {% if cricket.striker %}{{ cricket.striker.entry.player.full_name }} <span class="num font-semibold">{{ cricket.striker.runs }}</span>{% else %}–{% endif %}</p>
@@ -34,14 +39,18 @@
   {% if st.current_over %}<p class="mt-1 text-sm text-muted">Bowling: {{ st.current_over.bowler.player.full_name }}</p>{% endif %}
 </section>
 
-{# Runs off the bat: to the striker (BR-46). #}
+{% if st.over_full and not st.is_over %}
+<p role="status" class="mt-3 rounded-lg bg-warning-cont p-3 text-sm font-medium text-on-warning-cont">{{ st.balls }} balls bowled: press End over and pick the next bowler.</p>
+{% endif %}
+
+{# Runs off the bat: to the striker (BR-46); 0 is a dot ball (P5-29). #}
 <details id="ck-runs" name="panels" class="group/panel mt-3 scroll-mt-24" {% if open_panel == "ck-runs" %}open{% endif %}>
   <summary class="btn-primary h-14 w-full list-none text-lg group-open/panel:ring-4 group-open/panel:ring-accent [&::-webkit-details-marker]:hidden">Runs<span class="sr-only"> to {{ cricket.striker.entry.player.full_name }}</span></summary>
   <form method="post" action="{% url 'console:cricket_ball' match.pk %}" class="card mt-2 grid gap-3 p-3">
     {% csrf_token %}<input type="hidden" name="code" value="BAT"><input type="hidden" name="request_key" value="{{ cricket.keys.runs }}"><input type="hidden" name="seen" value="{{ seen }}">
     {% if open_panel == "ck-runs" %}{% for message in messages %}<p role="alert" class="rounded-lg bg-error-cont p-2 text-sm text-on-error-cont">{{ message }}</p>{% endfor %}{% endif %}
-    <fieldset><legend class="text-sm font-medium">Runs to ★ {{ cricket.striker.entry.player.full_name }}</legend>
-      <div class="mt-1 grid grid-cols-6 gap-2">{% for n in cricket.runs %}<label class="{{ tile }} px-0 text-lg"><input type="radio" name="value" value="{{ n }}" class="sr-only" required>{{ n }}</label>{% endfor %}</div>
+    <fieldset><legend class="text-sm font-medium">Runs to ★ {{ cricket.striker.entry.player.full_name }} · 0 = dot ball</legend>
+      <div class="mt-1 grid grid-cols-7 gap-2">{% for n in cricket.runs %}<label class="{{ tile }} px-0 text-lg"><input type="radio" name="value" value="{{ n }}" class="sr-only" required>{{ n }}</label>{% endfor %}</div>
     </fieldset>
     <button type="submit" class="btn-primary h-14 w-full text-lg">Update score</button>
   </form>
@@ -94,7 +103,7 @@
     </form>
   </details>
   <details id="ck-end" name="panels" class="group/panel scroll-mt-24" {% if open_panel == "ck-end" %}open{% endif %}>
-    <summary class="btn-ghost h-14 w-full list-none group-open/panel:ring-4 group-open/panel:ring-accent [&::-webkit-details-marker]:hidden">End over</summary>
+    <summary class="btn-ghost h-14 w-full list-none group-open/panel:ring-4 group-open/panel:ring-accent [&::-webkit-details-marker]:hidden{% if st.over_full %} border-accent ring-2 ring-accent{% endif %}">End over</summary>
     <form method="post" action="{% url 'console:cricket_end_over' match.pk %}" class="card mt-2 grid gap-2 p-3">
       {% csrf_token %}<input type="hidden" name="over" value="{{ st.current_over.number }}">{# a double tap ends one over #}
       {% if open_panel == "ck-end" %}{% for message in messages %}<p role="alert" class="rounded-lg bg-error-cont p-2 text-sm text-on-error-cont">{{ message }}</p>{% endfor %}{% endif %}
@@ -126,7 +135,7 @@
 
 {% for card in cricket.innings %}
 <details class="card mt-4 p-4">
-  <summary class="min-h-11 cursor-pointer content-center font-medium">Scorecard: <span class="dept text-sm">{{ card.state.batting_team.label }}</span> {{ card.state.runs }}/{{ card.state.wickets }} ({{ card.state.overs_done }} ov)</summary>
+  <summary class="min-h-11 cursor-pointer content-center font-medium">Scorecard: <span class="dept text-sm">{{ card.state.batting_team.label }}</span> {{ card.state.runs }}/{{ card.state.wickets }} ({{ card.state.overs_text }} ov)</summary>
   {% include "partials/_cricket_card.html" %}
 </details>
 {% endfor %}
