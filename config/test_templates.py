@@ -77,3 +77,18 @@ def test_console_has_no_public_footer(client):
     html = client.get("/console/").content.decode()
 
     assert "Built by" not in html
+
+
+@pytest.mark.django_db
+def test_main_menu_scrolls_without_drawing_a_scrollbar(client):
+    """A narrow menu row scrolls sideways; desktop browsers drew its scrollbar over the links."""
+    from django.conf import settings
+
+    html = client.get("/").content.decode()
+    menu = html[html.index('aria-label="Main"') :]
+    menu = menu[menu.index("<ul") : menu.index(">", menu.index("<ul"))]
+    assert "scroll-row" in menu
+
+    css = (settings.BASE_DIR / "static" / "css" / "sportec.css").read_text(encoding="utf-8")
+    assert ".scroll-row{scrollbar-width:none" in css
+    assert ".scroll-row::-webkit-scrollbar{display:none}" in css
