@@ -1,0 +1,9 @@
+{# P5-28b: one live match on the Scoring duty page. Needs `live` (competition.duty.LiveMatch). Spans only: it may sit inside a link. #}
+{% with match=live.match %}
+<span class="mt-1 block text-sm">
+  <span class="badge bg-error-cont text-on-error-cont"><span aria-hidden="true">●</span> Live</span>
+  <span class="whitespace-nowrap"><span class="dept">{{ match.home_team.label }}</span> <span class="num font-bold">{{ match.home_score }}–{{ match.away_score }}</span> <span class="dept">{{ match.away_team.label }}</span></span>
+</span>
+<span class="mt-1 block text-sm text-muted">Last: {{ live.last_by }}, {{ live.last_ago }}</span>
+{% if live.clash %}<span class="mt-2 block rounded-lg bg-warning-cont p-2 text-sm text-on-warning-cont">More than one person is recording this match: {{ live.people|join:", " }}.</span>{% endif %}
+{% endwith %}

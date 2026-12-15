@@ -1,0 +1,34 @@
+{% extends "console/_layout.html" %}
+{# P5-28b: the Sport Admins of one event (FR-48). College Admin only. #}
+{% block title %}Who scores {{ event }}{% endblock %}
+{% block page %}
+<nav aria-label="Breadcrumb" class="text-sm text-muted"><a href="{% url 'console:duty' %}">Scoring duty</a> › {{ event }}</nav>
+<h1 class="mt-1 text-3xl font-extrabold sm:text-4xl">Who scores {{ event }}?</h1>
+<p class="mt-1 text-muted">Only the people ticked here can score this event. It takes effect at once.</p>
+
+<section class="card mt-6 max-w-xl p-5">
+  <form method="post" class="grid gap-4">
+    {% csrf_token %}
+    {% include "partials/_form_errors.html" %}
+    {% for error in form.admins.errors %}<p class="text-sm text-error" role="alert">{{ error }}</p>{% endfor %}
+    <fieldset>
+      <legend class="text-sm font-medium">Sport Admins</legend>
+      <div class="mt-2 grid gap-1">
+        {% for box in form.admins %}
+        <label class="flex min-h-11 items-center gap-3" for="{{ box.id_for_label }}">{{ box.tag }} {{ box.choice_label }}</label>
+        {% empty %}
+        <p class="text-sm text-muted">There are no Sport Admin accounts yet. Add them in Settings (Django admin) → Users.</p>
+        {% endfor %}
+      </div>
+    </fieldset>
+    {% if confirm %}
+    <p class="rounded-lg bg-warning-cont p-3 text-sm text-on-warning-cont" role="alert">A match is live. {{ confirm }} will not be able to score it any more. Save again to confirm.</p>
+    <input type="hidden" name="confirm" value="1">
+    {% endif %}
+    <div class="flex flex-wrap gap-3">
+      <button type="submit" class="btn-primary">{% if confirm %}Remove and save{% else %}Save{% endif %}</button>
+      <a href="{% url 'console:duty' %}" class="btn-ghost">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

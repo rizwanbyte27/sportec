@@ -3,6 +3,8 @@
 from django import forms
 from django.db.models import Q
 
+from apps.accounts.models import User
+from apps.accounts.services import assignable_admins
 from apps.competition import results
 from apps.competition.models import Group, Match, Stage
 from apps.competition.services import ordinal, stages_for
@@ -57,6 +59,22 @@ class AddToRosterForm(forms.Form):
         label="Reason for the change",
         help_text="The event is completed: this change is recorded with your name.",
     )
+
+
+class EventAdminsForm(forms.Form):
+    """FR-48: the Sport Admins of one event."""
+
+    admins = forms.ModelMultipleChoiceField(
+        User.objects.none(),
+        required=False,
+        widget=forms.CheckboxSelectMultiple,
+        label="Sport Admins",
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["admins"].queryset = assignable_admins()
+        self.fields["admins"].label_from_instance = lambda user: user.full_name
 
 
 # ── Competition (P5-07) ──────────────────────────────────────────────────────

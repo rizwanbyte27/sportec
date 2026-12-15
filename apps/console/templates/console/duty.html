@@ -1,0 +1,40 @@
+{% extends "console/_layout.html" %}
+{# P5-28b: who scores what (FR-47). Admins only: it shows names, so never reuse it on a public page. #}
+{% block title %}Scoring duty{% endblock %}
+{% block page %}
+<h1 class="text-3xl font-extrabold sm:text-4xl">Scoring duty</h1>
+<p class="mt-1 text-muted">{% if user.is_college_admin %}Who scores each event, and who is recording now. Press an event to score it.{% else %}Press your event to score it. The others show who is on duty.{% endif %}</p>
+
+{# Refreshes itself while the page is in view; the same address, only this section swapped. #}
+<div id="duty-board" class="mt-6 grid items-start gap-3 lg:grid-cols-2"
+  hx-get="{% url 'console:duty' %}" hx-select="#duty-board" hx-swap="outerHTML"
+  hx-trigger="every 30s [document.visibilityState === 'visible']">
+  {% for duty in duties %}
+  <section class="card overflow-hidden" aria-label="{{ duty.event }}">
+    {% if duty.mine and duty.live|length < 2 %}
+    <a href="{{ duty.url }}" class="block p-4 text-text no-underline hover:bg-surface-2">
+      <span class="flex items-center justify-between gap-3">
+        <h2 class="text-lg font-bold">{{ duty.event }}</h2>
+        <span class="shrink-0 font-semibold text-primary">{% if duty.live or duty.next_match %}Score{% else %}Fixtures{% endif %} <span aria-hidden="true">›</span></span>
+      </span>
+      {% if duty.live %}{% include "console/_duty_match.html" with live=duty.live.0 %}
+      {% elif duty.next_match %}<span class="mt-1 block text-sm text-muted">Next: {{ duty.next_match.home_team.label }} v {{ duty.next_match.away_team.label }}{% if duty.next_match.scheduled_at %} · {{ duty.next_match.scheduled_at|date:"D j M, H:i" }}{% endif %}</span>
+      {% else %}<span class="mt-1 block text-sm text-muted">No matches left to play.</span>{% endif %}
+    </a>
+    {% else %}
+    <div class="p-4">
+      <h2 class="text-lg font-bold">{{ duty.event }}</h2>
+      {% for live in duty.live %}
+        {% if duty.mine %}<a href="{{ live.url }}" class="mt-2 block rounded-lg border border-outline p-3 text-text no-underline hover:bg-surface-2">{% include "console/_duty_match.html" %}</a>
+        {% else %}{% include "console/_duty_match.html" %}{% endif %}
+      {% empty %}<p class="mt-1 text-sm text-muted">Nothing live.</p>{% endfor %}
+    </div>
+    {% endif %}
+    <div class="flex flex-wrap items-center justify-between gap-2 border-t border-outline px-4 py-2 text-sm">
+      <p>{% if duty.admins %}<span class="text-muted">On duty:</span> {% for admin in duty.admins %}<span class="font-medium">{{ admin.full_name }}{% if admin == user %} (you){% endif %}</span>{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}<span class="badge bg-warning-cont text-on-warning-cont">Nobody assigned</span>{% endif %}</p>
+      {% if user.is_college_admin %}<a href="{% url 'console:event_admins' duty.event.pk %}" class="btn-ghost min-h-11 px-3 text-sm">Change<span class="sr-only"> who scores {{ duty.event }}</span></a>{% endif %}
+    </div>
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}
