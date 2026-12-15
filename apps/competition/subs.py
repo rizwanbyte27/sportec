@@ -21,6 +21,7 @@ from apps.meet.models import Player, RosterEntry, Team
 
 from .models import Match, PlayerEvent, ResultType, SquadMember, Status, Substitution
 from .results import _locked
+from .together import refuse_if_someone_else_recorded
 
 SUB_SPORTS = ("football", "kabaddi")
 YELLOW, RED = "YELLOW_CARD", "RED_CARD"
@@ -123,6 +124,7 @@ def record(
     on: RosterEntry,
     minute: int | None,
     request_key=None,
+    seen: str | None = None,
 ) -> Substitution:
     """One off, one on, at a minute (BR-38). A repeated `request_key` counts once."""
     match = _locked(match, actor)
@@ -131,6 +133,7 @@ def record(
         if existing is not None:
             existing.already_recorded = True
             return existing
+    refuse_if_someone_else_recorded(match, actor, seen)  # P5-28a, BR-55
     # Live, or as a correction once finished (like events, FR-33): a substitution
     # forgotten during the match can be added so the goals after it can be.
     if match.status == Status.SCHEDULED:

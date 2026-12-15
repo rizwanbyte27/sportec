@@ -28,6 +28,7 @@ from .models import DecidedBy, Match, PlayerEvent, ResultType, Stage, Status
 from .results import _locked, _refuse_if_winner_plays_on, _settle, decider_for, needs_decider
 from .services import check_knockouts_still_qualify
 from .subs import CARDS, RED, YELLOW, sent_off  # noqa: F401 (part of this module's API)
+from .together import refuse_if_someone_else_recorded
 
 MAX_WICKETS = 10
 ALL_OUT = "ALL_OUT"
@@ -202,6 +203,7 @@ def record_event(
     incoming_batter=None,
     all_out: bool = False,
     assist: Player | None = None,
+    seen: str | None = None,
 ) -> PlayerEvent:
     """
     FR-32 (live) and FR-33 (correction): record one player event.
@@ -213,6 +215,7 @@ def record_event(
     `request_key` makes a resubmitted form harmless: if an event with that key
     exists, it is returned unchanged with `already_recorded = True`. The match
     row lock below makes a second, simultaneous request wait and then see it.
+    `seen` (together.seen_token) refuses a save made without seeing another admin's.
     """
     match = _locked(match, actor)
     if request_key is not None:
@@ -220,6 +223,7 @@ def record_event(
         if existing is not None:
             existing.already_recorded = True
             return existing
+    refuse_if_someone_else_recorded(match, actor, seen)  # P5-28a, BR-55
     _require_open_for_events(match)
     # A cricket match started under P5-21 rules (it copied its overs at Start)
     # takes balls only through competition.cricket, which passes the over.

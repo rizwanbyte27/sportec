@@ -28,6 +28,7 @@ from apps.competition import (
     squads,
     standings,
     subs,
+    together,
 )
 from apps.competition.models import Group, Match, PlayerEvent, Substitution
 from apps.meet.models import Event, Format, Player, RosterEntry, StatType, Team
@@ -554,6 +555,7 @@ def _score_changes(match, field: str) -> list[tuple[str, str]]:
 def match_score(request, pk):
     """The phone screen for one match: start, score, finish, walkover."""
     match = _match_or_404(request, pk)
+    seen = together.seen_token(match)  # first: anything saved while this page is built counts
     decider = results.decider_for(match)
     by_events = results.scores_by_events(match.event.sport)
     show_tiebreak = decider in results.SCORED_DECIDERS and results.penalties_due(match)
@@ -568,6 +570,7 @@ def match_score(request, pk):
         "console/match_score.html",
         {
             "match": match,
+            "seen": seen,
             "event": match.event,
             "sport": match.event.sport,
             "manual_score": not by_events and not uses_sets,
@@ -730,6 +733,7 @@ def _ball(request, match, code, value):
             out_end=request.POST.get("out_end", "STRIKER"),
             incoming=_entry(request, "incoming"),
             request_key=_uuid_or_none(request.POST.get("request_key", "")),
+            seen=request.POST.get("seen"),
         )
     except ValidationError as exc:
         messages.error(request, " ".join(exc.messages))
@@ -791,6 +795,7 @@ def sub_record(request, pk):
             on=_entry(request, "on"),
             minute=whole_number(request.POST.get("minute", "")),
             request_key=_uuid_or_none(request.POST.get("request_key", "")),
+            seen=request.POST.get("seen"),
         )
     except ValidationError as exc:
         messages.error(request, " ".join(exc.messages))
@@ -881,6 +886,7 @@ def set_point(request, pk):
             match=match,
             team=team,
             request_key=_uuid_or_none(request.POST.get("request_key", "")),
+            seen=request.POST.get("seen"),
         )
     except ValidationError as exc:
         messages.error(request, " ".join(exc.messages))
@@ -1165,6 +1171,7 @@ def event_record(request, pk):
             minute=whole_number(request.POST.get("minute", "")),
             over_number=whole_number(request.POST.get("over_number", "")),
             request_key=_uuid_or_none(request.POST.get("request_key", "")),
+            seen=request.POST.get("seen"),
             all_out=request.POST.get("all_out") == "1",
             assist=_assist(request),
         )

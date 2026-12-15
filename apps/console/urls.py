@@ -2,12 +2,14 @@
 
 from django.urls import path
 
-from . import views, views_competition
+from . import views, views_competition, views_duty
 
 app_name = "console"
 
 urlpatterns = [
     path("", views.dashboard, name="dashboard"),
+    path("duty/", views_duty.duty, name="duty"),  # P5-28b
+    path("events/<int:pk>/admins/", views_duty.event_admins, name="event_admins"),
     path("system/test-error/", views.test_error, name="test_error"),  # P9-02
     path("departments/", views.departments, name="departments"),
     path("departments/<int:pk>/edit/", views.department_edit, name="department_edit"),

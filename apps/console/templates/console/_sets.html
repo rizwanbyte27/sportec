@@ -17,7 +17,7 @@
 <div class="mt-3 grid grid-cols-2 gap-3">
   {% for team, side in sets.sides %}
   <form method="post" action="{% url 'console:set_point' match.pk %}">
-    {% csrf_token %}<input type="hidden" name="team" value="{{ team.pk }}"><input type="hidden" name="request_key" value="{% if side == 'home' %}{{ sets.keys.home }}{% else %}{{ sets.keys.away }}{% endif %}">
+    {% csrf_token %}<input type="hidden" name="team" value="{{ team.pk }}"><input type="hidden" name="request_key" value="{% if side == 'home' %}{{ sets.keys.home }}{% else %}{{ sets.keys.away }}{% endif %}"><input type="hidden" name="seen" value="{{ seen }}">
     <button type="submit" class="btn-primary h-20 w-full text-2xl" aria-label="+1 point to {{ team.label }}">+1 <span class="block text-sm font-semibold">{{ team.label }}</span></button>
   </form>
   {% endfor %}

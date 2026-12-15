@@ -29,6 +29,7 @@ from apps.meet.models import RosterEntry, StatType, Team
 from . import events
 from .models import Innings, Match, OutEnd, Over, PlayerEvent, SquadMember, Status, TossChoice
 from .results import _locked
+from .together import refuse_if_someone_else_recorded
 
 BAT, WIDE, NO_BALL, BYE, LEG_BYE, WICKET, SWAP = (
     "BAT",
@@ -266,6 +267,7 @@ def record_ball(
     out_end: str = OutEnd.STRIKER,
     incoming: RosterEntry | None = None,
     request_key=None,
+    seen: str | None = None,
 ) -> PlayerEvent:
     """
     One ball that counts (BR-45): runs to the striker, an extra, a wicket, or a
@@ -277,6 +279,7 @@ def record_ball(
         if existing is not None:
             existing.already_recorded = True
             return existing
+    refuse_if_someone_else_recorded(match, actor, seen)  # P5-28a, BR-55
     if not is_cricket(match):
         raise ValidationError(f"{match.event.sport} has no balls.")
     if match.status != Status.LIVE:

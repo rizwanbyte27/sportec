@@ -116,6 +116,8 @@ There is no sign-up and no public password reset in the MVP; a College Admin res
 | Method | Path | Auth | Returns |
 |---|---|---|---|
 | GET | `/console/` | Admin | College Admin: all events. Sport Admin: only assigned events, with quick links to today's matches |
+| GET | `/console/duty/` | Admin | Scoring duty: events, their Sport Admins, live matches and who last changed them (FR-47). Refreshes itself every 30 s |
+| GET, POST | `/console/events/<id>/admins/` | College | Set the event's Sport Admins (FR-48). Removing someone while a match is live needs `confirm=1` |
 
 ### 5.2 College-only setup
 

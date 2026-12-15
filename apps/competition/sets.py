@@ -27,6 +27,7 @@ from apps.meet.models import Scoring, Team
 from .models import Match, MatchSet, ResultType, SetPoint, Stage, Status
 from .results import _locked, _refuse_if_winner_plays_on, sets_to_win
 from .services import check_knockouts_still_qualify
+from .together import refuse_if_someone_else_recorded
 
 # ── Questions about a match ───────────────────────────────────────────────
 
@@ -151,7 +152,9 @@ def _touch(match: Match, actor) -> None:
 
 
 @transaction.atomic
-def add_point(*, actor, match: Match, team: Team, request_key=None) -> SetPoint:
+def add_point(
+    *, actor, match: Match, team: Team, request_key=None, seen: str | None = None
+) -> SetPoint:
     """BR-50: one rally point, one tap. A repeated `request_key` counts once."""
     match = _locked(match, actor)
     if request_key is not None:
@@ -159,6 +162,7 @@ def add_point(*, actor, match: Match, team: Team, request_key=None) -> SetPoint:
         if existing is not None:
             existing.already_recorded = True
             return existing
+    refuse_if_someone_else_recorded(match, actor, seen)  # P5-28a, BR-55
     _require_live_set_match(match)
     if match.event.sport.scoring != Scoring.SET_POINTS:
         raise ValidationError(f"{match.event.sport} has no points: end each pull with its winner.")
