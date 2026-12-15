@@ -31,6 +31,6 @@ The same check found that Vercel **Preview** deployments shared Production's `DA
 ## Consequences
 - ✅ Forgetting a production migration is loud (failed deploy plus an email from Vercel) instead of silent.
 - ✅ Unmerged code never touches production data.
-- ❌ After merging a PR with a migration, the production deploy fails until Neon is migrated. Routine: merge → deploy fails → HANDOFF §7 checklist → **Redeploy** in Vercel.
+- ❌ After merging a PR with a migration, the production deploy fails until Neon is migrated. Routine: merge → deploy fails → [production migration runbook](../runbooks/production-migration.md) → **Redeploy** in Vercel.
 - ❌ Production builds need Neon. If Neon is down, deploys fail (the site would be down anyway).
 - ❌ The `preview` branch holds a copy of real student data and drifts from production. Refresh it with Neon → Branches → preview → **Reset from parent**.
