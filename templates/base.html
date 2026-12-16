@@ -26,6 +26,31 @@
   {# HTMX 2.0.11, vendored and checksum-tested (P5-12, ADR 0003): live scores poll without a full reload. #}
   <script src="{% static 'js/htmx.min.js' %}" defer></script>
   <script src="{% static 'js/clock.js' %}" defer></script>{# P5-22: match clocks tick #}
+  {# Smooth page changes between any two pages except two console pages (motion: frontend/input.css). #}
+  {% block page_motion %}<style>@view-transition { navigation: auto; } @media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }</style>
+  <script>
+    // Which way the page slides: by the menu's order, else deeper = forwards and Back = backwards.
+    // Between two admin console pages there is no slide: recording a score reloads the page.
+    addEventListener("pagereveal", function (event) {
+      if (!event.viewTransition) return;
+      // A skipped or refused transition rejects these promises: expected, not an error.
+      event.viewTransition.ready.catch(function () {});
+      event.viewTransition.finished.catch(function () {});
+      var act = window.navigation && navigation.activation;
+      var fromUrl = act && act.from ? act.from.url : document.referrer;
+      var fromPath = fromUrl ? new URL(fromUrl).pathname : "";
+      if (fromPath.indexOf("/console/") === 0 && location.pathname.indexOf("/console/") === 0) {
+        event.viewTransition.skipTransition();
+        return;
+      }
+      if (!fromPath) return;
+      var menu = ["/", "/live/", "/fixtures/", "/championship/", "/awards/"];
+      var from = menu.indexOf(fromPath);
+      var to = menu.indexOf(location.pathname);
+      var back = from >= 0 && to >= 0 ? to < from : !!act && act.navigationType === "traverse";
+      if (fromPath !== location.pathname) event.viewTransition.types.add(back ? "backwards" : "forwards");
+    });
+  </script>{% endblock %}
   {% block head %}{% endblock %}
 </head>
 <body class="flex min-h-dvh flex-col">
