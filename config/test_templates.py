@@ -92,3 +92,101 @@ def test_main_menu_scrolls_without_drawing_a_scrollbar(client):
     css = (settings.BASE_DIR / "static" / "css" / "sportec.css").read_text(encoding="utf-8")
     assert ".scroll-row{scrollbar-width:none" in css
     assert ".scroll-row::-webkit-scrollbar{display:none}" in css
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("path", ["/", "/live/", "/fixtures/", "/championship/", "/awards/"])
+def test_only_the_current_menu_link_carries_the_sliding_pill(client, path):
+    """The pill's transition name must be on one element only, or the browser skips the slide."""
+    html = client.get(path).content.decode()
+    start = html.index('aria-label="Main"')
+    menu = html[start : html.index("</ul>", start)]
+
+    assert menu.count('class="nav-pill"') == 1
+    current = menu[menu.index('aria-current="page"') :]
+    assert current.index('class="nav-pill"') < current.index("</a>")  # inside the current link
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("path", ["/", "/live/", "/fixtures/", "/championship/", "/awards/"])
+def test_no_template_comment_leaks_onto_the_page(client, path):
+    """Django's {# #} comments are one line only; one split over two lines showed its text."""
+    html = client.get(path).content.decode()
+
+    assert "{#" not in html and "#}" not in html
+
+
+@pytest.mark.django_db
+def test_public_pages_load_the_menu_pill_script(client):
+    """Tap or drag moves the pill (static/js/menu-pill.js); without it the menu is plain links."""
+    html = client.get("/").content.decode()
+
+    assert "js/menu-pill.js" in html and "<ul data-menu " in html
+
+
+@pytest.mark.django_db
+def test_console_pages_do_not_load_the_menu_pill_script(client):
+    from apps.accounts.models import Role, User
+
+    admin = User.objects.create_user(
+        "college@terna.ac.in", "s3cure-pass!", full_name="College Admin", role=Role.COLLEGE_ADMIN
+    )
+    client.force_login(admin)
+    html = client.get("/console/").content.decode()
+
+    assert "menu-pill.js" not in html
+
+
+def test_the_moving_pill_has_its_style():
+    """The script makes the moving pill, so its rule can't come from a template class."""
+    from django.conf import settings
+
+    css = (settings.BASE_DIR / "static" / "css" / "sportec.css").read_text(encoding="utf-8")
+    assert ".nav-glider{pointer-events:none" in css
+    assert "[data-menu].is-moving .site-link[data-active]{color:var(--c-on-sec)}" in css
+    assert ".site-link:active{scale:.97}" in css  # a tap shows before the pill moves
+
+
+OPT_IN = "@view-transition { navigation: auto; }"
+NO_MOTION = "@media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }"
+
+
+@pytest.mark.django_db
+def test_public_pages_slide_unless_reduced_motion(client):
+    html = client.get("/").content.decode()
+    head = html[: html.index("</head>")]
+
+    assert OPT_IN in head and NO_MOTION in head
+    assert 'event.viewTransition.types.add(back ? "backwards" : "forwards")' in head
+    assert "[view-transition-name:site-header]" in html  # the header stands still
+
+
+@pytest.mark.django_db
+def test_console_pages_slide_to_public_pages_but_not_to_each_other(client):
+    """Public <-> console slides; console -> console (a score saved, a page reloaded) doesn't."""
+    from apps.accounts.models import Role, User
+
+    admin = User.objects.create_user(
+        "college@terna.ac.in", "s3cure-pass!", full_name="College Admin", role=Role.COLLEGE_ADMIN
+    )
+    client.force_login(admin)
+    html = client.get("/console/").content.decode()
+
+    head = html[: html.index("</head>")]
+    assert OPT_IN in head
+    assert (
+        'fromPath.indexOf("/console/") === 0 && location.pathname.indexOf("/console/") === 0'
+        in head
+    )
+    assert "event.viewTransition.skipTransition()" in head
+    # A skipped slide rejects these promises; caught, so the browser logs no error.
+    assert "event.viewTransition.ready.catch(" in head
+    assert "event.viewTransition.finished.catch(" in head
+
+
+def test_the_page_slide_is_in_the_stylesheet():
+    from django.conf import settings
+
+    css = (settings.BASE_DIR / "static" / "css" / "sportec.css").read_text(encoding="utf-8")
+    assert ":active-view-transition-type(forwards)::view-transition-new(root)" in css
+    assert ":active-view-transition-type(backwards)::view-transition-new(root)" in css

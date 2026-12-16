@@ -280,7 +280,7 @@ def test_header_links_every_public_page_and_marks_the_current_one(client):
 
     for name in ("home", "live", "fixtures", "championship", "awards"):
         assert f'href="{reverse(f"web:{name}")}"' in html, name
-    assert f'href="{FIXTURES}" class="nav-link whitespace-nowrap" aria-current="page"' in html
+    assert f'href="{FIXTURES}" class="site-link whitespace-nowrap" aria-current="page"' in html
     assert 'aria-label="Admin login"' in html
     assert "img/sportec-badge.png" in html and "img/favicon-32.png" in html
 
