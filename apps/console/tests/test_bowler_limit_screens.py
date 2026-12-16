@@ -28,7 +28,8 @@ def test_the_picker_shows_overs_and_greys_out_the_bowler_at_the_limit(admin_clie
     html = panel_of(page(admin_client, match).content.decode(), "ck-end")
 
     assert "disabled" in tile(html, bowl[0]) and "· 1/1" in tile(html, bowl[0])
-    assert "limit reached" in tile(html, bowl[0])
+    assert "· limit reached" in tile(html, bowl[0])
+    assert '<span class="sr-only">, limit reached' not in tile(html, bowl[0])  # tip 9: visible
     assert "disabled" not in tile(html, bowl[1]) and "· 0/1" in tile(html, bowl[1])
 
 

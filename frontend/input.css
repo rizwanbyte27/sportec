@@ -158,3 +158,8 @@ html:active-view-transition-type(backwards)::view-transition-new(root) { animati
 @keyframes page-out-right { to { opacity: 0; transform: translateX(48px); } }
 @keyframes page-in-right { from { opacity: 0; transform: translateX(64px); } }
 @keyframes page-in-left { from { opacity: 0; transform: translateX(-64px); } }
+
+/* A picked tap tile (a hidden radio inside a label: player, runs, bowler, side) shows a
+   check mark, not colour alone, so the pick reads on a phone in sunlight. The mark is
+   decorative ("" for screen readers, which already announce the radio as checked). */
+label:has(> input[type="radio"].sr-only:checked)::before { content: "\2713" / ""; font-weight: 700; }

@@ -452,6 +452,34 @@ def _cricket_context(match) -> dict | None:
 PICKS = (("out", "Out"), (squads.BENCH, "Bench"), (squads.STARTER, "Start"))
 
 
+def _setup_steps(match, squad_forms, cricket_ctx) -> dict | None:
+    """
+    Before Start, where the admin is in setting the match up: "Step 2 of 3: Toss".
+    Squads (team events), the toss (cricket), then Start. Nothing to show when Start is
+    the only step (a singles match).
+    """
+    if match.status != Match.Status.SCHEDULED or match.result_type != Match.ResultType.PLAYED:
+        return None
+    steps = []
+    if squad_forms:
+        steps.append(("Squads", all(form["is_saved"] for form in squad_forms)))
+    if cricket_ctx is not None:
+        steps.append(("Toss", match.toss_winner_id is not None))
+    if not steps:
+        return None
+    steps.append(("Start", False))
+    current = next(i for i, (_, done) in enumerate(steps) if not done)
+    return {
+        "number": current + 1,
+        "total": len(steps),
+        "name": steps[current][0],
+        "steps": [
+            {"name": name, "done": done, "current": i == current}
+            for i, (name, done) in enumerate(steps)
+        ],
+    }
+
+
 def _squad_forms(match) -> list[dict] | None:
     """
     P5-20: one squad form per team, for a team event that is scheduled or live.
@@ -578,6 +606,7 @@ def match_score(request, pk):
             "cricket": cricket_ctx,
             "clock": _clock_context(match),
             "squad_forms": squad_forms,
+            "setup": _setup_steps(match, squad_forms, cricket_ctx),
             "picks": PICKS,
             "starters_needed": squads.starters_needed(match),
             "score_changes": _score_changes(match, "score"),

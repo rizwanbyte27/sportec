@@ -67,10 +67,12 @@
   {% if not locked or can_override %}
   <section class="card order-first p-5 xl:order-none">
     <h2 class="text-2xl">Add player</h2>
-    <form method="get" class="mt-4 flex gap-2" role="search">
-      <label for="roster-q" class="sr-only">Search players by name or roll number</label>
-      <input id="roster-q" type="search" name="q" value="{{ q }}" placeholder="Name or roll number">
-      <button type="submit" class="btn-ghost">Search</button>
+    <form method="get" class="mt-4" role="search">
+      <label for="roster-q" class="text-sm font-medium">Search players by name or roll number</label>
+      <div class="mt-1 flex gap-2">
+        <input id="roster-q" type="search" name="q" value="{{ q }}">
+        <button type="submit" class="btn-ghost">Search</button>
+      </div>
     </form>
     <p class="mt-2 text-sm text-muted">{% if q %}Results for “{{ q }}”.{% else %}{{ team.department.short_code }} {{ event.get_gender_display|lower }} not yet in this event.{% endif %} Players are created once and reused across events.</p>
 
