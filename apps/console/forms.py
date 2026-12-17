@@ -1,5 +1,7 @@
 """Console forms: they validate input and render fields; services enforce rules and permissions."""
 
+import json
+
 from django import forms
 from django.db.models import Q
 
@@ -8,7 +10,7 @@ from apps.accounts.services import assignable_admins
 from apps.competition import results
 from apps.competition.models import Group, Match, Stage
 from apps.competition.services import ordinal, stages_for
-from apps.meet.models import Department, Format, Player, Team
+from apps.meet.models import Department, Format, Gender, Player, Team
 from apps.meet.services import PLAYER_FIELDS
 
 
@@ -47,6 +49,35 @@ class PlayerImportForm(forms.Form):
             "Gender M or F; Year FE, SE, TE or BE. A header row is fine."
         ),
     )
+
+
+class PlayerScanForm(forms.Form):
+    """FR-51 (P5-34): the cards a phone has read so far, as text (never a photo)."""
+
+    gender = forms.ChoiceField(
+        choices=Gender.choices,
+        widget=forms.RadioSelect(attrs={"class": "sr-only"}),
+        label="These cards are for",
+    )
+    cards = forms.CharField(widget=forms.HiddenInput, max_length=60_000)
+
+    def clean_cards(self) -> list[dict]:
+        try:
+            cards = json.loads(self.cleaned_data["cards"])
+        except ValueError:
+            raise forms.ValidationError(
+                "The scanned cards couldn't be read. Start again."
+            ) from None
+        if not isinstance(cards, list) or not all(
+            isinstance(card, dict)
+            and isinstance(card.get("text"), str)
+            and isinstance(card.get("barcode"), str)
+            and len(card["text"]) <= 1000
+            and len(card["barcode"]) <= 40
+            for card in cards
+        ):
+            raise forms.ValidationError("The scanned cards couldn't be read. Start again.")
+        return cards
 
 
 class PlayerSearchForm(forms.Form):

@@ -8,6 +8,7 @@
   </div>
   <div class="flex flex-wrap gap-3">
     {% if user.is_college_admin %}<a href="{% url 'console:player_import' %}" class="btn-ghost">Paste from a spreadsheet</a>{% endif %}
+    <a href="{% url 'console:player_scan' %}" class="btn-ghost">Scan ID cards</a>
     <a href="{% url 'console:player_new' %}" class="btn-primary">Add player</a>
   </div>
 </div>
@@ -38,7 +39,8 @@
         <td class="hidden sm:table-cell cell">{{ player.year }}</td>
         <td class="cell">
           {% if player.eligibility_confirmed %}<span class="badge bg-success-cont text-on-success-cont">Confirmed</span>
-          {% else %}<span class="badge bg-warning-cont text-on-warning-cont">Not confirmed</span>{% endif %}
+          {% else %}<span class="badge bg-warning-cont text-on-warning-cont">Not confirmed</span>
+            {% if player.eligibility_note %}<span class="mt-1 block max-w-xs text-xs text-muted">{{ player.eligibility_note }}</span>{% endif %}{% endif %}
         </td>
         {% if user.is_college_admin %}
         <td class="cell">

@@ -1,0 +1,57 @@
+{% extends "console/_layout.html" %}
+{% load static %}
+{% block title %}Scan ID cards{% endblock %}
+{% block page %}
+<nav aria-label="Breadcrumb" class="text-sm text-muted"><a href="{% url 'console:players' %}">Players</a> › Scan ID cards</nav>
+<h1 class="mt-1 text-3xl font-extrabold sm:text-4xl">Scan ID cards</h1>
+<p class="mt-1 max-w-2xl text-muted">Hold each Terna ID card inside the frame, one after another. A card of this year whose barcode matches is confirmed at once; any other card waits for a College Admin. The photo stays on this phone: only the text read from it is sent.</p>
+
+<form method="post" id="scan-form" class="mt-6 grid max-w-3xl gap-6" novalidate
+      data-check-url="{% url 'console:player_scan_check' %}"
+      data-tesseract="{% static 'vendor/tesseract/tesseract.min.js' %}"
+      data-tesseract-worker="{% static 'vendor/tesseract/worker.min.js' %}"
+      data-tesseract-core="{% static 'vendor/tesseract/tesseract-core-simd-lstm.wasm.js' %}"
+      data-tesseract-lang="{% static 'vendor/tesseract/' %}"
+      data-zxing="{% static 'vendor/zxing/index.js' %}"
+      data-zxing-wasm="{% static 'vendor/zxing/zxing_reader.wasm' %}">
+  {% csrf_token %}
+  {% include "partials/_form_errors.html" %}
+  {{ form.cards }}
+  {% for error in form.cards.errors %}<p class="rounded-lg border border-error bg-error-cont p-3 text-sm text-on-error-cont" role="alert">{{ error }}</p>{% endfor %}
+
+  <fieldset class="card grid gap-3 p-5">
+    <legend class="sr-only">{{ form.gender.label }}</legend>
+    <p class="text-sm font-medium" aria-hidden="true">1. {{ form.gender.label }}</p>
+    <div class="grid grid-cols-2 gap-3">
+      {% for choice in form.gender %}
+      <label class="btn-ghost h-12 has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:text-on-primary has-[:focus-visible]:ring-2">{{ choice.tag }}{{ choice.choice_label }}</label>
+      {% endfor %}
+    </div>
+    {% for error in form.gender.errors %}<p class="text-sm text-error">{{ error }}</p>{% endfor %}
+    <p class="text-sm text-muted">The card doesn't show it, so it's set once for the whole batch.</p>
+  </fieldset>
+
+  <section class="card grid gap-4 p-5" aria-labelledby="camera-title">
+    <h2 id="camera-title" class="text-sm font-medium">2. Scan the cards</h2>
+    <div id="scan-camera" class="relative hidden overflow-hidden rounded-lg bg-black">
+      <video id="scan-video" class="block aspect-[3/4] w-full object-cover sm:aspect-video" playsinline muted></video>
+      {# A card-shaped guide: Terna cards are portrait. #}
+      <div class="pointer-events-none absolute inset-0 grid place-items-center" aria-hidden="true">
+        <div class="aspect-[5/8] h-[86%] rounded-xl border-2 border-white/80 shadow-[0_0_0_100vmax_rgb(0_0_0/0.35)]"></div>
+      </div>
+    </div>
+    <p id="scan-status" class="text-sm text-muted" role="status" aria-live="polite">Pick Men or Women, then start the camera.</p>
+    <div class="flex flex-wrap gap-3">
+      <button type="button" id="scan-start" class="btn-primary">Start camera</button>
+      <button type="button" id="scan-stop" class="btn-ghost hidden">Stop camera</button>
+    </div>
+    <noscript><p class="text-sm text-error">Scanning needs JavaScript. Add players by hand instead.</p></noscript>
+  </section>
+
+  <section aria-labelledby="scanned-title">
+    <h2 id="scanned-title" class="text-xl">Scanned cards</h2>
+    <div id="scan-list" class="mt-2">{% include "console/_scan_list.html" with rows=None %}</div>
+  </section>
+</form>
+<script src="{% static 'js/id-scan.js' %}" defer></script>
+{% endblock %}

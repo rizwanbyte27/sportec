@@ -23,7 +23,7 @@ from apps.accounts.permissions import (
     require_college_admin,
     require_event_permission,
 )
-from apps.meet import player_import
+from apps.meet import id_card, player_import
 from apps.meet.models import Department, Event, Player, RosterEntry, RosterOverride, Team
 from apps.meet.rules import check_roster_entry, check_team, event_is_completed
 
@@ -275,6 +275,55 @@ def import_players(*, actor, text: str) -> int:
             "Another admin just added one of these players. Check again to see which."
         ) from exc
     return len(players)
+
+
+@transaction.atomic
+def add_scanned_players(*, actor, cards: list[dict], gender: str) -> dict[str, int]:
+    """
+    FR-51, BR-56 (P5-34): save a batch of scanned ID cards, all or none. Any admin
+    may scan. A clean card of this year confirms eligibility (for a new player, or an
+    existing unconfirmed one); any other card adds the player unconfirmed, with the
+    reason in `eligibility_note` for a College Admin. Cards are checked again here,
+    so an unchanged batch sent twice adds nothing more. Returns how many were added,
+    how many confirmed, and how many new players wait for a College Admin.
+    """
+    require_admin(actor)
+    if len(cards) > id_card.MAX_CARDS:
+        raise ValidationError(f"Scan at most {id_card.MAX_CARDS} cards at a time.")
+    rows = id_card.check_batch(cards, gender)
+    if any(row.status == id_card.PROBLEM for row in rows):
+        raise ValidationError("Some cards have problems. Remove or rescan them.")
+    now = timezone.now()
+    added, confirmed = [], 0
+    for row in rows:
+        card = row.card
+        if row.status == id_card.NEW:
+            player = Player(**card.data, gender=gender, eligibility_note=card.note)
+            if card.confirm:
+                player.eligibility_confirmed = True
+                player.eligibility_confirmed_by = actor
+                player.eligibility_confirmed_at = now
+            player.full_clean(validate_unique=False)  # roll numbers were checked in one query
+            added.append(player)
+        elif row.status == id_card.CONFIRM:
+            confirmed += Player.objects.filter(
+                pk=row.player.pk, eligibility_confirmed=False
+            ).update(
+                eligibility_confirmed=True,
+                eligibility_confirmed_by=actor,
+                eligibility_confirmed_at=now,
+                eligibility_note=card.note,
+            )
+    try:
+        with transaction.atomic():  # savepoint: see add_player
+            Player.objects.bulk_create(added)
+    except IntegrityError as exc:  # another admin added one of them meanwhile
+        raise ValidationError(
+            "Another admin just added one of these students. Check the cards again."
+        ) from exc
+    confirmed += sum(player.eligibility_confirmed for player in added)
+    waiting = sum(not player.eligibility_confirmed for player in added)
+    return {"added": len(added), "confirmed": confirmed, "waiting": waiting}
 
 
 @transaction.atomic
