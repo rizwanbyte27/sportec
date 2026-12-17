@@ -1,0 +1,6 @@
+{# Who is batting and bowling in a live innings, on the public pages. Needs `now` (cricket.Now). #}
+{# The * marks the batter on strike, as cricket scorecards do. Names only, never roll numbers. #}
+<p class="mt-3 grid gap-0.5 text-center text-sm" aria-label="At the crease and bowling">
+  <span>{% if now.striker %}<b>{{ now.striker.entry.player.full_name }} <span class="num">{{ now.striker.runs }}*</span></b>{% endif %}{% if now.striker and now.non_striker %} · {% endif %}{% if now.non_striker %}{{ now.non_striker.entry.player.full_name }} <span class="num">{{ now.non_striker.runs }}</span>{% endif %}</span>
+  <span class="text-muted">{% if now.bowler %}{{ now.bowler.entry.player.full_name }} bowling · ball <span class="num">{{ now.balls }}</span> of 6{% else %}Between overs{% endif %} · <span class="num">{{ now.overs_text }}</span> ov</span>
+</p>

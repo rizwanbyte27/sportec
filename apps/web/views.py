@@ -36,7 +36,7 @@ from django.utils import timezone
 from django.utils.cache import patch_cache_control
 from django.utils.dateparse import parse_datetime
 
-from apps.competition import clock, sets
+from apps.competition import clock, cricket, sets
 from apps.competition.models import Match
 from apps.meet.models import Event
 from config.numbers import whole_number
@@ -70,7 +70,10 @@ def _event_filter(raw: str | None) -> Event | None:
 
 
 def _live_section(event: Event | None) -> dict:
-    """The live matches and the newest change: two queries (three if a set match is live)."""
+    """
+    The live matches and the newest change: two queries (three if a set match is live),
+    plus a few for each live cricket match (who is batting and bowling).
+    """
     # Active events only: an inactive event's match page is a 404, so no card may link there.
     matches = Match.objects.filter(event__is_active=True)
     if event is not None:
@@ -94,6 +97,9 @@ def _live_section(event: Event | None) -> dict:
         match.clock_face = (
             clock.face(match) if clock.has_clock(match) and match.clock_period else None
         )
+        # Who is batting and bowling: a few queries per live cricket match, however long
+        # its innings (cricket.state replays it from its overs and balls).
+        match.cricket_now = cricket.live_now(match) if match.event.sport.uses_wickets else None
     return {
         "matches": live,
         "newest": newest,

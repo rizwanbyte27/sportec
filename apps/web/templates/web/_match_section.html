@@ -55,6 +55,7 @@
       <li><span class="dept text-xs">{{ st.batting_team.label }}</span> <span class="num font-semibold">{{ st.runs }}/{{ st.wickets }}</span> <span class="text-muted">({{ st.overs_text }} ov)</span>{% if st.target and not st.is_over and match.status == "LIVE" %} · target {{ st.target }}{% endif %}</li>
       {% endwith %}{% endfor %}
     </ul>
+    {% for card in innings %}{% if card.now %}{% with now=card.now %}{% include "partials/_cricket_now.html" %}{% endwith %}{% endif %}{% endfor %}
     {% endif %}
     {% if match.toss_winner_id and match.result_type == "PLAYED" %}
     {# Cricket (BR-43): the toss, from when it is recorded (before the first ball). #}
