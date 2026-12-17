@@ -5,6 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Sportec 2027{% endblock %} · Terna Annual Sports Meet</title>
   <meta name="description" content="{% block description %}Live scores, fixtures and leaderboards for the Terna Engineering College annual sports meet.{% endblock %}">
+  {# Share card: what WhatsApp, Instagram and search show for a link. Their title and text fall back to <title> and the description above. #}
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sportec 2027">
+  <meta property="og:url" content="{{ request.build_absolute_uri }}">
+  <meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{% static 'img/share-card.jpg' %}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The Sportec 2027 badge: live scores, fixtures, tables and medals from Terna Engineering College's annual sports meet">
+  <meta name="twitter:card" content="summary_large_image">
 
   {# Apply the saved or system theme before first paint, so dark-mode users never see a white flash. #}
   <script>

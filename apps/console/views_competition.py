@@ -331,6 +331,7 @@ CLOCK_BUTTONS = {
     ],
     "ET_END": [("back_to_et_second", "Back to 2nd half of extra time", False)],
 }
+CLOCK_LABEL_PAIRS = 10  # characters: longer clock labels get a full-width button each
 # The button that ends each half, and (extra time) a way back from a mis-tap.
 HALF_ENDS = {
     "FIRST_HALF": ("end_half", "End half"),
@@ -358,6 +359,9 @@ def _clock_context(match) -> dict | None:
     return {
         "face": face,
         "buttons": buttons,
+        # Long labels ("Start second half") stack full width: side by side they broke
+        # onto three lines on a 320 px phone. Short pairs (Pause | Full time) stay paired.
+        "stack": any(len(label) > CLOCK_LABEL_PAIRS for _, label, _ in buttons),
         "halves": list(clock.HALVES),
         "server_ms": int(timezone.now().timestamp() * 1000),
     }

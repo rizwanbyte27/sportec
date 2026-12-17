@@ -190,3 +190,30 @@ def test_the_page_slide_is_in_the_stylesheet():
     css = (settings.BASE_DIR / "static" / "css" / "sportec.css").read_text(encoding="utf-8")
     assert ":active-view-transition-type(forwards)::view-transition-new(root)" in css
     assert ":active-view-transition-type(backwards)::view-transition-new(root)" in css
+
+
+@pytest.mark.django_db
+def test_every_page_carries_a_share_card(client):
+    """WhatsApp, Instagram and search show this card for a shared link."""
+    html = client.get("/", secure=True).content.decode()
+    head = html[: html.index("</head>")]
+
+    assert (
+        '<meta property="og:image" content="https://testserver/static/img/share-card.jpg">' in head
+    )
+    assert '<meta property="og:url" content="https://testserver/">' in head
+    assert '<meta name="twitter:card" content="summary_large_image">' in head
+    assert 'property="og:image:alt"' in head
+
+
+def test_the_share_image_is_1200_by_630():
+    """The size every share preview expects; a JPEG's size is in its frame header."""
+    from django.conf import settings
+
+    data = (settings.BASE_DIR / "static" / "img" / "share-card.jpg").read_bytes()
+    i = 2
+    while data[i] == 0xFF and data[i + 1] not in (0xC0, 0xC2):
+        i += 2 + int.from_bytes(data[i + 2 : i + 4], "big")
+    height = int.from_bytes(data[i + 5 : i + 7], "big")
+    width = int.from_bytes(data[i + 7 : i + 9], "big")
+    assert (width, height) == (1200, 630)
