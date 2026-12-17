@@ -16,7 +16,7 @@ from django.db.models import Count, F, Q
 from django.http import Http404
 from django.utils import timezone
 
-from apps.competition import awards, clock, cricket, events, sets, squads, standings, subs
+from apps.competition import awards, clock, cricket, events, leaders, sets, squads, standings, subs
 from apps.competition.models import (
     DRAWABLE_STAGES,
     GroupEntry,
@@ -331,6 +331,7 @@ def event_context(event: Event) -> dict:
         "groups": groups,
         "rounds": [(label, ms) for label, ms in rounds if ms],
         "teams": list(event.teams.select_related("department", "event")),
+        "leaders": leaders.boards(event),  # FR-42 (P5-14)
     }
 
 
