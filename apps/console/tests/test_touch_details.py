@@ -76,6 +76,14 @@ def test_a_college_admin_can_swipe_an_unconfirmed_player_to_its_confirm_form(cli
     assert f'data-swipe-confirm="confirm-{done.pk}"' not in page  # nothing left to confirm
 
 
+def test_the_cells_not_the_row_take_touch_action():
+    # touch-action is ignored on table rows: on a real phone the swipe was cancelled.
+    css = (BASE / "static" / "css" / "sportec.css").read_text(encoding="utf-8")
+
+    assert re.search(r"tr\[data-swipe-edit\]>\*\{[^}]*touch-action:pan-y", css)
+    assert not re.search(r"tr\[data-swipe-edit\]\{[^}]*touch-action", css)
+
+
 def test_a_sport_admin_gets_no_swipes(client, sport_admin):
     client.force_login(sport_admin)
     PlayerFactory(eligibility_confirmed=False, eligibility_confirmed_at=None)
