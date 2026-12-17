@@ -27,5 +27,6 @@
 </header>
 {# A public page is fetched when its link is hovered or pressed, so it appears at once (Chrome, Edge). Never admin or login pages. #}
 <script src="{% static 'js/menu-pill.js' %}" defer></script>
+<script src="{% static 'js/score-motion.js' %}" defer></script>{# P5-17: live score changes animate (public pages only) #}
 <script type="speculationrules">{"prefetch": [{"where": {"and": [{"href_matches": "/*"}, {"not": {"href_matches": "/console/*"}}, {"not": {"href_matches": "/accounts/*"}}, {"not": {"href_matches": "/django-admin/*"}}]}, "eagerness": "moderate"}]}</script>
 {% endwith %}

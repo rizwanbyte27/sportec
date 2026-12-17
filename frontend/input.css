@@ -163,3 +163,50 @@ html:active-view-transition-type(backwards)::view-transition-new(root) { animati
    check mark, not colour alone, so the pick reads on a phone in sunlight. The mark is
    decorative ("" for screen readers, which already announce the radio as checked). */
 label:has(> input[type="radio"].sr-only:checked)::before { content: "\2713" / ""; font-weight: 700; }
+
+/* P5-17: a live score that changed (static/js/score-motion.js adds these classes, so
+   they are plain rules: Tailwind never sees them in a template). Modelled on Google's live
+   scores: a tinted blob appears behind the number that changed and morphs into a pill
+   around it, a small label (+1, GOAL, WICKET, SET) fades in above, both hold, then fade.
+   Nothing else on the card moves. Under reduce motion: the pill and label, no morphing. */
+.sm-num { position: relative; display: inline-block; isolation: isolate; }
+.sm-new { display: inline-block; animation: sm-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sm-old { position: absolute; inset: 0; text-align: center; animation: sm-out 180ms ease-in both; }
+@keyframes sm-in { from { transform: translateY(0.35em); opacity: 0; } }
+@keyframes sm-out { to { transform: translateY(-0.35em); opacity: 0; } }
+.sm-blob {
+  position: absolute; inset: -0.12em -0.38em; z-index: -1; pointer-events: none;
+  background: color-mix(in oklab, var(--c-accent) 34%, var(--c-surface));
+  border-radius: 999px; animation: sm-blob 3200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+/* The small wickets number sits right after its "/": keep the pill off the slash. */
+.sm-num[data-score$="wickets"] .sm-blob { inset: -0.1em -0.32em -0.1em -0.04em; }
+@keyframes sm-blob {
+  0% { opacity: 0; transform: scale(2.3) rotate(-14deg); border-radius: 42% 58% 63% 37% / 41% 44% 56% 59%; }
+  10% { opacity: 0.95; }
+  32% { transform: scale(1.35) rotate(5deg); border-radius: 61% 39% 34% 66% / 56% 61% 39% 44%; }
+  58% { transform: none; border-radius: 999px; }
+  88% { opacity: 1; transform: none; border-radius: 999px; }
+  100% { opacity: 0; transform: scale(0.96); border-radius: 999px; }
+}
+.sm-tag {
+  position: absolute; bottom: 100%; left: 50%; translate: -50% -0.35em; white-space: nowrap; pointer-events: none;
+  display: inline-flex; align-items: center; gap: 0.3em;
+  font: 800 1.15rem/1 var(--font-sans); letter-spacing: 0.04em;
+  color: color-mix(in oklab, var(--c-accent) 75%, var(--c-text));
+  animation: sm-tag 3200ms ease both;
+}
+.sm-tag svg { width: 1.15em; height: 1.15em; }
+@keyframes sm-tag {
+  0%, 22% { opacity: 0; transform: translateY(0.4em); }
+  34% { opacity: 1; transform: none; }
+  88% { opacity: 1; transform: none; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sm-new, .sm-old { animation: none; }
+  .sm-old { display: none; }
+  .sm-blob { animation: sm-hold 3200ms step-end both; }
+  .sm-tag { animation: sm-hold 3200ms step-end both; }
+}
+@keyframes sm-hold { 0% { opacity: 1; } 100% { opacity: 0; } }

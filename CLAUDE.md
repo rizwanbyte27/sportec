@@ -9,7 +9,7 @@ A web portal for one college's annual sports meet (Sportec 2027): 9 sports, 18 e
 8 departments. Visitors read scores on their phones without logging in. Two admin roles
 manage it: the **College Admin** (everything) and **Sport Admins** (only the events
 assigned to them). It is not a multi-tenant product: no customers, no payments, no
-uploads. Live at <https://sportec-mauve.vercel.app>; MVP deadline **2026-12-20**.
+uploads. Live at <https://sportec-mauve.vercel.app>; MVP built and live (December 2026); features and restyle by **2027-01-15**, meet in the last week of January 2027.
 
 The developer is a Computer Engineering student who is learning. Explain decisions
 simply, recommend one option, and push back on ideas that are wrong or too complex.

@@ -1,16 +1,18 @@
 {# One live score card (P5-12). Reused by /live/, and by the home and event pages (P5-13). Needs: match. #}
-<article class="card p-5" aria-label="{{ match.home_team.label }} {{ match.home_score }}, {{ match.away_team.label }} {{ match.away_score }}, {{ match.event }}">
+<article class="card p-5" data-match="{{ match.pk }}" data-sport="{{ match.event.sport.code }}" data-scoring="{{ match.event.sport.scoring }}" aria-label="{{ match.home_team.label }} {{ match.home_score }}, {{ match.away_team.label }} {{ match.away_score }}, {{ match.event }}">
   <div class="flex items-center justify-between gap-2">
     <p class="text-sm text-muted">{{ match.event }} · {% if match.group %}Group {{ match.group.name }}{% else %}{{ match.get_stage_display }}{% endif %}</p>
     {# FR-08: "LIVE" as text and a dot, never colour alone. #}
     <span class="badge bg-error-cont text-on-error-cont"><span aria-hidden="true">●</span> Live</span>
   </div>
-  <div class="mt-4 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 text-center break-words">
+  {# mt-7: room above the score for the label a change shows (P5-17), so it never covers the top row. #}
+  <div class="mt-7 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 text-center break-words">
     <p><span class="dept">{{ match.home_team.label }}</span></p>
     <p class="num text-4xl font-extrabold">
-      {{ match.home_score }}{% if match.home_wickets is not None %}<span class="text-xl text-muted">/{{ match.home_wickets }}</span>{% endif %}
+      {# P5-17: data-score names each number, so score-motion.js can animate only what changed. #}
+      <span data-score="home">{{ match.home_score }}</span>{% if match.home_wickets is not None %}<span class="text-xl text-muted">/<span data-score="home-wickets">{{ match.home_wickets }}</span></span>{% endif %}
       <span class="text-muted" aria-hidden="true">–</span>
-      {{ match.away_score }}{% if match.away_wickets is not None %}<span class="text-xl text-muted">/{{ match.away_wickets }}</span>{% endif %}
+      <span data-score="away">{{ match.away_score }}</span>{% if match.away_wickets is not None %}<span class="text-xl text-muted">/<span data-score="away-wickets">{{ match.away_wickets }}</span></span>{% endif %}
     </p>
     <p><span class="dept">{{ match.away_team.label }}</span></p>
   </div>
@@ -20,7 +22,7 @@
   {% endif %}
   {% if match.current_set %}
   {# P5-19: the score above counts sets won; this is the set being played. #}
-  <p class="mt-3 text-center text-sm font-semibold">{% if match.event.sport.scoring == "SETS" %}Pull{% else %}Set{% endif %} {{ match.current_set.number }}{% if match.event.sport.scoring == "SET_POINTS" %}: <span class="num">{{ match.current_set.home }}–{{ match.current_set.away }}</span>{% endif %}</p>
+  <p class="mt-3 text-center text-sm font-semibold">{% if match.event.sport.scoring == "SETS" %}Pull{% else %}Set{% endif %} {{ match.current_set.number }}{% if match.event.sport.scoring == "SET_POINTS" %}: <span class="num"><span data-score="set-home">{{ match.current_set.home }}</span>–<span data-score="set-away">{{ match.current_set.away }}</span></span>{% endif %}</p>
   {% endif %}
   {% if match.home_tiebreak is not None %}
   <p class="mt-3 text-center text-sm text-muted">{{ match.event.sport.name }} decider: {{ match.home_tiebreak }}–{{ match.away_tiebreak }}</p>

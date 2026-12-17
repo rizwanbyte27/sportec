@@ -84,6 +84,7 @@ Re-planned 2026-12-03: Sprint 2 finished 4 days early. Player events move forwar
 | P5-30 | **Public menu motion** (asked for by the developer, 2026-12-16): the menu pill glides on tap and can be dragged to another item (`static/js/menu-pill.js`); equal segments from 640 px; public pages slide by menu direction (view transitions), console to console stays instant; menu pages prefetched on hover or press | Low | Completed (pending merge) | 1 d | — | Tap and drag open the right page with the pill in place; Ctrl/middle-click and Back untouched; phone row shows the current item; console pages never slide between themselves |
 | P5-31 | **UX fixes from a usability review** (asked for by the developer, 2026-12-16): match setup shows "Step x of y" (squads, toss, Start); a picked tap tile shows a check mark, not colour alone; the roster search has a visible label; a bowler at the limit says "limit reached" | Low | Completed (pending merge) | 0.5 d | P5-30 | Each shown on a scheduled football and cricket match and a live cricket match at phone width; tests fail on the old templates |
 | P5-32 | **Polish from a design review** (asked for by the developer, 2026-12-16): a share card on every page (`og:` and `twitter:` tags, a 1200×630 `static/img/share-card.jpg`, neutral: no theme wording); slashed zeros on roll numbers; clock buttons with long labels stack full width and never wrap | Low | Completed (pending merge) | 0.5 d | P5-31 | A shared link shows the Sportec card; no button overflows at 320 px on 10 public and console pages; tests fail on the old templates |
+| P5-17 | **Score animations** (FR-49, PRD v1.16): a changed live score gets a blob that morphs into a pill around it and a label above with the sport's icon (GOAL, WICKET, +4, POINT, SET, PULL), modelled on Google's live scores; public pages only (`static/js/score-motion.js`) | Medium | Completed (pending merge) | 0.5 d | P5-12 | Only changed cards move; labels right per sport; nothing in the console; reduce motion keeps the pill without the morph |
 
 Design: [docs/design/live-scoring-redesign.md](design/live-scoring-redesign.md) (rules BR-30–BR-53, data model, phone screens). Estimated ~9 days for Dec 5–13, **no buffer**: if it slips, cut P5-26, then P5-24, then P5-25. Stages with a migration need the Neon migration ([runbook](runbooks/production-migration.md)) after merging.
 
@@ -116,10 +117,9 @@ Recorded so they aren't lost; each needs its own design when picked up.
 | P5-15 fan features: my department, today's schedule, add to calendar (FR-43–45) | Must → backlog | Moved out 2026-12-04 to pay for the live scoring redesign (P5-18–P5-26) |
 | P5-14 stat leaderboards (FR-42) | Must → backlog | Moved out 2026-12-04 (was already first on the cut list); the events they count are still recorded, so they can be added later without data loss |
 | P5-16 department page (FR-46) | Conditional → backlog | Moved out 2026-12-04; its condition (a day ahead) no longer holds |
-| P5-17 score animations | Could → backlog | Agreed 2026-12-04 but never started; moved out with the redesign |
 | Installable app (home-screen icon) | Could | Manifest and icons are cheap; offline caching must never show a stale live score, so it needs careful design |
 
-## Roadmap (MVP complete by 2026-12-20)
+## Roadmap (MVP complete by 2026-12-20; features and restyle by 2027-01-15)
 
 18 days. The phases are shortened, not skipped. Tests are written alongside each milestone rather than saved for the end. There is **no buffer**, so any slip triggers the cut list in PRD §10.
 
@@ -137,6 +137,16 @@ Re-planned 2026-12-02 after PRD v1.4: Sprints 0 and 1 finished on Dec 2 (3 days 
 | 4 | Dec 14 – Dec 17 | Hardening P10-01, P7-01 … P7-04, P9-01, P9-02, P10-02; mobile/dark-mode QA; bug fixes | Acceptance criteria 1–6 pass; every High hardening task done |
 | Buffer | Dec 18 – Dec 19 | Slack for slips; cut list in PRD §10 still applies | — |
 | — | Dec 20 | **MVP complete and deployed** (build only) | Handed to admins, who then enter real data |
+
+**After the MVP (PRD v1.16, 2026-12-17):** the meet is in the last week of January 2027; target **2027-01-15**.
+
+| Week | Dates | Goal |
+|---|---|---|
+| 5 | Dec 17 – Dec 23 | P5-17 score animations · P5-14 stat leaderboards |
+| 6 | Dec 24 – Dec 30 | P5-15 fan features (with a schedule-at-a-glance grid) · "Latest results" on home · P5-16 department page |
+| 7 | Dec 31 – Jan 6 | Restyle (Doomsday theme; design needs a reference the developer likes first) · player/team search |
+| 8 | Jan 7 – Jan 13 | Installable app icon · optional knockout bracket · full regression and phone testing |
+| — | Jan 14 – Jan 15 | Buffer; target met. Then real data entry and the meet |
 
 ## Decision log
 
@@ -222,3 +232,4 @@ Re-planned 2026-12-02 after PRD v1.4: Sprints 0 and 1 finished on Dec 2 (3 days 
 | 2026-12-16 | **P5-30 menu motion**, after a reel the developer liked ("tap pill glide"). First built with cross-page view transitions only, but the pill then moved after the next page loaded ("move, load, settle"), so a small script now moves it before the page changes, and adds dragging. Page slide kept (the developer liked it); pill and slide share one speed and curve (300 ms, cubic-bezier(0.22, 1, 0.36, 1)). The slide is skipped between two console pages so saving a score stays instant. Look change approved by the developer step by step in the browser. Works in Chrome and Edge; Safari 18.2+ fades; Firefox changes page plainly. Not tested on a real phone or with Reduce motion on. |
 | 2026-12-16 | **P5-31 UX review** against a creator's ten usability tips. Already met: main button in one place, errors that say the fix, destructive actions apart, empty states that teach, line length (measured: no paragraph over 90 characters a line at 1440 px), and scroll position (public Back keeps it; the console opens at the top after a save on purpose, to show the new score). Built: setup steps, check marks, a visible search label, a visible bowler limit. A second reel ("looks vibe-coded") found nothing to change but a missing privacy note, left for the developer to decide. |
 | 2026-12-16 | **P5-32 polish** from a third reel (17 design tips). Already met: one grey hue family, a 3 px focus ring never removed, no sideways scroll, no thin small text, urgency in words, fixed image sizes. Fixed: no share card (links pasted in WhatsApp showed a bare URL), 0 and O alike in roll numbers, and "Start second half" breaking onto three lines and spilling out of its button at 320 px. The card's title and text fall back to each page's own title and description. The image was drawn with the site's own fonts and colours; it does not mention the Doomsday theme, pending the developer's call. |
+| 2026-12-17 | **New target 2027-01-15** (meet in the last week of January): backlog features first, restyle after (PRD v1.16). **P5-17 score animations** built from a reel on animation principles: staging (only the changed card moves), slow in/out with a small overshoot, a secondary label, snappy timing (number roll ~300 ms), and no motion where things are used constantly (the console). A louder version (card tint, burst, bouncing label) was tried; the developer then sent a screen recording of Google's live cricket card, and the final version follows it: a blob behind the number morphs into a pill, a small label holds above it. Five layout and theme previews were turned down the same day; the restyle waits for a reference site the developer likes. |
