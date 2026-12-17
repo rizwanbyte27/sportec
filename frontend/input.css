@@ -164,6 +164,17 @@ html:active-view-transition-type(backwards)::view-transition-new(root) { animati
    decorative ("" for screen readers, which already announce the radio as checked). */
 label:has(> input[type="radio"].sr-only:checked)::before { content: "\2713" / ""; font-weight: 700; }
 
+/* The "Show password" button (static/js/show-password.js adds these, so plain rules: Tailwind
+   never sees them in a template). The eye sits inside the box; the slash shows while hidden. */
+.pw-box { position: relative; }
+.pw-box input { padding-right: 3rem; }
+.pw-toggle {
+  position: absolute; inset-block: 0; right: 0; width: 2.75rem; display: grid; place-items: center;
+  color: var(--c-muted); background: none; border: 0; border-radius: 0.5rem; cursor: pointer;
+}
+.pw-toggle:hover { color: var(--c-text); }
+.pw-toggle[aria-pressed="true"] .pw-slash { display: none; }
+
 /* P5-17: a live score that changed (static/js/score-motion.js adds these classes, so
    they are plain rules: Tailwind never sees them in a template). Modelled on Google's live
    scores: a tinted blob appears behind the number that changed and morphs into a pill
