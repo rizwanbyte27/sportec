@@ -10,7 +10,7 @@
       <div class="flex items-center justify-between gap-2">
         <h2 id="group-{{ card.group.pk }}" class="text-2xl">Group {{ card.group.name }}</h2>
         {% if not card.has_fixtures %}
-        <form method="post" action="{% url 'console:group_delete' card.group.pk %}" onsubmit="return confirm('Delete Group {{ card.group.name|escapejs }}?');">
+        <form method="post" action="{% url 'console:group_delete' card.group.pk %}" data-hold-confirm="Delete Group {{ card.group.name }}?">
           {% csrf_token %}
           <button type="submit" class="btn-ghost min-h-9 px-3 text-sm text-error">Delete<span class="sr-only"> Group {{ card.group.name }}</span></button>
         </form>

@@ -25,7 +25,7 @@
           <td class="cell">
             <div class="flex flex-wrap justify-end gap-2">
               <a href="{% url 'console:roster' team.pk %}" class="btn-ghost min-h-9 px-3 text-sm">Roster</a>
-              <form method="post" action="{% url 'console:team_delete' team.pk %}" onsubmit="return confirm('Remove {{ team.label|escapejs }} from {{ event|escapejs }}? Its {{ team.players }} roster player(s) are removed too.');">
+              <form method="post" action="{% url 'console:team_delete' team.pk %}" data-hold-confirm="Remove {{ team.label }} from {{ event }}? Its {{ team.players }} roster player(s) are removed too.">
                 {% csrf_token %}
                 <button type="submit" class="btn-ghost min-h-9 px-3 text-sm text-error">Remove</button>
               </form>
