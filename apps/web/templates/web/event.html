@@ -79,6 +79,8 @@
   {% endif %}{% endfor %}
   {% endif %}
 
+  {% if leaders %}{% include "web/_leaders.html" %}{% endif %}
+
   <section aria-labelledby="entries-heading">
     <h2 id="entries-heading" class="text-3xl font-extrabold">Entries</h2>
     {% if teams %}

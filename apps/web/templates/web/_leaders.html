@@ -1,0 +1,22 @@
+{# FR-42 (P5-14): the event's stat leaderboards, worked out from recorded events. Never a roll number. #}
+<section aria-labelledby="leaders-heading">
+  <h2 id="leaders-heading" class="text-3xl font-extrabold">Leaders</h2>
+  <p class="mt-1 text-muted">From every goal, ball and point recorded in this event, live matches included.</p>
+  <div class="mt-4 grid gap-4 sm:grid-cols-2">
+    {% for board in leaders %}
+    <section class="card p-5" aria-labelledby="board-{{ forloop.counter }}">
+      <h3 id="board-{{ forloop.counter }}" class="text-xl font-bold">{{ board.title }}</h3>
+      <ol class="mt-3 grid gap-2">
+        {% for row in board.rows %}
+        <li class="flex items-center gap-3">
+          <span class="num w-6 shrink-0 text-right font-semibold {% if row.rank == 1 %}text-primary{% else %}text-muted{% endif %}">{{ row.rank }}</span>
+          <span class="min-w-0 flex-1 truncate font-medium">{{ row.player.full_name }}</span>
+          <span class="dept shrink-0">{{ row.player.department.short_code }}</span>
+          <span class="num w-24 shrink-0 text-right"><b class="text-lg">{{ row.total }}</b> <span class="text-xs text-muted">{% if row.total == 1 %}{{ board.unit_one }}{% else %}{{ board.unit }}{% endif %}</span></span>
+        </li>
+        {% endfor %}
+      </ol>
+    </section>
+    {% endfor %}
+  </div>
+</section>
