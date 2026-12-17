@@ -17,6 +17,7 @@ from django.core.paginator import Paginator
 from django.db.models import Count, Q
 from django.http import QueryDict
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.defaultfilters import pluralize
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
@@ -26,11 +27,19 @@ from apps.accounts.permissions import (
     require_college_admin,
     require_event_permission,
 )
+from apps.meet import player_import as sheet_import
 from apps.meet import services
 from apps.meet.models import Department, EntryKind, Event, Player, RosterEntry, Team
 from apps.meet.rules import event_is_completed
 
-from .forms import AddTeamForm, AddToRosterForm, DepartmentForm, PlayerForm, PlayerSearchForm
+from .forms import (
+    AddTeamForm,
+    AddToRosterForm,
+    DepartmentForm,
+    PlayerForm,
+    PlayerImportForm,
+    PlayerSearchForm,
+)
 
 PLAYERS_PER_PAGE = 25  # API_SPEC §2
 
@@ -185,6 +194,30 @@ def player_new(request):
             messages.success(request, f"Added {player}.{note}")
             return redirect(_player_search(player))
     return render(request, "console/player_form.html", {"form": form, "player": None})
+
+
+@login_required
+def player_import(request):
+    """FR-50 (P5-33): paste rows, check them, then add them all at once."""
+    require_college_admin(request.user)
+    form = PlayerImportForm(request.POST or None)
+    sheet = None
+    if request.method == "POST" and form.is_valid():
+        text = form.cleaned_data["rows"]
+        if request.POST.get("action") == "add":
+            added = _run(form, lambda: services.import_players(actor=request.user, text=text))
+            if added == 0:  # a second tap, or the same sheet again
+                messages.info(request, "Nothing new to add: every player is already there.")
+                return redirect("console:players")
+            if added:
+                messages.success(
+                    request,
+                    f"Added {added} player{pluralize(added)}. "
+                    "Confirm each one's eligibility before they join a roster.",
+                )
+                return redirect("console:players")
+        sheet = sheet_import.preview(text)
+    return render(request, "console/player_import.html", {"form": form, "sheet": sheet})
 
 
 @login_required
