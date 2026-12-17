@@ -1,0 +1,40 @@
+{# FR-51: the cards scanned so far, as the server checked them (P5-34). Re-rendered after each scan. #}
+{% if not rows %}
+<p class="text-muted">No cards yet. Each card you scan appears here.</p>
+{% else %}
+<p class="text-muted" role="status">
+  <b class="text-text">{{ rows|length }}</b> card{{ rows|length|pluralize }}:
+  {{ counts.confirmed }} new and confirmed · {{ counts.waiting }} new, card needs checking ·
+  {{ counts.confirm }} existing to confirm · {{ counts.already }} nothing to do ·
+  <b class="{% if counts.problem %}text-error{% else %}text-text{% endif %}">{{ counts.problem }}</b> with a problem
+</p>
+<ol class="card mt-3 divide-y divide-outline">
+  {% for row in rows %}
+  <li class="flex items-start gap-3 p-4{% if row.status == 'problem' %} bg-error-cont/40{% endif %}">
+    <span class="num w-6 shrink-0 text-muted">{{ row.number }}</span>
+    <div class="min-w-0 flex-1">
+      {% if row.card.data %}
+      <p class="font-medium">{{ row.player.full_name|default:row.card.data.full_name }}</p>
+      <p class="text-xs text-muted"><span class="num slashed-zero">{{ row.card.data.roll_number }}</span> · {{ row.card.data.department.short_code }} · {{ row.card.data.year }}</p>
+      {% else %}
+      <p class="font-medium">Card {{ row.number }}</p>
+      {% endif %}
+      <p class="mt-1">
+        {% if row.status == "new" and row.card.confirm %}<span class="badge bg-success-cont text-on-success-cont">New · confirmed</span>
+        {% elif row.status == "new" %}<span class="badge bg-warning-cont text-on-warning-cont">New · needs checking</span>
+        {% elif row.status == "confirm" %}<span class="badge bg-success-cont text-on-success-cont">Already added · will be confirmed</span>
+        {% elif row.status == "already" %}<span class="badge bg-surface-2 text-muted">Already added</span>
+        {% else %}<span class="badge bg-error-cont text-on-error-cont">Problem</span>{% endif %}
+      </p>
+      {% if row.status == "new" and not row.card.confirm %}<p class="mt-1 text-sm text-muted">{{ row.card.note }}</p>{% endif %}
+      {% if row.problems %}<ul class="mt-1 grid gap-0.5 text-sm text-on-error-cont">{% for problem in row.problems %}<li>{{ problem }}</li>{% endfor %}</ul>{% endif %}
+    </div>
+    <button type="button" class="btn-ghost min-h-9 shrink-0 px-3 text-sm" data-remove="{{ forloop.counter0 }}" aria-label="Remove card {{ row.number }}">Remove</button>
+  </li>
+  {% endfor %}
+</ol>
+<div class="mt-4 flex flex-wrap items-center gap-3">
+  <button type="submit" class="btn-primary disabled:cursor-not-allowed disabled:opacity-50" {% if not can_add %}disabled{% endif %}>Save {{ to_save }} player{{ to_save|pluralize }}</button>
+  {% if counts.problem %}<p class="text-sm text-muted">Remove or rescan the cards with a problem first.</p>{% endif %}
+</div>
+{% endif %}

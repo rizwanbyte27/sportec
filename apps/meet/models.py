@@ -546,6 +546,9 @@ class Player(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
     eligibility_confirmed_at = models.DateTimeField(null=True, blank=True)
+    # BR-56 (P5-34): how a scanned ID card left the player, e.g. "Confirmed by ID scan"
+    # or "Card is for 2025-2026", so a College Admin sees why one still needs checking.
+    eligibility_note = models.CharField(max_length=160, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

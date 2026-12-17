@@ -24,11 +24,12 @@ from django.views.decorators.http import require_POST
 from apps.accounts.permissions import (
     is_college_admin,
     managed_events,
+    require_admin,
     require_college_admin,
     require_event_permission,
 )
+from apps.meet import id_card, services
 from apps.meet import player_import as sheet_import
-from apps.meet import services
 from apps.meet.models import Department, EntryKind, Event, Player, RosterEntry, Team
 from apps.meet.rules import event_is_completed
 
@@ -38,6 +39,7 @@ from .forms import (
     DepartmentForm,
     PlayerForm,
     PlayerImportForm,
+    PlayerScanForm,
     PlayerSearchForm,
 )
 
@@ -218,6 +220,68 @@ def player_import(request):
                 return redirect("console:players")
         sheet = sheet_import.preview(text)
     return render(request, "console/player_import.html", {"form": form, "sheet": sheet})
+
+
+@login_required
+def player_scan(request):
+    """FR-51 (P5-34): scan ID cards with the phone camera, then add them all (any admin)."""
+    require_admin(request.user)
+    form = PlayerScanForm(request.POST or None, initial={"cards": "[]"})
+    if request.method == "POST" and form.is_valid():
+        data = form.cleaned_data
+        result = _run(
+            form,
+            lambda: services.add_scanned_players(
+                actor=request.user, cards=data["cards"], gender=data["gender"]
+            ),
+        )
+        if result is not None:
+            messages.success(request, _scan_message(result))
+            return redirect("console:players")
+    return render(request, "console/player_scan.html", {"form": form})
+
+
+@login_required
+@require_POST
+def player_scan_check(request):
+    """The checked list for the cards scanned so far (HTMX/fetch fragment, saves nothing)."""
+    require_admin(request.user)
+    form = PlayerScanForm(request.POST)
+    rows = (
+        id_card.check_batch(form.cleaned_data["cards"], form.cleaned_data["gender"])
+        if form.is_valid()
+        else []
+    )
+    return render(request, "console/_scan_list.html", _scan_list_context(rows))
+
+
+def _scan_list_context(rows: list) -> dict:
+    counts = {"confirmed": 0, "waiting": 0, "confirm": 0, "already": 0, "problem": 0}
+    for row in rows:
+        if row.status == id_card.NEW:
+            counts["confirmed" if row.card.confirm else "waiting"] += 1
+        else:
+            counts[row.status] += 1
+    to_save = counts["confirmed"] + counts["waiting"] + counts["confirm"]
+    return {
+        "rows": rows,
+        "counts": counts,
+        "can_add": bool(to_save) and not counts["problem"],
+        "to_save": to_save,
+    }
+
+
+def _scan_message(result: dict[str, int]) -> str:
+    added, confirmed, waiting = result["added"], result["confirmed"], result["waiting"]
+    if not added and not confirmed:
+        return "Nothing new to add: every card was already there."
+    parts = [f"Added {added} player{pluralize(added)}"] if added else []
+    if confirmed:
+        parts.append(f"{confirmed} confirmed by ID scan")
+    message = ", ".join(parts) + "."
+    if waiting:
+        message += f" {waiting} need{pluralize(waiting, 's,')} a College Admin to check the card."
+    return message
 
 
 @login_required
