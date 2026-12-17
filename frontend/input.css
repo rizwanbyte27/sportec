@@ -152,6 +152,13 @@ html:active-view-transition-type(forwards)::view-transition-old(root) { animatio
 html:active-view-transition-type(forwards)::view-transition-new(root) { animation: 300ms cubic-bezier(0.22, 1, 0.36, 1) both page-in-right; }
 html:active-view-transition-type(backwards)::view-transition-old(root) { animation: 150ms cubic-bezier(0.4, 0, 1, 1) both page-out-right; }
 html:active-view-transition-type(backwards)::view-transition-new(root) { animation: 300ms cubic-bezier(0.22, 1, 0.36, 1) both page-in-left; }
+/* P5-35: the light/dark switch spreads out in a circle from its button (static/js/theme.js
+   animates the new view's clip-path); the old view stays put underneath, with no fade. */
+html:active-view-transition-type(theme)::view-transition-old(root),
+html:active-view-transition-type(theme)::view-transition-new(root),
+html.theme-switching::view-transition-old(root),
+html.theme-switching::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+html.theme-switching header { view-transition-name: none !important; }
 @keyframes page-fade-out { to { opacity: 0; } }
 @keyframes page-fade-in { from { opacity: 0; } }
 @keyframes page-out-left { to { opacity: 0; transform: translateX(-48px); } }
@@ -163,6 +170,101 @@ html:active-view-transition-type(backwards)::view-transition-new(root) { animati
    check mark, not colour alone, so the pick reads on a phone in sunlight. The mark is
    decorative ("" for screen readers, which already announce the radio as checked). */
 label:has(> input[type="radio"].sr-only:checked)::before { content: "\2713" / ""; font-weight: 700; }
+
+/* P5-35: hold to confirm (static/js/hold-confirm.js adds these, so plain rules). A bar
+   fills the button while it is held; a quick tap shows the hint under it instead. */
+.hold-btn { position: relative; overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+.hold-fill {
+  position: absolute; inset: 0; pointer-events: none; background: currentColor; opacity: 0.22;
+  transform: scaleX(0); transform-origin: left; transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.hold-btn.is-holding .hold-fill { transform: scaleX(1); transition: transform 900ms linear; }
+.hold-hint { font-size: 0.875rem; color: var(--c-muted); }
+.hold-hint:empty { display: none; }
+
+/* P5-35: swipe a player row (static/js/swipe-rows.js sets --swipe-x and these classes, so
+   plain rules). The cells slide with the finger, and the gap they open names the action:
+   the first cell's ::before fills it with green "Confirm eligibility" for a right swipe,
+   the last cell's ::after with blue "Edit" for a left one, bold once letting go will act. */
+tr[data-swipe-edit] { touch-action: pan-y; }
+tr[data-swipe-edit] > * { transform: translateX(var(--swipe-x, 0)); transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1); will-change: transform; }
+tr.swipe-commit > * { position: relative; transition: transform 240ms cubic-bezier(0.4, 0, 1, 1); }
+tr.is-swiping > * { transition: none; position: relative; }
+tr.swipe-right > :first-child::before, tr.swipe-left > :last-child::after {
+  position: absolute; top: 0; bottom: 0; display: flex; align-items: center; overflow: hidden;
+  white-space: nowrap; font-size: 0.875rem; font-weight: 500;
+}
+tr.swipe-right > :first-child::before {
+  content: "\2713  Confirm eligibility"; right: 100%; width: var(--swipe-x); padding-left: 1rem;
+  background: color-mix(in oklab, var(--c-success-cont) 75%, transparent); color: var(--c-on-success-cont);
+}
+tr.swipe-left > :last-child::after {
+  content: "Edit \270E"; left: 100%; width: calc(var(--swipe-x) * -1); justify-content: flex-end;
+  padding-right: 1rem; background: color-mix(in oklab, var(--c-sec) 85%, transparent); color: var(--c-on-sec);
+}
+tr.swipe-ready.swipe-right > :first-child::before { background: var(--c-success-cont); font-weight: 700; }
+tr.swipe-ready.swipe-left > :last-child::after { background: var(--c-sec); font-weight: 700; }
+tr.swipe-commit.swipe-right > :first-child::before, tr.swipe-commit.swipe-left > :last-child::after { transition: none; }
+.swipe-tip { display: none; }
+@media (pointer: coarse) { .swipe-tip { display: block; } }
+
+/* P5-35: live password rules (static/js/password-rules.js adds these, so plain rules).
+   An open circle until the rule is met, then a tick: a mark and a colour, never colour alone. */
+#pw-rules.is-live li[data-rule]::before { content: "\25CB" / ""; display: inline-block; width: 1.25rem; color: var(--c-muted); }
+#pw-rules.is-live li[data-rule] { color: var(--c-muted); }
+#pw-rules.is-live li.is-met { color: var(--c-success); }
+#pw-rules.is-live li.is-met::before { content: "\2713" / ""; color: var(--c-success); font-weight: 700; }
+
+/* P5-35: toasts (console/_toasts.html, static/js/toast.js). They spring in from below, the
+   tick pops with a ring of 8 sparks, and after 5 s they sink and fade by themselves (pure CSS,
+   so also without JavaScript). Hover or focus holds one; Close sends it off at once. Only
+   transform and opacity move, for smooth motion on a phone. */
+.toast-stack {
+  position: fixed; z-index: 60; left: 50%; bottom: max(1rem, env(safe-area-inset-bottom));
+  width: min(92vw, 26rem); translate: -50% 0; display: grid; gap: 0.5rem; pointer-events: none;
+}
+@media (min-width: 768px) { .toast-stack { left: auto; right: 1.5rem; top: 1.5rem; bottom: auto; translate: none; } }
+.toast {
+  pointer-events: auto; display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 0.75rem 0.75rem 0.9rem;
+  border: 1px solid var(--c-outline); border-radius: 1rem; background: var(--c-surface); color: var(--c-text);
+  box-shadow: 0 18px 40px -16px rgb(0 0 0 / 0.55); will-change: transform, opacity;
+  animation: toast-in 560ms cubic-bezier(0.22, 1, 0.36, 1) both, toast-out 420ms cubic-bezier(0.4, 0, 1, 1) 5s forwards;
+}
+.toast.is-held { animation-play-state: running, paused; }
+.toast.is-leaving { animation: toast-leave 320ms cubic-bezier(0.4, 0, 1, 1) forwards; }
+.toast-text { margin: 0; font-size: 0.9rem; line-height: 1.35; }
+.toast-close {
+  margin-left: auto; flex: none; display: grid; place-items: center; width: 2.25rem; height: 2.25rem;
+  border: 0; border-radius: 999px; background: none; color: var(--c-muted); cursor: pointer;
+}
+.toast-close:hover { background: var(--c-surface-2); color: var(--c-text); }
+.toast-mark {
+  position: relative; flex: none; display: grid; place-items: center; width: 1.9rem; height: 1.9rem;
+  border-radius: 999px; background: var(--c-success); color: var(--c-surface); font-weight: 800;
+  animation: toast-pop 520ms cubic-bezier(0.34, 1.56, 0.64, 1) 140ms both;
+}
+.toast-mark-info { background: var(--c-primary); font-style: italic; font-family: Georgia, serif; }
+.toast-mark i {
+  position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 999px;
+  background: var(--c-success); opacity: 0; pointer-events: none;
+  animation: toast-spark 720ms cubic-bezier(0.16, 1, 0.3, 1) 220ms both;
+}
+.toast-mark i:nth-child(even) { background: var(--c-accent); width: 5px; height: 5px; margin: -2.5px; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(22px) scale(0.94); } }
+@keyframes toast-out { to { opacity: 0; transform: translateY(14px) scale(0.97); visibility: hidden; } }
+@keyframes toast-leave { to { opacity: 0; transform: translateY(14px) scale(0.97); visibility: hidden; } }
+@keyframes toast-pop { 0% { transform: scale(0) rotate(-30deg); } 100% { transform: none; } }
+@keyframes toast-spark {
+  0% { opacity: 1; transform: rotate(var(--a)) translateY(0) scale(1.1); }
+  70% { opacity: 0.9; }
+  100% { opacity: 0; transform: rotate(var(--a)) translateY(-30px) scale(0.3); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast { animation: toast-fade-in 200ms both, toast-out 200ms 5s forwards; }
+  .toast-mark { animation: none; }
+  .toast-mark i { display: none; }
+}
+@keyframes toast-fade-in { from { opacity: 0; } }
 
 /* The "Show password" button (static/js/show-password.js adds these, so plain rules: Tailwind
    never sees them in a template). The eye sits inside the box; the slash shows while hidden. */

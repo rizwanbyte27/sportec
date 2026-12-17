@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% load static %}
+{% block head %}<script src="{% static 'js/hold-confirm.js' %}" defer></script><script src="{% static 'js/toast.js' %}" defer></script>{% endblock %}
 {# Console shell. Desktop: sticky sidebar. Phone: a slim top bar whose Menu opens the same nav full-screen, so the page itself starts at the top. #}
 {% block body %}
 {% with current=request.resolver_match.url_name %}
@@ -29,14 +31,13 @@
   <main id="main" class="min-w-0 p-4 sm:p-8" tabindex="-1">
     {# A refused panel shows its reason inside itself (P5-18), so the top copy is skipped. #}
     {% if messages and not open_panel %}
-    <div class="mb-4 grid gap-2 sm:mb-6" role="status">
-      {% for message in messages %}
-      <p class="rounded-lg border p-3 text-sm {% if message.level_tag == 'error' %}border-error bg-error-cont text-on-error-cont{% elif message.level_tag == 'warning' %}border-outline bg-warning-cont text-on-warning-cont{% elif message.level_tag == 'info' %}border-outline bg-surface-2{% else %}border-success bg-success-cont text-on-success-cont{% endif %}">{{ message }}</p>
-      {% endfor %}
-    </div>
+    {# P5-35: a problem stays in the page; good news is a toast (_toasts.html) that leaves by itself. #}
+    <div class="mb-4 grid gap-2 empty:hidden sm:mb-6" role="alert">{% for message in messages %}{% if message.level_tag == "error" or message.level_tag == "warning" %}<p class="rounded-lg border p-3 text-sm {% if message.level_tag == 'error' %}border-error bg-error-cont text-on-error-cont{% else %}border-outline bg-warning-cont text-on-warning-cont{% endif %}">{{ message }}</p>{% endif %}{% endfor %}</div>
     {% endif %}
     {% block page %}{% endblock %}
   </main>
+  {# Outside <main>: a toast floats over the page, apart from its content. #}
+  {% if messages and not open_panel %}{% include "console/_toasts.html" %}{% endif %}
 </div>
 {% endwith %}
 {% endblock %}
