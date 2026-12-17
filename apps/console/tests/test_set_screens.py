@@ -159,8 +159,15 @@ def test_the_public_match_page_shows_each_set(client, college_admin):
 
     html = client.get(f"/matches/{match.pk}/").content.decode()
 
-    assert 'Set 1 <span class="num">2–0</span>' in html
-    assert 'Set 2 <span class="num">0–1</span> · now' in html
+    # P5-17: each number is named (data-score) so a change can animate; the text is unchanged.
+    assert (
+        'Set 1 <span class="num"><span data-score="set-1-home">2</span>–'
+        '<span data-score="set-1-away">0</span></span>'
+    ) in html
+    assert (
+        'Set 2 <span class="num"><span data-score="set-2-home">0</span>–'
+        '<span data-score="set-2-away">1</span></span> · now'
+    ) in html
 
 
 def test_live_cards_show_the_points_of_the_set_being_played(client, college_admin):
@@ -171,7 +178,10 @@ def test_live_cards_show_the_points_of_the_set_being_played(client, college_admi
 
     html = client.get("/live/").content.decode()
 
-    assert 'Set 1: <span class="num">1–0</span>' in html
+    assert (
+        'Set 1: <span class="num"><span data-score="set-home">1</span>–'
+        '<span data-score="set-away">0</span></span>'
+    ) in html
 
 
 def test_an_older_finished_set_match_offers_the_form_not_reopen(admin_client, college_admin):
