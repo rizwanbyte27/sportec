@@ -6,7 +6,10 @@
     <h1 class="text-3xl font-extrabold sm:text-4xl">Players</h1>
     <p class="mt-1 text-muted">One shared list: a player is created once and reused across events.</p>
   </div>
-  <a href="{% url 'console:player_new' %}" class="btn-primary">Add player</a>
+  <div class="flex flex-wrap gap-3">
+    {% if user.is_college_admin %}<a href="{% url 'console:player_import' %}" class="btn-ghost">Paste from a spreadsheet</a>{% endif %}
+    <a href="{% url 'console:player_new' %}" class="btn-primary">Add player</a>
+  </div>
 </div>
 
 <form method="get" class="card mt-6 grid gap-4 p-5 sm:grid-cols-[1fr_16rem_auto] sm:items-end" role="search">

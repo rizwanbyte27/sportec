@@ -16,6 +16,7 @@ urlpatterns = [
     path("departments/<int:pk>/delete/", views.department_delete, name="department_delete"),
     path("players/", views.players, name="players"),
     path("players/new/", views.player_new, name="player_new"),
+    path("players/import/", views.player_import, name="player_import"),
     path("players/<int:pk>/edit/", views.player_edit, name="player_edit"),
     path("players/<int:pk>/delete/", views.player_delete, name="player_delete"),
     path("players/<int:pk>/confirm/", views.player_confirm, name="player_confirm"),

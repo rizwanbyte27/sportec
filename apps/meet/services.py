@@ -23,6 +23,7 @@ from apps.accounts.permissions import (
     require_college_admin,
     require_event_permission,
 )
+from apps.meet import player_import
 from apps.meet.models import Department, Event, Player, RosterEntry, RosterOverride, Team
 from apps.meet.rules import check_roster_entry, check_team, event_is_completed
 
@@ -244,6 +245,36 @@ def create_player(*, actor, data: dict) -> Player:
     """A new player starts unconfirmed: a College Admin confirms eligibility (BR-25)."""
     require_admin(actor)
     return _apply_player_fields(Player(), data)
+
+
+@transaction.atomic
+def import_players(*, actor, text: str) -> int:
+    """
+    FR-50 (P5-33): add every new player in a pasted sheet, or none. The rows are
+    sorted again here, inside the transaction, so a player another admin added
+    since the preview is caught. Rows already added are skipped, so pasting the
+    same sheet twice (or tapping twice) adds nothing more. New players start
+    unconfirmed (BR-25). Returns how many were added.
+    """
+    require_college_admin(actor)
+    sheet = player_import.preview(text)
+    if sheet.too_many:
+        raise ValidationError(f"Paste at most {player_import.MAX_ROWS} rows at a time.")
+    if sheet.count(player_import.PROBLEM):
+        raise ValidationError("Some rows have problems. Fix them and check again.")
+    players = []
+    for row in sheet.new_rows:
+        player = Player(**row.data)
+        player.full_clean(validate_unique=False)  # the preview checked roll numbers in one query
+        players.append(player)
+    try:
+        with transaction.atomic():  # savepoint: see add_player
+            Player.objects.bulk_create(players)
+    except IntegrityError as exc:  # another admin added one of them since the check
+        raise ValidationError(
+            "Another admin just added one of these players. Check again to see which."
+        ) from exc
+    return len(players)
 
 
 @transaction.atomic

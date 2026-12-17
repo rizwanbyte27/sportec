@@ -32,6 +32,23 @@ class PlayerForm(forms.ModelForm):
         return self.cleaned_data["roll_number"].strip().upper()
 
 
+class PlayerImportForm(forms.Form):
+    """FR-50: rows copied from a spreadsheet (P5-33)."""
+
+    rows = forms.CharField(
+        label="Rows from your spreadsheet",
+        max_length=100_000,
+        strip=False,
+        widget=forms.Textarea(
+            attrs={"rows": 10, "spellcheck": "false", "autocomplete": "off", "class": "font-mono"}
+        ),
+        help_text=(
+            "Columns in this order: <b>Name, Roll number, Department, Gender, Year</b>. "
+            "Gender M or F; Year FE, SE, TE or BE. A header row is fine."
+        ),
+    )
+
+
 class PlayerSearchForm(forms.Form):
     q = forms.CharField(
         required=False,
