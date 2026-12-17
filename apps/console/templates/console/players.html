@@ -28,8 +28,8 @@
     <tbody>
     {% for player in page %}
       <tr id="player-{{ player.pk }}" class="scroll-mt-24 border-t border-outline target:bg-surface-2">
-        <th scope="row" class="cell font-medium">{{ player.full_name }}<span class="mt-0.5 block text-xs font-normal text-muted sm:hidden">{{ player.department.short_code }} · <span class="num">{{ player.roll_number }}</span></span></th>
-        <td class="num hidden sm:table-cell cell whitespace-nowrap">{{ player.roll_number }}</td>
+        <th scope="row" class="cell font-medium">{{ player.full_name }}<span class="mt-0.5 block text-xs font-normal text-muted sm:hidden">{{ player.department.short_code }} · <span class="num slashed-zero">{{ player.roll_number }}</span></span></th>
+        <td class="num slashed-zero hidden sm:table-cell cell whitespace-nowrap">{{ player.roll_number }}</td>
         <td class="hidden sm:table-cell cell"><span class="dept">{{ player.department.short_code }}</span></td>
         <td class="hidden sm:table-cell cell">{{ player.get_gender_display }}</td>
         <td class="hidden sm:table-cell cell">{{ player.year }}</td>
