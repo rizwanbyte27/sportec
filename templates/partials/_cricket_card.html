@@ -6,7 +6,7 @@
     <thead class="bg-surface-2"><tr><th scope="col" class="eyebrow cell">Batter</th><th scope="col" class="eyebrow cell num">Runs</th></tr></thead>
     <tbody>
     {% for line in card.batting %}
-      <tr class="border-t border-outline"><th scope="row" class="cell font-normal">{{ line.entry.player.full_name }}{% if not line.out %} <span class="text-xs text-muted">not out</span>{% endif %}</th><td class="cell num">{{ line.runs }}</td></tr>
+      <tr class="border-t border-outline"><th scope="row" class="cell font-normal">{{ line.entry.player.full_name }}{% if card.now and line is card.now.striker %} <span class="text-xs font-semibold">* batting</span>{% elif card.now and line is card.now.non_striker %} <span class="text-xs font-semibold">batting</span>{% elif not line.out %} <span class="text-xs text-muted">not out</span>{% endif %}</th><td class="cell num">{{ line.runs }}</td></tr>
     {% endfor %}
     </tbody>
   </table>
@@ -15,7 +15,7 @@
     <thead class="bg-surface-2"><tr><th scope="col" class="eyebrow cell">Bowler</th><th scope="col" class="eyebrow cell num"><abbr title="Overs completed">O</abbr></th><th scope="col" class="eyebrow cell num"><abbr title="Runs conceded">R</abbr></th><th scope="col" class="eyebrow cell num"><abbr title="Wickets">W</abbr></th></tr></thead>
     <tbody>
     {% for line in card.bowling %}
-      <tr class="border-t border-outline"><th scope="row" class="cell font-normal">{{ line.entry.player.full_name }}</th><td class="cell num">{{ line.overs }}</td><td class="cell num">{{ line.runs }}</td><td class="cell num">{{ line.wickets }}</td></tr>
+      <tr class="border-t border-outline"><th scope="row" class="cell font-normal">{{ line.entry.player.full_name }}{% if card.now and line is card.now.bowler %} <span class="text-xs font-semibold">bowling</span>{% endif %}</th><td class="cell num">{{ line.overs }}</td><td class="cell num">{{ line.runs }}</td><td class="cell num">{{ line.wickets }}</td></tr>
     {% endfor %}
     </tbody>
   </table>

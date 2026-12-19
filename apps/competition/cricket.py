@@ -501,14 +501,54 @@ def _touch(match: Match, actor) -> None:
 
 
 def cards(match: Match) -> list[dict]:
-    """Each innings' state and scorecard, for the match pages (P5-21b)."""
+    """
+    Each innings' state and scorecard, for the match pages (P5-21b), and who is
+    at the crease and bowling while it is being played (`now`).
+    """
     out = []
     for innings in match.innings.select_related(
         "batting_team__department", "batting_team__event", "match__event"
     ):
         batting, bowling = scorecard(innings)
-        out.append({"state": state(innings), "batting": batting, "bowling": bowling})
+        card = {"state": state(innings), "batting": batting, "bowling": bowling}
+        card["now"] = now(card)
+        out.append(card)
     return out
+
+
+@dataclass
+class Now:
+    """The innings being played, for the public pages: who faces, who bowls."""
+
+    striker: BatterLine | None
+    non_striker: BatterLine | None
+    bowler: BowlerLine | None  # None between overs, before the next bowler is picked
+    overs_text: str
+    balls: int  # legal balls bowled in the current over
+
+
+def now(card: dict) -> Now | None:
+    """From one innings' card; None unless the match is live and this innings goes on."""
+    st = card["state"]
+    if st.is_over or st.innings.match.status != Match.Status.LIVE:
+        return None
+    batting = {line.entry.pk: line for line in card["batting"]}
+    bowling = {line.entry.pk: line for line in card["bowling"]}
+
+    def at_crease(entry):
+        return batting.get(entry.pk) if entry is not None else None
+
+    bowler = bowling.get(st.current_over.bowler_id) if st.current_over is not None else None
+    return Now(at_crease(st.striker), at_crease(st.non_striker), bowler, st.overs_text, st.balls)
+
+
+def live_now(match: Match) -> Now | None:
+    """The Live page's line for one live cricket match: its newest innings only."""
+    st = current(match)
+    if st is None:
+        return None
+    batting, bowling = scorecard(st.innings)
+    return now({"state": st, "batting": batting, "bowling": bowling})
 
 
 @dataclass
