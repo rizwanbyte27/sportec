@@ -1,0 +1,11 @@
+{# P5-35 (FR-52): success and info messages as small toasts that pop in with a burst and leave by themselves. #}
+{# Errors and warnings stay in the page (_layout.html): a problem must not vanish before it is read. #}
+<div class="toast-stack" aria-live="polite">
+  {% for message in messages %}{% if message.level_tag != "error" and message.level_tag != "warning" %}
+  <div class="toast" role="status" data-toast>
+    <span class="toast-mark{% if message.level_tag == 'info' %} toast-mark-info{% endif %}" aria-hidden="true">{% if message.level_tag == "info" %}i{% else %}&#10003;{% endif %}{% for angle in "01234567" %}<i style="--a:{% widthratio angle 1 45 %}deg"></i>{% endfor %}</span>
+    <p class="toast-text">{{ message }}</p>
+    <button type="button" class="toast-close" aria-label="Close message" data-toast-close>&#10005;</button>
+  </div>
+  {% endif %}{% endfor %}
+</div>

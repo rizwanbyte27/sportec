@@ -34,7 +34,7 @@
               <a href="{% url 'console:match_score' match.pk %}" class="{% if match.status == 'LIVE' %}btn-primary{% else %}btn-ghost{% endif %} min-h-9 px-3 text-sm">{% if match.status == "SCHEDULED" %}Start{% elif match.status == "LIVE" %}Score{% else %}Result{% endif %}<span class="sr-only"> {{ match.home_team.label }} v {{ match.away_team.label }}</span></a>
             {% if match.status == "SCHEDULED" %}
               <a href="{% url 'console:match_edit' match.pk %}" class="btn-ghost min-h-9 px-3 text-sm">Edit<span class="sr-only"> {{ match.home_team.label }} v {{ match.away_team.label }}</span></a>
-              <form method="post" action="{% url 'console:match_delete' match.pk %}" onsubmit="return confirm('Delete {{ match.home_team.label|escapejs }} v {{ match.away_team.label|escapejs }}?');">
+              <form method="post" action="{% url 'console:match_delete' match.pk %}" data-hold-confirm="Delete {{ match.home_team.label }} v {{ match.away_team.label }}?">
                 {% csrf_token %}
                 <button type="submit" class="btn-ghost min-h-9 px-3 text-sm text-error">Delete<span class="sr-only"> {{ match.home_team.label }} v {{ match.away_team.label }}</span></button>
               </form>

@@ -25,7 +25,7 @@
             <div class="flex flex-wrap justify-end gap-2">
               <a href="{% url 'console:department_edit' department.pk %}" class="btn-ghost min-h-9 px-3 text-sm">Edit</a>
               {% if not department.teams_count and not department.players_count %}
-              <form method="post" action="{% url 'console:department_delete' department.pk %}" onsubmit="return confirm('Delete {{ department.short_code|escapejs }}? This can\'t be undone.');">
+              <form method="post" action="{% url 'console:department_delete' department.pk %}" data-hold-confirm="Delete {{ department.short_code }}? This can't be undone.">
                 {% csrf_token %}
                 <button type="submit" class="btn-ghost min-h-9 px-3 text-sm text-error">Delete</button>
               </form>

@@ -1,4 +1,6 @@
 {% extends "console/_layout.html" %}
+{% load static %}
+{% block head %}{{ block.super }}{% if user.is_college_admin %}<script src="{% static 'js/swipe-rows.js' %}" defer></script>{% endif %}{% endblock %}
 {% block title %}Players{% endblock %}
 {% block page %}
 <div class="flex flex-wrap items-end justify-between gap-4">
@@ -18,6 +20,7 @@
   <button type="submit" class="btn-ghost">Search</button>
 </form>
 
+{% if user.is_college_admin %}<p class="swipe-tip mt-6 text-sm text-muted">Tip: swipe a player right to confirm eligibility, left to edit.</p>{% endif %}
 <section class="card mt-6 overflow-x-auto">
   <table class="w-full text-left text-sm">
     <thead class="bg-surface-2"><tr>
@@ -31,7 +34,7 @@
     </tr></thead>
     <tbody>
     {% for player in page %}
-      <tr id="player-{{ player.pk }}" class="scroll-mt-24 border-t border-outline target:bg-surface-2">
+      <tr id="player-{{ player.pk }}" class="scroll-mt-24 border-t border-outline target:bg-surface-2"{% if user.is_college_admin %} data-swipe-edit="{% url 'console:player_edit' player.pk %}"{% if not player.eligibility_confirmed %} data-swipe-confirm="confirm-{{ player.pk }}"{% endif %}{% endif %}>
         <th scope="row" class="cell font-medium">{{ player.full_name }}<span class="mt-0.5 block text-xs font-normal text-muted sm:hidden">{{ player.department.short_code }} · <span class="num slashed-zero">{{ player.roll_number }}</span></span></th>
         <td class="num slashed-zero hidden sm:table-cell cell whitespace-nowrap">{{ player.roll_number }}</td>
         <td class="hidden sm:table-cell cell"><span class="dept">{{ player.department.short_code }}</span></td>
@@ -46,7 +49,7 @@
         <td class="cell">
           <div class="flex flex-wrap justify-end gap-2">
             {% if not player.eligibility_confirmed %}
-            <form method="post" action="{% url 'console:player_confirm' player.pk %}">
+            <form method="post" action="{% url 'console:player_confirm' player.pk %}" id="confirm-{{ player.pk }}">
               {% csrf_token %}<input type="hidden" name="back" value="{{ request.GET.urlencode }}">{# back to this same list #}
               <button type="submit" class="btn-ghost min-h-9 px-3 text-sm" aria-label="Confirm eligibility for {{ player.full_name }}">Confirm<span class="hidden sm:inline"> eligibility</span></button>
             </form>

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 {# Centered card used by the login and password pages. #}
-{% block head %}<script src="{% static 'js/show-password.js' %}" defer></script>{% endblock %}
+{% block head %}<script src="{% static 'js/show-password.js' %}" defer></script><script src="{% static 'js/password-rules.js' %}" defer></script>{% endblock %}
 {% block content %}
 <section class="container-page grid place-items-center py-12 sm:py-20">
   <div class="card w-full max-w-md p-6 sm:p-8">
