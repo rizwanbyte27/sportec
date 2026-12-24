@@ -6,22 +6,38 @@
   <b class="text-text">{{ rows|length }}</b> card{{ rows|length|pluralize }}:
   {{ counts.confirmed }} new and confirmed · {{ counts.waiting }} new, card needs checking ·
   {{ counts.confirm }} existing to confirm · {{ counts.already }} nothing to do ·
+  {% if counts.ask %}<b class="text-text">{{ counts.ask }}</b> to fill in ·{% endif %}
   <b class="{% if counts.problem %}text-error{% else %}text-text{% endif %}">{{ counts.problem }}</b> with a problem
 </p>
 <ol class="card mt-3 divide-y divide-outline">
   {% for row in rows %}
-  <li class="flex items-start gap-3 p-4{% if row.status == 'problem' %} bg-error-cont/40{% endif %}">
+  <li data-card="{{ forloop.counter0 }}" data-status="{{ row.status }}" class="flex items-start gap-3 p-4{% if row.status == 'problem' %} bg-error-cont/40{% endif %}">
     <span class="num w-6 shrink-0 text-muted">{{ row.number }}</span>
     <div class="min-w-0 flex-1">
       {% if row.card.data %}
+      {% if row.player or row.status == "problem" %}
       <p class="font-medium">{{ row.player.full_name|default:row.card.data.full_name }}</p>
-      <p class="text-xs text-muted"><span class="num slashed-zero">{{ row.card.data.roll_number }}</span> · {{ row.card.data.department.short_code }} · {{ row.card.data.year }}</p>
+      {% else %}
+      <label class="sr-only" for="scan-name-{{ forloop.counter0 }}">Name on card {{ row.number }}</label>
+      <input type="text" id="scan-name-{{ forloop.counter0 }}" data-fill="name" value="{{ row.card.data.full_name }}" maxlength="120" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Type the name on the card">
+      {% if row.card.ask_name %}<p class="mt-1 text-sm text-muted">The name couldn't be read. Type it from the card.</p>
+      {% elif row.card.check_name %}<p class="mt-1 text-sm text-muted">Check this name against the card.</p>{% endif %}
+      {% endif %}
+      <p class="mt-1 text-xs text-muted"><span class="num slashed-zero">{{ row.card.data.roll_number }}</span>{% if row.card.data.department %} · {{ row.card.data.department.short_code }}{% endif %} · {{ row.card.data.year }}</p>
+      {% if row.card.first_year and not row.player and row.status != "problem" %}
+      <label class="mt-2 block text-sm font-medium" for="scan-dept-{{ forloop.counter0 }}">First-year card: pick the department</label>
+      <select id="scan-dept-{{ forloop.counter0 }}" data-fill="department" class="mt-1">
+        <option value="">Ask the student</option>
+        {% for department in departments %}<option value="{{ department.short_code }}"{% if department == row.card.data.department %} selected{% endif %}>{{ department.short_code }} · {{ department.name }}</option>{% endfor %}
+      </select>
+      {% endif %}
       {% else %}
       <p class="font-medium">Card {{ row.number }}</p>
       {% endif %}
       <p class="mt-1">
         {% if row.status == "new" and row.card.confirm %}<span class="badge bg-success-cont text-on-success-cont">New · confirmed</span>
         {% elif row.status == "new" %}<span class="badge bg-warning-cont text-on-warning-cont">New · needs checking</span>
+        {% elif row.status == "ask" %}<span class="badge bg-warning-cont text-on-warning-cont">Fill in to save</span>
         {% elif row.status == "confirm" %}<span class="badge bg-success-cont text-on-success-cont">Already added · will be confirmed</span>
         {% elif row.status == "already" %}<span class="badge bg-surface-2 text-muted">Already added</span>
         {% else %}<span class="badge bg-error-cont text-on-error-cont">Problem</span>{% endif %}
@@ -35,6 +51,7 @@
 </ol>
 <div class="mt-4 flex flex-wrap items-center gap-3">
   <button type="submit" class="btn-primary disabled:cursor-not-allowed disabled:opacity-50" {% if not can_add %}disabled{% endif %}>Save {{ to_save }} player{{ to_save|pluralize }}</button>
-  {% if counts.problem %}<p class="text-sm text-muted">Remove or rescan the cards with a problem first.</p>{% endif %}
+  {% if counts.problem %}<p class="text-sm text-muted">Remove or rescan the cards with a problem first.</p>
+  {% elif counts.ask %}<p class="text-sm text-muted">Fill in the missing name or department first.</p>{% endif %}
 </div>
 {% endif %}

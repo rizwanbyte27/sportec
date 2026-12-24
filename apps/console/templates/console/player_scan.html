@@ -4,10 +4,11 @@
 {% block page %}
 <nav aria-label="Breadcrumb" class="text-sm text-muted"><a href="{% url 'console:players' %}">Players</a> › Scan ID cards</nav>
 <h1 class="mt-1 text-3xl font-extrabold sm:text-4xl">Scan ID cards</h1>
-<p class="mt-1 max-w-2xl text-muted">Hold each Terna ID card inside the frame, one after another. A card of this year whose barcode matches is confirmed at once; any other card waits for a College Admin. The photo stays on this phone: only the text read from it is sent.</p>
+<p class="mt-1 max-w-2xl text-muted">Hold each Terna ID card inside the frame, one after another. A card of this year whose barcode matches is confirmed at once; any other card waits for a College Admin. First-year cards say GEN, so you pick their department. The photo stays on this phone: only the text read from it is sent.</p>
 
 <form method="post" id="scan-form" class="mt-6 grid max-w-3xl gap-6" novalidate
       data-check-url="{% url 'console:player_scan_check' %}"
+      data-class-codes="{{ class_codes }}"
       data-tesseract="{% static 'vendor/tesseract/tesseract.min.js' %}"
       data-tesseract-worker="{% static 'vendor/tesseract/worker.min.js' %}"
       data-tesseract-core="{% static 'vendor/tesseract/tesseract-core-simd-lstm.wasm.js' %}"

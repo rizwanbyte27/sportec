@@ -140,6 +140,8 @@ There is no sign-up and no public password reset in the MVP; a College Admin res
 |---|---|---|---|---|
 | GET | `/console/players/?q=&department=` | Admin | Search/list | — |
 | GET, POST | `/console/players/new/` | Admin | Create player | FR-23 |
+| GET, POST | `/console/players/scan/` | Admin | Scan ID cards: `gender`, `cards` (JSON list of `text`, `barcode`, and `name` or `department` when filled in by hand); saves all or none | FR-51, BR-56, BR-57 |
+| POST | `/console/players/scan/check/` | Admin | The checked list for the cards so far (HTML fragment); saves nothing | FR-51 |
 | GET, POST | `/console/players/<id>/edit/` | College | Edit core details | FR-24 |
 | POST | `/console/players/<id>/delete/` | College | Delete (blocked if on a roster) | FR-24 |
 | POST | `/console/players/<id>/confirm/` | College | Confirm eligibility (active ERP, not year-drop) | BR-25 |

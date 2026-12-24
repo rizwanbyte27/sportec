@@ -51,6 +51,10 @@ class PlayerImportForm(forms.Form):
     )
 
 
+def _short_text(value, longest: int) -> bool:
+    return isinstance(value, str) and len(value) <= longest
+
+
 class PlayerScanForm(forms.Form):
     """FR-51 (P5-34): the cards a phone has read so far, as text (never a photo)."""
 
@@ -59,7 +63,7 @@ class PlayerScanForm(forms.Form):
         widget=forms.RadioSelect(attrs={"class": "sr-only"}),
         label="These cards are for",
     )
-    cards = forms.CharField(widget=forms.HiddenInput, max_length=60_000)
+    cards = forms.CharField(widget=forms.HiddenInput, max_length=150_000)
 
     def clean_cards(self) -> list[dict]:
         try:
@@ -72,8 +76,10 @@ class PlayerScanForm(forms.Form):
             isinstance(card, dict)
             and isinstance(card.get("text"), str)
             and isinstance(card.get("barcode"), str)
-            and len(card["text"]) <= 1000
+            and len(card["text"]) <= 2000  # several reads of the four lines
             and len(card["barcode"]) <= 40
+            and _short_text(card.get("name", ""), 120)
+            and _short_text(card.get("department", ""), 10)
             for card in cards
         ):
             raise forms.ValidationError("The scanned cards couldn't be read. Start again.")
