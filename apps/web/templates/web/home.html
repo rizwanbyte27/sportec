@@ -100,7 +100,7 @@
       {% else %}
       <p class="px-5 pt-2 pb-5 text-muted">Fixtures appear here once they're drawn.</p>
       {% endif %}
-      <p class="border-t border-outline px-5 py-4"><a href="{% url 'web:fixtures' %}" class="font-semibold">All fixtures <span aria-hidden="true">→</span></a></p>
+      <p class="border-t border-outline px-5 py-4"><a href="{% url 'web:today' %}" class="me-5 font-semibold">Today's matches <span aria-hidden="true">→</span></a> <a href="{% url 'web:fixtures' %}" class="font-semibold">All fixtures <span aria-hidden="true">→</span></a></p>
     </section>
     <section class="card" aria-labelledby="recent-heading">
       <h2 id="recent-heading" class="px-5 pt-5 text-2xl font-extrabold">Recent results</h2>

@@ -324,3 +324,6 @@ tr.swipe-commit.swipe-right > :first-child::before, tr.swipe-commit.swipe-left >
   .sm-tag { animation: sm-hold 3200ms step-end both; }
 }
 @keyframes sm-hold { 0% { opacity: 1; } 100% { opacity: 0; } }
+
+/* P5-15: a match of the visitor's own department (static/js/my-department.js). */
+li[data-depts].is-mine { box-shadow: inset 4px 0 0 var(--c-accent); }

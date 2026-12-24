@@ -32,6 +32,7 @@ from datetime import datetime, timedelta
 from django.db.models import Max
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.cache import patch_cache_control
 from django.utils.dateparse import parse_datetime
@@ -41,7 +42,7 @@ from apps.competition.models import Match
 from apps.meet.models import Event
 from config.numbers import whole_number
 
-from . import pages
+from . import ics, pages
 
 EDGE_CACHE_SECONDS = 5
 PAGE_CACHE_SECONDS = 30  # pages; the live parts inside them poll on their own
@@ -155,6 +156,20 @@ def match_fragment(request, pk):
     return _shared_cache(render(request, "web/_match_section.html", context))
 
 
+def match_calendar(request, pk):
+    """FR-45: one fixture as a calendar file; 404 while it has no time."""
+    match = pages.public_match_or_404(pk)
+    if match.scheduled_at is None:
+        raise Http404("This match has no time yet.")
+    url = request.build_absolute_uri(reverse("web:match", args=[match.pk]))
+    response = HttpResponse(
+        ics.calendar_file(match, url), content_type="text/calendar; charset=utf-8"
+    )
+    # inline, not attachment: an iPhone then offers "Add to calendar" straight away.
+    response["Content-Disposition"] = f'inline; filename="sportec-match-{match.pk}.ics"'
+    return _shared_cache(response, PAGE_CACHE_SECONDS)
+
+
 def live(request):
     """FR-08: every match being played now, refreshing itself."""
     return _shared_cache(render(request, "web/live.html", _live_section(None)))
@@ -191,8 +206,15 @@ def team_detail(request, pk):
     return _shared_cache(render(request, "web/team.html", context), PAGE_CACHE_SECONDS)
 
 
+def today(request):
+    """FR-44: the day's matches in Indian time, or the next match day's."""
+    return _shared_cache(
+        render(request, "web/today.html", pages.today_context()), PAGE_CACHE_SECONDS
+    )
+
+
 def fixtures(request):
-    """FR-06: every fixture and result, filtered by sport, gender and status, 50 a page."""
+    """FR-06: every fixture and result, filtered by sport, gender, status and department."""
     context = pages.fixtures_context(request.GET)
     return _shared_cache(render(request, "web/fixtures.html", context), PAGE_CACHE_SECONDS)
 

@@ -95,7 +95,9 @@ def test_main_menu_scrolls_without_drawing_a_scrollbar(client):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("path", ["/", "/live/", "/fixtures/", "/championship/", "/awards/"])
+@pytest.mark.parametrize(
+    "path", ["/", "/live/", "/today/", "/fixtures/", "/championship/", "/awards/"]
+)
 def test_only_the_current_menu_link_carries_the_sliding_pill(client, path):
     """The pill's transition name must be on one element only, or the browser skips the slide."""
     html = client.get(path).content.decode()
@@ -108,7 +110,9 @@ def test_only_the_current_menu_link_carries_the_sliding_pill(client, path):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("path", ["/", "/live/", "/fixtures/", "/championship/", "/awards/"])
+@pytest.mark.parametrize(
+    "path", ["/", "/live/", "/today/", "/fixtures/", "/championship/", "/awards/"]
+)
 def test_no_template_comment_leaks_onto_the_page(client, path):
     """Django's {# #} comments are one line only; one split over two lines showed its text."""
     html = client.get(path).content.decode()

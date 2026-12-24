@@ -1,0 +1,11 @@
+{# P5-15 (FR-43): pick your department once. Hidden until static/js/my-department.js runs, because it does nothing without it. Needs: departments. #}
+<div data-my-department hidden class="flex flex-wrap items-end gap-3">
+  <label class="grid w-full gap-1.5 sm:w-80"><span class="text-sm font-semibold">My department</span>
+    <select id="my-department" autocomplete="off">
+      <option value="">Not chosen</option>
+      {% for department in departments %}<option value="{{ department.short_code }}">{{ department.short_code }} · {{ department.name }}</option>{% endfor %}
+    </select>
+  </label>
+  <a href="{% url 'web:fixtures' %}" data-only="{% url 'web:fixtures' %}" class="btn-ghost" hidden>Show only</a>
+  <button type="button" data-forget class="btn-ghost" hidden>Forget</button>
+</div>

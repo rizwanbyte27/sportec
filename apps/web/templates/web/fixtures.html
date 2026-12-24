@@ -6,7 +6,7 @@
 <div class="container-page grid gap-6 py-8 sm:py-12">
   <h1 class="text-4xl font-extrabold sm:text-5xl">Fixtures and results</h1>
 
-  <form method="get" action="{% url 'web:fixtures' %}" class="card grid gap-4 p-5 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end" aria-label="Filter fixtures">
+  <form method="get" action="{% url 'web:fixtures' %}" class="card grid gap-4 p-5 sm:grid-cols-2 sm:items-end lg:grid-cols-[1fr_1fr_1fr_1fr_auto]" aria-label="Filter fixtures">
     <label class="grid gap-1.5"><span class="text-sm font-semibold">Sport</span>
       <select name="sport">
         <option value="">All sports</option>
@@ -28,6 +28,12 @@
         <option value="finished"{% if chosen.status == "finished" %} selected{% endif %}>Finished (newest first)</option>
       </select>
     </label>
+    <label class="grid gap-1.5"><span class="text-sm font-semibold">Department</span>
+      <select name="dept">
+        <option value="">All departments</option>
+        {% for department in departments %}<option value="{{ department.short_code }}"{% if chosen.dept == department.short_code %} selected{% endif %}>{{ department.short_code }}</option>{% endfor %}
+      </select>
+    </label>
     <div class="flex gap-2">
       <button type="submit" class="btn-primary">Apply</button>
       {% if filtered %}<a href="{% url 'web:fixtures' %}" class="btn-ghost">Clear</a>{% endif %}
@@ -35,6 +41,7 @@
   </form>
 
   {% if page.object_list %}
+  {% include "web/_my_department.html" %}
   <p class="text-sm text-muted" role="status">{{ page.paginator.count }} match{{ page.paginator.count|pluralize:"es" }}{% if page.paginator.num_pages > 1 %} · page {{ page.number }} of {{ page.paginator.num_pages }}{% endif %}</p>
   {% for day, matches in days %}
   <section class="card" aria-labelledby="day-{{ forloop.counter }}">

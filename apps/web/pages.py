@@ -8,7 +8,7 @@ medal tables.
 """
 
 from collections import defaultdict
-from datetime import datetime, time
+from datetime import date, datetime, time, timedelta
 from itertools import groupby
 
 from django.core.paginator import Paginator
@@ -81,9 +81,13 @@ def event_statuses(event_ids, finished_ids: set[int]) -> dict[int, str]:
 # ── Home (FR-01, FR-08, FR-40) ────────────────────────────────────────────
 
 
+def _midnight(day: date) -> datetime:
+    """The start of `day` in the site's time zone (Asia/Kolkata), as an aware datetime."""
+    return timezone.make_aware(datetime.combine(day, time.min))
+
+
 def _start_of_today() -> datetime:
-    """Midnight today in the site's time zone (Asia/Kolkata), as an aware datetime."""
-    return timezone.make_aware(datetime.combine(timezone.localdate(), time.min))
+    return _midnight(timezone.localdate())
 
 
 def _leaders(rows):
@@ -366,15 +370,51 @@ def _day(match: Match):
     return timezone.localdate(match.scheduled_at) if match.scheduled_at else None
 
 
+def _matches_on(day: date) -> Q:
+    return Q(scheduled_at__gte=_midnight(day), scheduled_at__lt=_midnight(day + timedelta(days=1)))
+
+
+def today_context() -> dict:
+    """
+    Today's matches in time order (FR-44), plus any being played now whatever their
+    planned time: a late or untimed match must not be missing while it is live. With
+    none, the next day that still has a match to play.
+    """
+    today = day = timezone.localdate()
+    public = (
+        Match.objects.filter(event__is_active=True)
+        .select_related(*MATCH_RELATED)
+        .order_by(F("scheduled_at").asc(nulls_first=True), "pk")
+    )
+    matches = list(public.filter(_matches_on(today) | Q(status=Status.LIVE)))
+    if not matches:
+        upcoming = public.filter(
+            status=Status.SCHEDULED, scheduled_at__gte=_midnight(today + timedelta(days=1))
+        ).first()
+        if upcoming:
+            day = _day(upcoming)
+            matches = list(public.filter(_matches_on(day)))
+    return {
+        "today": today,
+        "day": day,
+        "is_today": day == today,
+        "matches": matches,
+        "departments": list(Department.objects.order_by("short_code")),
+    }
+
+
 def fixtures_context(params) -> dict:
     """
-    Every match of an active event, filtered by sport, gender and status (FR-06,
-    reduced in PRD §10). The filters live in the URL, so a filtered list can be
+    Every match of an active event, filtered by sport, gender, status and department
+    (FR-06, FR-43). The filters live in the URL, so a filtered list can be
     shared and is still the same page for everyone (edge-cacheable). A value we
     don't recognise is ignored rather than an error: a stale bookmark still works.
     """
     sports = list(Sport.objects.filter(events__is_active=True).distinct())
+    departments = list(Department.objects.order_by("short_code"))
+    dept = params.get("dept", "").upper()
     chosen = {
+        "dept": dept if dept in {d.short_code for d in departments} else "",
         "sport": params.get("sport", "") if params.get("sport") in {s.code for s in sports} else "",
         "gender": params.get("gender", "") if params.get("gender") in GENDERS else "",
         "status": params.get("status", "") if params.get("status") in STATUSES else "",
@@ -387,6 +427,11 @@ def fixtures_context(params) -> dict:
         matches = matches.filter(event__gender=GENDERS[chosen["gender"]])
     if chosen["status"]:
         matches = matches.filter(status=STATUSES[chosen["status"]])
+    if chosen["dept"]:
+        matches = matches.filter(
+            Q(home_team__department__short_code=chosen["dept"])
+            | Q(away_team__department__short_code=chosen["dept"])
+        )
     if chosen["status"] == "finished":  # results: newest first
         matches = matches.order_by(F("scheduled_at").desc(nulls_last=True), "-pk")
     else:  # the schedule: by time, untimed fixtures last
@@ -396,6 +441,7 @@ def fixtures_context(params) -> dict:
     page = Paginator(matches, FIXTURES_PER_PAGE).get_page(params.get("page"))
     return {
         "sports": sports,
+        "departments": departments,
         "chosen": chosen,
         "filtered": any(chosen.values()),
         "page": page,

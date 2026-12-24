@@ -94,10 +94,12 @@ def test_filters_alone_and_combined(client, meet_day, query, expected):
 
 
 def test_an_unknown_filter_value_is_ignored_not_an_error(client, meet_day):
-    response = client.get(FIXTURES, {"sport": "hockey", "gender": "boys", "status": "soon"})
+    response = client.get(
+        FIXTURES, {"sport": "hockey", "gender": "boys", "status": "soon", "dept": "ARTS"}
+    )
 
     assert response.status_code == 200
-    assert response.context["chosen"] == {"sport": "", "gender": "", "status": ""}
+    assert response.context["chosen"] == {"sport": "", "gender": "", "status": "", "dept": ""}
     assert len(listed(response)) == 4
 
 

@@ -53,7 +53,7 @@
         return;
       }
       if (!fromPath) return;
-      var menu = ["/", "/live/", "/fixtures/", "/championship/", "/awards/"];
+      var menu = ["/", "/live/", "/today/", "/fixtures/", "/championship/", "/awards/"];
       var from = menu.indexOf(fromPath);
       var to = menu.indexOf(location.pathname);
       var back = from >= 0 && to >= 0 ? to < from : !!act && act.navigationType === "traverse";
