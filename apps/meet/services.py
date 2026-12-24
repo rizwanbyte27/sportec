@@ -293,6 +293,8 @@ def add_scanned_players(*, actor, cards: list[dict], gender: str) -> dict[str, i
     rows = id_card.check_batch(cards, gender)
     if any(row.status == id_card.PROBLEM for row in rows):
         raise ValidationError("Some cards have problems. Remove or rescan them.")
+    if any(row.status == id_card.ASK for row in rows):
+        raise ValidationError("Some cards still need a name or a department.")
     now = timezone.now()
     added, confirmed = [], 0
     for row in rows:

@@ -238,7 +238,14 @@ def player_scan(request):
         if result is not None:
             messages.success(request, _scan_message(result))
             return redirect("console:players")
-    return render(request, "console/player_scan.html", {"form": form})
+    context = {"form": form, "class_codes": _class_codes()}
+    return render(request, "console/player_scan.html", context)
+
+
+def _class_codes() -> str:
+    """What a card's Class line can end in, so the phone knows when it read it whole."""
+    codes = Department.objects.values_list("short_code", flat=True)
+    return ",".join([*codes, *id_card.GENERAL])
 
 
 @login_required
@@ -256,7 +263,7 @@ def player_scan_check(request):
 
 
 def _scan_list_context(rows: list) -> dict:
-    counts = {"confirmed": 0, "waiting": 0, "confirm": 0, "already": 0, "problem": 0}
+    counts = {"confirmed": 0, "waiting": 0, "confirm": 0, "already": 0, "ask": 0, "problem": 0}
     for row in rows:
         if row.status == id_card.NEW:
             counts["confirmed" if row.card.confirm else "waiting"] += 1
@@ -266,7 +273,8 @@ def _scan_list_context(rows: list) -> dict:
     return {
         "rows": rows,
         "counts": counts,
-        "can_add": bool(to_save) and not counts["problem"],
+        "can_add": bool(to_save) and not counts["problem"] and not counts["ask"],
+        "departments": Department.objects.all() if rows else [],
         "to_save": to_save,
     }
 

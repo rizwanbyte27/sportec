@@ -112,7 +112,6 @@ def test_a_department_written_with_symbols_is_found():
 @pytest.mark.parametrize(
     ("change", "problem"),
     [
-        (lambda t: t.replace("Name : ASHA PATIL\n", ""), "The name wasn't read."),
         (lambda t: t.replace("Class : TE-B(COMP)\n", ""), "The Class line"),
         (lambda t: t.replace("TE-B(COMP)", "TE-B(XYZ)"), "The department “XYZ” isn't one of"),
         (lambda t: t.replace("Year : 2026-2027\n", ""), "The Year line wasn't read."),
@@ -123,6 +122,85 @@ def test_a_card_missing_a_line_must_be_scanned_again(change, problem):
 
     assert card.data == {}
     assert any(problem in text for text in card.problems), card.problems
+
+
+@pytest.mark.parametrize("colon", [":", "+", "*", "!", "1", ".", "=", "©", ""])
+def test_a_colon_read_as_something_else_does_not_matter(colon):
+    """The real cause of most failed scans: "Year + 2026-2027" was refused."""
+    card = read(CARD.replace(" : ", f" {colon} "))
+
+    assert card.problems == [] and card.confirm
+    assert (card.data["full_name"], card.data["year"]) == ("Asha Patil", Year.TE)
+
+
+def test_class_and_year_are_found_when_their_labels_are_garbled():
+    card = read(CARD.replace("Class :", "- °").replace("Year :", "we ."))
+
+    assert card.confirm
+    assert card.data["department"] == department("COMP")
+
+
+def test_a_bracket_read_as_a_letter_still_gives_the_department():
+    card = read(CARD.replace("TE-B(COMP)", "TE-BICOMP)"))
+
+    assert card.data["department"] == department("COMP")
+
+
+def test_several_reads_of_a_card_vote():
+    bad = (
+        CARD.replace("ASHA PATIL", "ASNA PATI")
+        .replace("TU3F2425001", "TUN")
+        .replace("2026-2027", "2008-2027")
+    )
+
+    card = read("\n".join([bad, CARD, CARD]))
+
+    assert card.data["full_name"] == "Asha Patil"
+    assert card.confirm and not card.check_name
+
+
+def test_reads_that_disagree_about_the_name_ask_for_a_look():
+    card = read("\n".join([CARD, CARD.replace("ASHA PATIL", "ASNA PATIL")]))
+
+    assert card.check_name
+
+
+def test_years_that_do_not_follow_each_other_are_a_misread():
+    card = read(CARD.replace("2026-2027", "2008-2027"))
+
+    assert card.problems == ["The Year line wasn't read. Scan the card again."]
+
+
+# ── First-year cards and unread names (BR-57) ────────────
+
+FIRST_YEAR = CARD.replace("TE-B(COMP)", "FE-A(GEN)")
+
+
+def test_a_first_year_card_asks_for_the_department():
+    card = read(FIRST_YEAR)
+
+    assert card.problems == [] and card.ask_department
+    assert card.data["department"] is None and card.data["year"] == Year.FE
+
+
+def test_only_first_year_cards_may_say_gen():
+    card = read(CARD.replace("TE-B(COMP)", "SE-A(GEN)"))
+
+    assert card.problems == ["Only first-year cards say GEN, but this one says SE."]
+
+
+def test_an_unread_name_can_be_typed():
+    text = CARD.replace("Name : ASHA PATIL\n", "")
+    assert read(text).ask_name and read(text).problems == []
+
+    typed = id_card.read_card(
+        text,
+        "TU3F2425001",
+        departments={d.short_code: d for d in Department.objects.all()},
+        year=THIS_YEAR,
+        typed_name="  Asha  Patil ",
+    )
+    assert typed.data["full_name"] == "Asha Patil" and not typed.ask_name
 
 
 def test_a_missing_barcode_must_be_scanned_again():
@@ -175,6 +253,64 @@ def test_a_sport_admin_scans_a_batch_and_clean_cards_are_confirmed(sport_admin):
     assert (asha.full_name, asha.gender, asha.year) == ("Asha Patil", Gender.MEN, Year.TE)
     assert asha.eligibility_confirmed and asha.eligibility_confirmed_by == sport_admin
     assert asha.eligibility_note == "Confirmed by ID scan"
+
+
+def test_a_first_year_card_is_saved_only_with_a_department(sport_admin):
+    card = scanned(klass="FE-A(GEN)")
+    assert id_card.check_batch([card], Gender.MEN)[0].status == "ask"
+    with pytest.raises(ValidationError, match="need a name or a department"):
+        services.add_scanned_players(actor=sport_admin, cards=[card], gender=Gender.MEN)
+    with pytest.raises(ValidationError):  # a department that doesn't exist is no answer
+        services.add_scanned_players(
+            actor=sport_admin, cards=[{**card, "department": "XYZ"}], gender=Gender.MEN
+        )
+    assert not Player.objects.filter(roll_number="TU3F2425001").exists()
+
+    result = services.add_scanned_players(
+        actor=sport_admin, cards=[{**card, "department": "MECH"}], gender=Gender.MEN
+    )
+
+    assert result == {"added": 1, "confirmed": 1, "waiting": 0}
+    player = Player.objects.get(roll_number="TU3F2425001")
+    assert (player.department, player.year) == (department("MECH"), Year.FE)
+    assert player.eligibility_note == (
+        "Confirmed by ID scan. First-year card (GEN): department picked by hand."
+    )
+
+
+def test_a_first_year_already_added_keeps_their_department(sport_admin):
+    PlayerFactory(
+        roll_number="TU3F2425001",
+        department=department("IT"),
+        eligibility_confirmed=False,
+        eligibility_confirmed_at=None,
+    )
+    cards = [{**scanned(klass="FE-A(GEN)"), "department": "MECH"}]
+
+    assert id_card.check_batch(cards, Gender.MEN)[0].status == "confirm"
+    services.add_scanned_players(actor=sport_admin, cards=cards, gender=Gender.MEN)
+
+    player = Player.objects.get(roll_number="TU3F2425001")
+    assert player.department == department("IT") and player.eligibility_confirmed
+    assert player.eligibility_note == "Confirmed by ID scan"
+
+
+def test_a_picked_department_never_overrides_a_printed_one(sport_admin):
+    cards = [{**scanned(), "department": "MECH"}]
+
+    services.add_scanned_players(actor=sport_admin, cards=cards, gender=Gender.MEN)
+
+    assert Player.objects.get(roll_number="TU3F2425001").department == department("COMP")
+
+
+def test_the_longest_note_still_fits_its_column():
+    barcode = "TU3F2425001" + "9" * 9
+    card = read(
+        FIRST_YEAR.replace("TU3F2425001", "X" * 20).replace("2026-2027", "2024-2025"),
+        barcode=barcode,
+    )
+
+    assert not card.confirm and len(card.note) <= 160
 
 
 def test_an_old_or_mismatched_card_adds_the_player_unconfirmed_with_the_reason(college_admin):
@@ -308,6 +444,33 @@ def test_check_returns_the_list_and_saves_nothing(client, sport_admin):
     assert not Player.objects.filter(roll_number="TU3F2425001").exists()
 
 
+def test_a_first_year_row_shows_a_department_list_and_holds_save(client, sport_admin):
+    client.force_login(sport_admin)
+    url = "/console/players/scan/check/"
+    card = scanned(klass="FE-A(GEN)")
+
+    asked = post_cards(client, url, [card]).content.decode()
+    picked = post_cards(client, url, [{**card, "department": "MECH"}]).content.decode()
+
+    assert "First-year card: pick the department" in asked and 'value="MECH"' in asked
+    assert re.search(r'<button type="submit"[^>]*disabled>', asked)
+    assert '<option value="MECH" selected>' in picked
+    assert not re.search(r'<button type="submit"[^>]*disabled>', picked)
+
+
+def test_the_scan_page_tells_the_phone_every_class_code(client, sport_admin):
+    client.force_login(sport_admin)
+
+    html = client.get("/console/players/scan/").content.decode()
+
+    codes = re.search(r'data-class-codes="([^"]*)"', html)[1].split(",")
+    assert set(codes) == {
+        *Department.objects.values_list("short_code", flat=True),
+        "GEN",
+        "GENERAL",
+    }
+
+
 def test_a_problem_card_disables_save(client, sport_admin):
     client.force_login(sport_admin)
 
@@ -336,7 +499,13 @@ def test_saving_a_batch_redirects_with_what_happened(client, sport_admin):
 def test_tampered_cards_are_refused_not_crashed(client, sport_admin):
     client.force_login(sport_admin)
 
-    for cards in ("not json", json.dumps({"a": 1}), json.dumps([{"text": 5, "barcode": "X"}])):
+    for cards in (
+        "not json",
+        json.dumps({"a": 1}),
+        json.dumps([{"text": 5, "barcode": "X"}]),
+        json.dumps([{**scanned(), "name": 5}]),
+        json.dumps([{**scanned(), "department": "M" * 11}]),
+    ):
         response = client.post("/console/players/scan/", {"cards": cards, "gender": "M"})
         assert response.status_code == 200
         assert "The scanned cards couldn&#x27;t be read. Start again." in response.content.decode()
