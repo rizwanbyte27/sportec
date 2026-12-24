@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{# P5-15 (FR-44): every match of the day in Indian time, or the next match day when there is none. #}
+{% block title %}Today's matches{% endblock %}
+{% block description %}Every match of the day at the Terna Engineering College annual sports meet, in time order.{% endblock %}
+{% block content %}
+<div class="container-page grid gap-6 py-8 sm:py-12">
+  <div>
+    <h1 class="text-4xl font-extrabold sm:text-5xl">Today's matches</h1>
+    <p class="mt-1 text-muted">{{ today|date:"l j F" }}</p>
+  </div>
+  {% if matches %}
+  {% include "web/_my_department.html" %}
+  {% if not is_today %}<p class="card p-5 text-muted">No matches today. The next ones are on {{ day|date:"l j F" }}.</p>{% endif %}
+  <section class="card" aria-labelledby="day-heading">
+    <h2 id="day-heading" class="px-5 pt-5 text-xl font-bold">{% if is_today %}{{ matches|length }} match{{ matches|length|pluralize:"es" }}{% else %}{{ day|date:"l j F" }}{% endif %}</h2>
+    <ul class="mt-3">{% for match in matches %}{% include "partials/_match_row.html" %}{% endfor %}</ul>
+  </section>
+  {% else %}
+  <p class="card p-5 text-muted">No matches today, and none after it have a time yet.</p>
+  {% endif %}
+  <p><a href="{% url 'web:fixtures' %}" class="font-semibold">All fixtures <span aria-hidden="true">→</span></a></p>
+</div>
+{% endblock %}
