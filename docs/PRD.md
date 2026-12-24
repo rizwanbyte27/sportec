@@ -193,7 +193,7 @@ One branded portal for the whole meet: **every sport, both genders, groups → k
 | NFR-02 | Accessibility | WCAG 2.1 AA contrast in both themes; keyboard navigable. |
 | NFR-03 | Security | Passwords hashed; role checks on every write endpoint; no admin data on public endpoints. |
 | NFR-04 | Performance | Public pages load in under 2 s on a 4G phone (to be measured, not assumed). |
-| NFR-05 | Load | Sized for one college: ~hundreds of concurrent viewers on match days. Estimate: 300 viewers polling every 15 s ≈ 20 requests/s to the live endpoint — to be load-tested in Phase 8, not assumed. |
+| NFR-05 | Load | Sized for one college: ~hundreds of concurrent viewers on match days. Estimate: 300 viewers polling every 15 s ≈ 20 requests/s to the live endpoint — to be load-tested in Phase 8, not assumed. **Measured 2026-12-18** ([load-test.md](load-test.md)): 800 phones (18,810 requests) with no server errors, one failure, polls within 0.24 s for 99%, 94% from the edge cache; and again on the Preview site while three matches were scored live: one failure in 18,834, polls within 0.27 s for 99%. |
 | NFR-09 | Freshness | A live score change is visible to viewers within ~15 s. |
 | NFR-06 | Reliability | Daily database backup during the meet. |
 | NFR-07 | Auditability | Result changes record who changed them and when. |
