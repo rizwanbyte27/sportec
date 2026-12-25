@@ -3,114 +3,114 @@
 {% block title %}Home{% endblock %}
 
 {% block content %}
-<section class="bg-hero text-on-hero">
-  <div class="container-page grid gap-8 py-12 sm:py-16 lg:grid-cols-[1fr_24rem] lg:items-center">
-    <div class="grid gap-5">
-      <p class="eyebrow text-orange-300!">Terna Engineering College · Annual Sports Meet</p>
-      <h1 class="max-w-3xl text-4xl leading-[1.05] font-extrabold sm:text-6xl">{{ meet.name }}</h1>
-      <p class="max-w-xl text-lg opacity-85">Follow every match across {{ counts.sports }} sport{{ counts.sports|pluralize }}, men's and women's: live scores, group tables, knockouts and the race for Mr. &amp; Ms. Sportec.</p>
-      <div class="flex flex-wrap gap-3">
-        <a href="{% url 'web:live' %}" class="btn-accent">Watch live scores{% if live_count %} ({{ live_count }}){% endif %}</a>
-      </div>
+<div class="container-page grid gap-10 pt-8 pb-12 sm:gap-14 sm:pt-12">
+  {# P5-37: a short opening, so the first live score is on the first screen of a phone. #}
+  <div class="grid gap-4 lg:grid-cols-[1fr_auto] lg:items-end lg:gap-10">
+    <h1 class="home-title">{% for word in meet.name.split %}{% if forloop.last and not forloop.first %}<span class="text-primary">{{ word }}</span>{% else %}{{ word }} {% endif %}{% endfor %}</h1>
+    <div class="grid gap-3 lg:max-w-sm">
+      <p class="text-muted">Terna Engineering College's annual sports meet. {{ counts.departments }} departments, {{ counts.sports }} sport{{ counts.sports|pluralize }}, one championship.</p>
+      {% if meet.start_date or meet.venue %}
+      <dl class="flex flex-wrap gap-x-6 gap-y-1 text-sm">
+        {% if meet.start_date %}<div class="flex gap-2"><dt class="text-muted">Dates</dt><dd class="font-semibold">{{ meet.start_date|date:"j M" }}{% if meet.end_date and meet.end_date != meet.start_date %} – {{ meet.end_date|date:"j M Y" }}{% else %} {{ meet.start_date|date:"Y" }}{% endif %}</dd></div>{% endif %}
+        {% if meet.venue %}<div class="flex gap-2"><dt class="text-muted">Venue</dt><dd class="font-semibold">{{ meet.venue }}</dd></div>{% endif %}
+      </dl>
+      {% endif %}
     </div>
-    <dl class="grid grid-cols-2 gap-x-6 gap-y-5 rounded-[var(--radius-card)] bg-white/10 p-6">
-      {% if meet.start_date %}
-      <div class="col-span-2 sm:col-span-1"><dt class="eyebrow text-on-hero! opacity-75">Dates</dt><dd class="mt-1 font-semibold">{{ meet.start_date|date:"j M" }}{% if meet.end_date and meet.end_date != meet.start_date %} – {{ meet.end_date|date:"j M Y" }}{% else %} {{ meet.start_date|date:"Y" }}{% endif %}</dd></div>
-      {% endif %}
-      {% if meet.venue %}
-      <div class="col-span-2 sm:col-span-1"><dt class="eyebrow text-on-hero! opacity-75">Venue</dt><dd class="mt-1 font-semibold">{{ meet.venue }}</dd></div>
-      {% endif %}
-      <div><dt class="eyebrow text-on-hero! opacity-75">Sports</dt><dd class="num mt-1 text-3xl font-bold">{{ counts.sports }}</dd></div>
-      <div><dt class="eyebrow text-on-hero! opacity-75">Events</dt><dd class="num mt-1 text-3xl font-bold">{{ counts.events }}</dd></div>
-      <div><dt class="eyebrow text-on-hero! opacity-75">Departments</dt><dd class="num mt-1 text-3xl font-bold">{{ counts.departments }}</dd></div>
-      <div><dt class="eyebrow text-on-hero! opacity-75">Matches</dt><dd class="num mt-1 text-3xl font-bold">{{ counts.matches }}</dd></div>
-    </dl>
   </div>
-</section>
 
-<div class="container-page grid gap-12 py-10 sm:py-14">
   {# FR-08: live matches first. The section polls on its own (P5-12). #}
   <section aria-labelledby="live-heading">
-    <div class="flex flex-wrap items-baseline justify-between gap-2">
-      <h2 id="live-heading" class="text-3xl font-extrabold">Live now</h2>
-      <p class="text-sm text-muted">Scores refresh about every {{ poll_seconds }} seconds</p>
+    <div class="flex items-center justify-between gap-3">
+      <h2 id="live-heading">Live now</h2>
+      <a href="{% url 'web:live' %}" class="inline-flex min-h-11 items-center font-semibold no-underline hover:underline">All live matches</a>
     </div>
-    <div class="mt-4" aria-live="polite">{% include "web/_live_section.html" %}</div>
+    <div class="mt-2" aria-live="polite">{% include "web/_live_section.html" %}</div>
   </section>
 
-  <div class="grid items-start gap-6 lg:grid-cols-[1fr_24rem]">
-    <section class="card overflow-x-auto" aria-labelledby="champ-heading">
-      <h2 id="champ-heading" class="px-5 pt-5 text-2xl font-extrabold">General championship</h2>
-      {% if championship_started %}
-      <table class="mt-3 w-full text-left text-sm">
-        <thead class="bg-surface-2"><tr>
-          <th scope="col" class="eyebrow cell">#</th>
-          <th scope="col" class="eyebrow cell">Department</th>
-          <th scope="col" class="eyebrow cell num"><abbr title="Events won">Won</abbr></th>
-          <th scope="col" class="eyebrow cell num"><abbr title="Runner-up finishes">2nd</abbr></th>
-          <th scope="col" class="eyebrow cell num">Points</th>
-        </tr></thead>
-        <tbody>
-        {% for row in championship %}
-          <tr class="border-t border-outline">
-            <td class="cell num">{{ row.rank }}</td>
-            <th scope="row" class="cell font-medium"><span class="dept">{{ row.department.short_code }}</span> <span class="hidden sm:inline">{{ row.department.name }}</span></th>
-            <td class="cell num">{{ row.wins }}</td>
-            <td class="cell num">{{ row.runner_ups }}</td>
-            <td class="cell num font-bold">{{ row.points }}</td>
-          </tr>
-        {% endfor %}
-        </tbody>
-      </table>
-      {% else %}
-      <p class="px-5 pt-2 text-muted">No event has finished yet. Points arrive with each event's winner and runner-up.</p>
-      {% endif %}
-      <p class="px-5 pt-4 text-sm text-muted">Per event: winner {{ meet.outdoor_winner_points }}, runner-up {{ meet.outdoor_runner_up_points }} (indoor sports: {{ meet.indoor_winner_points }} and {{ meet.indoor_runner_up_points }}).</p>
-      <p class="px-5 pt-2 pb-4"><a href="{% url 'web:championship' %}" class="font-semibold">Full table <span aria-hidden="true">→</span></a></p>
+  <div class="grid items-start gap-10 lg:grid-cols-[1.25fr_1fr] lg:gap-7">
+    <section aria-labelledby="champ-heading">
+      <div class="flex items-center justify-between gap-3">
+        <h2 id="champ-heading">General championship</h2>
+        <a href="{% url 'web:championship' %}" class="inline-flex min-h-11 shrink-0 items-center font-semibold no-underline hover:underline">Full table</a>
+      </div>
+      <div class="card mt-2">
+        {% if championship_started %}
+        {# Bars compare each department with the leader; the number carries the fact. #}
+        <ol>
+          {% with leader=championship.0.points %}{% for row in championship %}
+          <li class="grid grid-cols-[1.75rem_1fr_auto] items-center gap-3 border-t border-outline px-4 py-3 first:border-t-0 sm:px-5">
+            <span class="score text-2xl {% if row.rank == 1 %}text-gold{% else %}text-muted{% endif %}"><span class="sr-only">Place </span>{{ row.rank }}</span>
+            <span class="min-w-0">
+              <span class="flex items-baseline gap-2"><span class="dept shrink-0">{{ row.department.short_code }}</span><span class="truncate text-sm text-muted">{{ row.department.name }}</span></span>
+              <span class="mt-1.5 block overflow-hidden rounded-full bg-surface-2" aria-hidden="true"><span class="points-bar {% if row.rank == 1 %}bg-gold{% endif %}" style="width: {% widthratio row.points leader 100 %}%"></span></span>
+            </span>
+            <span class="score min-w-10 text-right text-3xl {% if row.rank == 1 %}text-gold{% endif %}">{{ row.points }}<span class="sr-only"> points</span></span>
+          </li>
+          {% endfor %}{% endwith %}
+        </ol>
+        {% else %}
+        <p class="p-5 text-muted">No event has finished yet. Points arrive with each event's winner and runner-up.</p>
+        {% endif %}
+        <p class="border-t border-outline px-4 py-3 text-sm text-muted sm:px-5">Per event: winner {{ meet.outdoor_winner_points }}, runner-up {{ meet.outdoor_runner_up_points }} (indoor sports: {{ meet.indoor_winner_points }} and {{ meet.indoor_runner_up_points }}).</p>
+      </div>
     </section>
 
-    <div class="grid gap-6">
-      {% include "web/_sportec_card.html" with title="Mr. Sportec" leaders=mr_sportec who="men" %}
-      {% include "web/_sportec_card.html" with title="Ms. Sportec" leaders=ms_sportec who="women" %}
-      <p><a href="{% url 'web:awards' %}" class="font-semibold">All medals <span aria-hidden="true">→</span></a></p>
-    </div>
+    <section aria-labelledby="next-heading">
+      <div class="flex items-center justify-between gap-3">
+        <h2 id="next-heading">Up next</h2>
+        <span class="flex gap-5"><a href="{% url 'web:today' %}" class="inline-flex min-h-11 items-center font-semibold no-underline hover:underline">Today</a> <a href="{% url 'web:fixtures' %}" class="inline-flex min-h-11 items-center font-semibold no-underline hover:underline">All fixtures</a></span>
+      </div>
+      <div class="card mt-2 overflow-hidden">
+        {% if up_next %}
+        <ul>{% for match in up_next %}{% include "partials/_match_row.html" %}{% endfor %}</ul>
+        {% else %}
+        <p class="p-5 text-muted">Fixtures appear here once they're drawn.</p>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+
+  <div class="grid items-start gap-10 lg:grid-cols-[1.25fr_1fr] lg:gap-7">
+    <section aria-labelledby="recent-heading">
+      <div class="flex items-center justify-between gap-3">
+        <h2 id="recent-heading">Recent results</h2>
+        <a href="{% url 'web:fixtures' %}?status=finished" class="inline-flex min-h-11 items-center font-semibold no-underline hover:underline">All results</a>
+      </div>
+      <div class="card mt-2 overflow-hidden">
+        {% if recent %}
+        <ul>{% for match in recent %}{% include "partials/_match_row.html" %}{% endfor %}</ul>
+        {% else %}
+        <p class="p-5 text-muted">No results yet.</p>
+        {% endif %}
+      </div>
+    </section>
+
+    <section aria-labelledby="awards-heading">
+      <div class="flex items-center justify-between gap-3">
+        <h2 id="awards-heading">Mr. &amp; Ms. Sportec</h2>
+        <a href="{% url 'web:awards' %}" class="inline-flex min-h-11 shrink-0 items-center font-semibold no-underline hover:underline">All medals</a>
+      </div>
+      <div class="mt-2 grid gap-3">
+        {% include "web/_sportec_card.html" with title="Mr. Sportec" leaders=mr_sportec who="men" %}
+        {% include "web/_sportec_card.html" with title="Ms. Sportec" leaders=ms_sportec who="women" %}
+      </div>
+    </section>
   </div>
 
   <section aria-labelledby="sports-heading">
-    <h2 id="sports-heading" class="text-3xl font-extrabold">Sports</h2>
-    <ul class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <h2 id="sports-heading">Sports</h2>
+    <ul class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {% for item in sports %}
-      <li class="card p-5">
-        <h3 class="text-xl font-bold"><a href="{{ item.sport.get_absolute_url }}">{{ item.sport.name }}</a></h3>
-        <ul class="mt-3 flex flex-wrap gap-2">
+      <li class="card flex flex-wrap items-center justify-between gap-x-3 px-4 py-1.5 sm:block sm:p-5">
+        <h3 class="text-xl font-bold"><a href="{{ item.sport.get_absolute_url }}" class="inline-flex min-h-11 items-center text-text no-underline hover:underline">{{ item.sport.name }}</a></h3>
+        <ul class="flex flex-wrap gap-x-2 sm:mt-1">
           {% for row in item.events %}
-          <li><a href="{{ row.event.get_absolute_url }}" class="no-underline">{% include "web/_status_badge.html" with status=row.status named=row.event %}</a></li>
+          <li><a href="{{ row.event.get_absolute_url }}" class="inline-flex min-h-11 items-center no-underline">{% include "web/_status_badge.html" with status=row.status named=row.event %}</a></li>
           {% endfor %}
         </ul>
       </li>
       {% endfor %}
     </ul>
   </section>
-
-  <div class="grid items-start gap-6 lg:grid-cols-2">
-    <section class="card" aria-labelledby="next-heading">
-      <h2 id="next-heading" class="px-5 pt-5 text-2xl font-extrabold">Up next</h2>
-      {% if up_next %}
-      <ul class="mt-3">{% for match in up_next %}{% include "partials/_match_row.html" %}{% endfor %}</ul>
-      {% else %}
-      <p class="px-5 pt-2 pb-5 text-muted">Fixtures appear here once they're drawn.</p>
-      {% endif %}
-      <p class="border-t border-outline px-5 py-4"><a href="{% url 'web:today' %}" class="me-5 font-semibold">Today's matches <span aria-hidden="true">→</span></a> <a href="{% url 'web:fixtures' %}" class="font-semibold">All fixtures <span aria-hidden="true">→</span></a></p>
-    </section>
-    <section class="card" aria-labelledby="recent-heading">
-      <h2 id="recent-heading" class="px-5 pt-5 text-2xl font-extrabold">Recent results</h2>
-      {% if recent %}
-      <ul class="mt-3">{% for match in recent %}{% include "partials/_match_row.html" %}{% endfor %}</ul>
-      {% else %}
-      <p class="px-5 pt-2 pb-5 text-muted">No results yet.</p>
-      {% endif %}
-      <p class="border-t border-outline px-5 py-4"><a href="{% url 'web:fixtures' %}?status=finished" class="font-semibold">All results <span aria-hidden="true">→</span></a></p>
-    </section>
-  </div>
 </div>
 {% endblock %}

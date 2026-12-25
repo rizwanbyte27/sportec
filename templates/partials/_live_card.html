@@ -1,6 +1,6 @@
 {# One live score card (P5-12). Reused by /live/, and by the home and event pages (P5-13). Needs: match. #}
 {# The whole card opens the match page (timeline, line-ups, scorecard): the link's ::after covers it. #}
-<article class="card relative p-5 transition-colors hover:border-primary has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-primary" data-match="{{ match.pk }}" data-sport="{{ match.event.sport.code }}" data-scoring="{{ match.event.sport.scoring }}" aria-label="{{ match.home_team.label }} {{ match.home_score }}, {{ match.away_team.label }} {{ match.away_score }}, {{ match.event }}">
+<article class="card relative press p-4 sm:p-5 hover:border-primary has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-primary" data-match="{{ match.pk }}" data-sport="{{ match.event.sport.code }}" data-scoring="{{ match.event.sport.scoring }}" aria-label="{{ match.home_team.label }} {{ match.home_score }}, {{ match.away_team.label }} {{ match.away_score }}, {{ match.event }}">
   <div class="flex items-center justify-between gap-2">
     <p class="text-sm text-muted"><a href="{% url 'web:match' match.pk %}" class="text-muted no-underline after:absolute after:inset-0 after:rounded-[inherit] after:content-[''] focus-visible:outline-none">{{ match.event }} · {% if match.group %}Group {{ match.group.name }}{% else %}{{ match.get_stage_display }}{% endif %}<span class="sr-only">: {{ match.home_team.label }} v {{ match.away_team.label }}, full match</span></a></p>
     {# FR-08: "LIVE" as text and a dot, never colour alone. #}
@@ -8,14 +8,14 @@
   </div>
   {# mt-7: room above the score for the label a change shows (P5-17), so it never covers the top row. #}
   <div class="mt-7 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 text-center break-words">
-    <p><span class="dept">{{ match.home_team.label }}</span></p>
-    <p class="num text-4xl font-extrabold">
+    <p class="side text-3xl">{{ match.home_team.label }}</p>
+    <p class="score whitespace-nowrap {% if match.home_wickets is not None %}is-long text-5xl{% else %}text-7xl{% endif %}">
       {# P5-17: data-score names each number, so score-motion.js can animate only what changed. #}
-      <span data-score="home">{{ match.home_score }}</span>{% if match.home_wickets is not None %}<span class="text-xl text-muted">/<span data-score="home-wickets">{{ match.home_wickets }}</span></span>{% endif %}
-      <span class="text-muted" aria-hidden="true">–</span>
-      <span data-score="away">{{ match.away_score }}</span>{% if match.away_wickets is not None %}<span class="text-xl text-muted">/<span data-score="away-wickets">{{ match.away_wickets }}</span></span>{% endif %}
+      <span data-score="home">{{ match.home_score }}</span>{% if match.home_wickets is not None %}<span class="text-[0.6em] text-muted">/<span data-score="home-wickets">{{ match.home_wickets }}</span></span>{% endif %}
+      <span class="inline-block -translate-y-[0.3em] text-[0.5em] text-muted" aria-hidden="true">–</span>
+      <span data-score="away">{{ match.away_score }}</span>{% if match.away_wickets is not None %}<span class="text-[0.6em] text-muted">/<span data-score="away-wickets">{{ match.away_wickets }}</span></span>{% endif %}
     </p>
-    <p><span class="dept">{{ match.away_team.label }}</span></p>
+    <p class="side text-3xl">{{ match.away_team.label }}</p>
   </div>
   {% if match.clock_face %}
   {# P5-22: the match clock, ticking (clock.js). #}
@@ -28,6 +28,16 @@
   {% endif %}
   {% if match.home_tiebreak is not None %}
   <p class="mt-3 text-center text-sm text-muted">{{ match.event.sport.name }} decider: {{ match.home_tiebreak }}–{{ match.away_tiebreak }}</p>
+  {% endif %}
+  {% if match.goal_lines %}
+  {# P5-37: football's goals and minutes, home on the left, as on the match page. #}
+  <div class="mt-4 grid grid-cols-2 gap-4 border-t border-outline pt-3 text-sm text-muted">
+    {% for side in match.goal_lines %}
+    <ul class="grid content-start gap-1">
+      {% for line in side.groups.0 %}<li class="flex flex-wrap items-center gap-x-2 {% if forloop.parentloop.last %}justify-end{% endif %}"><span>{{ line.name }}</span>{% for mark in line.marks %}{% include "web/_mark.html" %}{% endfor %}</li>{% endfor %}
+    </ul>
+    {% endfor %}
+  </div>
   {% endif %}
   {% if match.venue %}<p class="mt-3 text-center text-sm text-muted">{{ match.venue }}</p>{% endif %}
   <p class="mt-3 text-right text-sm font-semibold text-primary" aria-hidden="true">Full match →</p>

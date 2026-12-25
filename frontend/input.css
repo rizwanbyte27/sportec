@@ -45,6 +45,27 @@
   color-scheme: dark;
 }
 
+/* P5-37: the public site's look. templates/base.html puts class "site" on <html>; the console's
+ * layout leaves it out, so the console keeps the tokens above. Same names, new values: every
+ * component follows by itself. In dark mode the badge's orange marks links and the current page. */
+.site {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Barlow Condensed", "Arial Narrow", ui-sans-serif, sans-serif;
+  --font-mono: var(--font-sans); /* numbers in text: Inter's equal-width digits (.num) */
+  --c-bg: #F3F6FB;          --c-surface-2: #E9EFF8;   --c-surface-3: #DCE5F3;   --c-outline: #C6D3E6;
+  --c-error-cont: #FDE3E5;  --c-on-error-cont: #B51625;
+  --c-glow: #D3E0F7;        --c-gold: #7D5A00;
+}
+.site.dark {
+  --c-bg: #050C1A;          --c-surface-2: #11254A;   --c-surface-3: #1A3159;   --c-outline: #213A63;
+  --c-muted: #A9BAD2;
+  --c-primary: #FF9F4A;     --c-on-primary: #091834;
+  --c-sec: #11254A;         --c-on-sec: #FF9F4A;
+  --c-accent: #F08A2C;
+  --c-error-cont: #3D1020;  --c-on-error-cont: #FF7A84;
+  --c-glow: #14346E;        --c-gold: #FFD23F;
+}
+
 /* `inline` makes utilities reference the variables, so they follow the theme. */
 @theme inline {
   --color-bg: var(--c-bg);
@@ -71,6 +92,7 @@
   --color-on-warning-cont: var(--c-on-warning-cont);
   --color-hero: var(--c-hero);
   --color-on-hero: var(--c-on-hero);
+  --color-gold: var(--c-gold, var(--c-accent));
 }
 
 @theme {
@@ -98,6 +120,18 @@
   }
 }
 
+/* P5-37: the public site's headings, department codes and tables. Plain rules, not utilities,
+ * so they win over the sizes the templates set for the console's narrower type. */
+.site body { background: radial-gradient(60rem 34rem at 80% -8rem, var(--c-glow), transparent 70%) no-repeat, var(--c-bg); }
+.site h1, .site h2 { font-style: italic; text-transform: uppercase; letter-spacing: -0.005em; text-wrap: balance; }
+.site h1 { font-size: clamp(2.75rem, 11vw, 4.5rem); line-height: 0.9; font-weight: 900; }
+/* The home page's name of the meet: about the width of a phone. */
+.site .home-title { font-size: clamp(3.5rem, 17vw, 8.25rem); line-height: 0.82; }
+.site h2 { font-size: clamp(1.875rem, 4vw, 2.5rem); line-height: 1; font-weight: 800; }
+.site h3 { font-size: 1.5rem; line-height: 1.15; letter-spacing: 0; }
+.site .dept { display: inline-block; min-width: 0; padding: 0; background: none; color: var(--c-text); font: 700 1.375rem/1.15 var(--font-display); }
+.site .eyebrow { letter-spacing: 0.04em; }
+
 /* ── Components used across many templates ───────────────────────────────────
  * Tailwind v4: custom classes are declared with @utility, which also lets them
  * be @apply'd by other utilities (btn-primary builds on btn).
@@ -111,6 +145,11 @@
 @utility icon-btn { @apply inline-grid size-11 place-items-center rounded-lg border border-outline bg-surface text-text hover:bg-surface-2; }
 @utility badge { @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs tracking-wide; }
 @utility dept { @apply inline-grid min-w-12 place-items-center rounded-md bg-sec px-2 py-0.5 font-mono text-xs font-semibold text-on-sec; }
+/* P5-37: a big live or final score, and the department beside it. */
+@utility score { @apply font-display font-extrabold tabular-nums leading-[0.85]; }
+@utility side { @apply font-display font-extrabold leading-none; }
+/* A linked card gives slightly under the finger (transform only, so it stays smooth). */
+@utility press { transition: transform 250ms cubic-bezier(0.22, 1, 0.36, 1), border-color 200ms; &:active { transform: scale(0.985); } }
 @utility num { @apply font-mono tabular-nums; }
 @utility eyebrow { @apply text-xs tracking-[0.08em] uppercase text-muted; }
 @utility nav-link { @apply block min-h-11 rounded-lg px-3 py-2.5 font-medium text-text no-underline hover:bg-surface-2 aria-[current=page]:bg-sec aria-[current=page]:text-on-sec; }
@@ -293,6 +332,8 @@ tr.swipe-commit.swipe-right > :first-child::before, tr.swipe-commit.swipe-left >
   background: color-mix(in oklab, var(--c-accent) 34%, var(--c-surface));
   border-radius: 999px; animation: sm-blob 3200ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+/* P5-37: the public site's scores are large, so a slimmer pill keeps off the team beside it. */
+.score .sm-blob { inset: -0.02em -0.13em; }
 /* The small wickets number sits right after its "/": keep the pill off the slash. */
 .sm-num[data-score$="wickets"] .sm-blob { inset: -0.1em -0.32em -0.1em -0.04em; }
 @keyframes sm-blob {
@@ -324,6 +365,19 @@ tr.swipe-commit.swipe-right > :first-child::before, tr.swipe-commit.swipe-left >
   .sm-tag { animation: sm-hold 3200ms step-end both; }
 }
 @keyframes sm-hold { 0% { opacity: 1; } 100% { opacity: 0; } }
+
+/* P5-37: the first live match gets the big card from 1024 px; the others stack beside it. */
+@media (min-width: 640px) { #live-section > article:first-child { grid-column: span 2; } }
+@media (min-width: 1024px) {
+  #live-section > article:first-child { grid-row: span 2; padding: 1.75rem; display: grid; align-content: space-between; }
+  #live-section > article:first-child:only-child { grid-column: 1 / -1; }
+  #live-section > article:first-child .score { font-size: 8rem; }
+  #live-section > article:first-child .score.is-long { font-size: 5rem; }
+  #live-section > article:first-child .side { font-size: 4rem; }
+}
+/* P5-37: a department's points as a bar, beside the leader's. It grows once, on page load. */
+@utility points-bar { @apply block h-1.5 rounded-full bg-primary; transform-origin: left; animation: bar-grow 900ms cubic-bezier(0.22, 1, 0.36, 1) 150ms both; }
+@keyframes bar-grow { from { transform: scaleX(0); } }
 
 /* P5-15: a match of the visitor's own department (static/js/my-department.js). */
 li[data-depts].is-mine { box-shadow: inset 4px 0 0 var(--c-accent); }

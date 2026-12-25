@@ -2,9 +2,9 @@
 {# Below 1280 px the links get their own row, which scrolls sideways if it doesn't fit: no link hides behind a menu. #}
 {% load static %}
 {% with here=request.resolver_match.url_name %}
-<header class="border-b border-outline bg-surface [view-transition-name:site-header]">{# stands still while the page slides #}
-  <nav class="container-page flex min-h-16 flex-wrap items-center gap-x-3 gap-y-1 py-2 sm:gap-x-4" aria-label="Main">
-    <a href="{% url 'web:home' %}" class="flex items-center gap-2 font-display text-xl font-extrabold whitespace-nowrap text-text no-underline sm:gap-2.5 sm:text-2xl">
+<header class="border-b border-outline bg-bg xl:sticky xl:top-0 xl:z-30 [view-transition-name:site-header]">{# stands still while the page slides #}
+  <nav class="container-page flex min-h-16 flex-wrap items-center gap-x-3 gap-y-1 py-2 sm:gap-x-4 xl:flex-nowrap xl:gap-x-3" aria-label="Main">
+    <a href="{% url 'web:home' %}" class="flex items-center gap-2 font-display text-2xl font-black whitespace-nowrap text-text italic no-underline sm:gap-2.5 sm:text-3xl">
       {# White tile: the badge has a white background, so in dark mode it reads as an app icon, not a white box. #}
       <img src="{% static 'img/sportec-badge.png' %}" alt="" width="40" height="40" class="size-10 rounded-lg bg-white p-0.5">
       SPORTEC 2027
@@ -12,7 +12,7 @@
     {# Six links need about 1200 px beside the brand and buttons: below xl they get their own row. #}
     {# nav-pill marks the current page; static/js/menu-pill.js slides it on tap and lets it be dragged (data-menu). #}
     {# scroll-row: no scrollbar drawn over the links, and a fade at the end, on phones. From sm the row fits: six equal segments, so the pill keeps one size. #}
-    <ul data-menu class="scroll-row relative isolate order-last -mx-1 flex w-full gap-1 overflow-x-auto ps-1 pe-8 sm:grid sm:grid-cols-6 sm:pe-1 sm:[mask-image:none] xl:order-none xl:mx-0 xl:w-auto xl:ps-0 xl:pe-0">
+    <ul data-menu class="scroll-row relative isolate order-last -mx-1 flex w-full gap-1 overflow-x-auto ps-1 pe-8 sm:grid sm:grid-cols-6 sm:pe-1 sm:[mask-image:none] xl:order-none xl:mx-0 xl:w-auto xl:ps-0 xl:pe-0 xl:text-[0.9375rem]">
       <li><a href="{% url 'web:home' %}" class="site-link whitespace-nowrap" {% if here == "home" %}aria-current="page"{% endif %}>{% if here == "home" %}<span class="nav-pill" aria-hidden="true"></span>{% endif %}Home</a></li>
       <li><a href="{% url 'web:live' %}" class="site-link flex items-center justify-center gap-2 whitespace-nowrap" {% if here == "live" %}aria-current="page"{% endif %}>{% if here == "live" %}<span class="nav-pill" aria-hidden="true"></span>{% endif %}Live{% if live_count %} <span class="badge bg-error-cont text-on-error-cont"><span aria-hidden="true">●</span> {{ live_count }}<span class="sr-only"> matches live</span></span>{% endif %}</a></li>
       <li><a href="{% url 'web:today' %}" class="site-link whitespace-nowrap" {% if here == "today" %}aria-current="page"{% endif %}>{% if here == "today" %}<span class="nav-pill" aria-hidden="true"></span>{% endif %}Today</a></li>

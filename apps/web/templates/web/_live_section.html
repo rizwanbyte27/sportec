@@ -5,10 +5,10 @@
   hx-get="{% url 'web:live_fragment' %}?since={{ since|urlencode }}{% if filter_event %}&amp;event={{ filter_event.pk }}{% endif %}"
   hx-trigger="every {{ poll_seconds }}s [document.visibilityState === 'visible']"
   hx-swap="outerHTML"
-  class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+  class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
   {% for match in matches %}
     {% include "partials/_live_card.html" %}
   {% empty %}
-    <p class="card p-5 text-muted sm:col-span-2 xl:col-span-3">No matches are being played right now. Scores appear here as soon as a match starts.</p>
+    <p class="card p-5 text-muted sm:col-span-2 lg:col-span-3">No matches are being played right now. Scores appear here as soon as a match starts.</p>
   {% endfor %}
 </section>
