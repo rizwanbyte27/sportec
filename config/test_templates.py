@@ -148,6 +148,8 @@ def test_the_moving_pill_has_its_style():
     css = (settings.BASE_DIR / "static" / "css" / "sportec.css").read_text(encoding="utf-8")
     assert ".nav-glider{pointer-events:none" in css
     assert "[data-menu].is-moving .site-link[data-active]{color:var(--c-on-sec)}" in css
+    for pill in (".nav-pill", ".nav-glider"):  # no orange outline on the header menu
+        assert f"{pill}:where(.dark,.dark *){{--tw-inset-ring-color" not in css, pill
     assert ".site-link:active{scale:.97}" in css  # a tap shows before the pill moves
 
 
