@@ -1,5 +1,8 @@
 {% extends "base.html" %}
 {% load static %}
+{# The console keeps its own look: no "site" class, and its own fonts (P5-37). #}
+{% block look %}{% endblock %}
+{% block fonts %}<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@400;500;600;700&family=Sofia+Sans+Condensed:wght@600;700;800&family=Source+Code+Pro:wght@500;600&display=swap">{% endblock %}
 {% block head %}<script src="{% static 'js/hold-confirm.js' %}" defer></script><script src="{% static 'js/toast.js' %}" defer></script>{% endblock %}
 {# Console shell. Desktop: sticky sidebar. Phone: a slim top bar whose Menu opens the same nav full-screen, so the page itself starts at the top. #}
 {% block body %}

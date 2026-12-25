@@ -71,9 +71,7 @@ def test_home_counts_come_from_the_database(client):
 
     assert counts == {
         "sports": 9,
-        "events": Event.objects.filter(is_active=True).count(),
         "departments": Department.objects.count(),
-        "matches": 0,
     }
 
 

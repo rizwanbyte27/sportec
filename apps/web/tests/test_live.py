@@ -36,11 +36,13 @@ FRAGMENT = reverse("web:live_fragment")
 HTMX_SHA256 = "d6fdc75f204e6bdefa99b69bf1e6d4ac69b8a364f77929f45c13476b4000f717"
 
 
-def live_match(admin, sport="football", codes=("COMP", "MECH"), start=True):
+def live_match(
+    admin, sport="football", codes=("COMP", "MECH"), start=True, stage=Match.Stage.FINAL
+):
     ev = event(sport)
     home, away = (meet.create_team(actor=admin, event=ev, department=department(c)) for c in codes)
     match = services.create_match(
-        actor=admin, event=ev, stage=Match.Stage.FINAL, home_team=home, away_team=away
+        actor=admin, event=ev, stage=stage, home_team=home, away_team=away
     )
     return results.start_match(actor=admin, match=pick_squads(admin, match)) if start else match
 
@@ -249,22 +251,30 @@ def test_no_admin_data_in_the_fragment(client, college_admin):
     assert college_admin.email not in html  # updated_by stays private (NFR-03)
 
 
-def test_a_poll_costs_two_queries_however_many_matches(
+def test_a_poll_costs_a_fixed_few_queries_however_many_matches(
     client, college_admin, django_assert_num_queries
 ):
-    live_match(college_admin, "football")
     live_match(college_admin, "kabaddi")
-
     with django_assert_num_queries(2):  # newest change + the live matches
         client.get(FRAGMENT)
+
+    # P5-37: live football adds one query (every card's scorers), the same one for
+    # any number of football matches.
+    for codes, stage in (
+        (("COMP", "MECH"), Match.Stage.FINAL),
+        (("IT", "EXTC"), Match.Stage.SF),
+    ):
+        goal(college_admin, live_match(college_admin, "football", codes, stage=stage))
+        with django_assert_num_queries(3):
+            client.get(FRAGMENT)
 
     # P5-19: a live set match adds one query (every open set's points), the same
     # one for any number of set matches.
     live_match(college_admin, "volleyball")
-    with django_assert_num_queries(3):
+    with django_assert_num_queries(4):
         client.get(FRAGMENT)
     live_match(college_admin, "tug-of-war")
-    with django_assert_num_queries(3):
+    with django_assert_num_queries(4):
         client.get(FRAGMENT)
 
 

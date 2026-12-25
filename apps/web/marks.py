@@ -15,7 +15,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 
 from apps.competition.events import ALL_OUT, effect
-from apps.competition.models import Match
+from apps.competition.models import Match, PlayerEvent
 from apps.competition.subs import RED, YELLOW
 
 GOALS = {"GOAL": "goal", "PENALTY_GOAL": "penalty", "OWN_GOAL": "own_goal"}
@@ -170,7 +170,9 @@ def for_match(
     for _, player_id, mark in sorted(moves, key=lambda move: _order(move[0])):
         players.setdefault(player_id, []).append(mark)
 
-    kabaddi_totals, kabaddi_groups = _kabaddi(events)
+    # Only for kabaddi: it reads each event's linked all out, a query per event unless prefetched.
+    kabaddi = match.event.sport.code == "kabaddi"
+    kabaddi_totals, kabaddi_groups = _kabaddi(events) if kabaddi else ({}, {})
     cricket_totals, cricket_groups = _cricket(innings)
     for totals in (kabaddi_totals, cricket_totals):
         for player_id, found in totals.items():
@@ -189,3 +191,18 @@ def for_match(
         for team in (match.home_team, match.away_team)
     ]
     return players, sides if any(any(side["groups"]) for side in sides) else []
+
+
+def attach_goals(matches: list[Match]) -> None:
+    """
+    Set `goal_lines` on live matches for the live cards: each football side's scorers
+    and minutes. One query however many football matches, none without one.
+    """
+    football = {m.pk: [] for m in matches if m.event.sport.code == "football"}
+    if football:
+        goals = PlayerEvent.objects.filter(match_id__in=football, stat_type__code__in=GOALS)
+        for goal in goals.select_related("stat_type", "player"):
+            football[goal.match_id].append(goal)
+    for match in matches:
+        rows = football.get(match.pk)
+        match.goal_lines = for_match(match, rows, [])[1] if rows else []

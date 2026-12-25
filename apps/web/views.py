@@ -42,7 +42,7 @@ from apps.competition.models import Match
 from apps.meet.models import Event
 from config.numbers import whole_number
 
-from . import ics, pages
+from . import ics, marks, pages
 
 EDGE_CACHE_SECONDS = 5
 PAGE_CACHE_SECONDS = 30  # pages; the live parts inside them poll on their own
@@ -72,8 +72,9 @@ def _event_filter(raw: str | None) -> Event | None:
 
 def _live_section(event: Event | None) -> dict:
     """
-    The live matches and the newest change: two queries (three if a set match is live),
-    plus a few for each live cricket match (who is batting and bowling).
+    The live matches and the newest change: two queries, one more if
+    a set match is live, one more if a football match is, and a few for each live cricket
+    match (who is batting and bowling).
     """
     # Active events only: an inactive event's match page is a 404, so no card may link there.
     matches = Match.objects.filter(event__is_active=True)
@@ -94,6 +95,7 @@ def _live_section(event: Event | None) -> dict:
     )
     live = list(live)
     sets.attach_current_sets(live)  # P5-19: the points of the set being played
+    marks.attach_goals(live)  # P5-37: football's scorers
     for match in live:  # P5-22: the clock, from fields already loaded (no query)
         match.clock_face = (
             clock.face(match) if clock.has_clock(match) and match.clock_period else None

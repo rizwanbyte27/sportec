@@ -115,12 +115,10 @@ def home_context() -> dict:
         "meet": MeetInfo.load(),
         "counts": {
             "sports": len(sports),
-            "events": len(active),
             "departments": Department.objects.count(),
-            "matches": Match.objects.filter(event__is_active=True).count(),
         },
         # Only departments that have scored: a row of "0 points, joint 3rd" says nothing.
-        "championship": [row for row in table if row.points][:HOME_LIST_SIZE],
+        "championship": [row for row in table if row.points],
         "championship_started": any(row.points for row in table),
         "mr_sportec": _leaders(awards.sportec_awards("M", found)),
         "ms_sportec": _leaders(awards.sportec_awards("F", found)),
