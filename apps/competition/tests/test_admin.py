@@ -7,11 +7,22 @@ edit. Groups: view only. Found 2026-12-03, when a bulk delete removed live match
 
 import pytest
 from django.contrib.admin.models import DELETION, LogEntry
+from django.db.models import RestrictedError
 from django.urls import reverse
 
 from apps.accounts.models import User
 from apps.competition import results
-from apps.competition.models import Group, GroupEntry, Match, PlayerEvent, Stage
+from apps.competition.models import (
+    Group,
+    GroupEntry,
+    Innings,
+    Match,
+    Over,
+    PlayerEvent,
+    Stage,
+    Status,
+)
+from apps.competition.tests.test_cricket import ball, opened, started
 from apps.competition.tests.test_results import new_match
 from apps.web.tests.test_live import goal
 
@@ -90,6 +101,37 @@ def test_a_finished_match_can_be_deleted_from_its_page(client, boss):
     assert done.status_code == 302
     assert not Match.objects.filter(pk=match.pk).exists()
     assert not PlayerEvent.objects.filter(match_id=match.pk).exists()
+
+
+def scored_cricket(admin):
+    """A finished cricket match with balls in an over (how it finished doesn't matter here)."""
+    match = started(admin)
+    opened(admin, match)
+    ball(admin, match, "BAT", 4)
+    ball(admin, match, "BAT", 1)
+    Match.objects.filter(pk=match.pk).update(status=Status.COMPLETED)
+    return match
+
+
+def test_a_scored_cricket_match_can_be_deleted_with_its_overs(client, boss):
+    """P7-05: its balls point at its overs, which used to block deleting the match."""
+    match = scored_cricket(boss)
+
+    confirm = client.get(admin_url("match_delete", match.pk))
+    client.post(admin_url("match_delete", match.pk), {"post": "yes"})
+
+    assert "would require deleting the following protected" not in confirm.content.decode()
+    assert not Match.objects.filter(pk=match.pk).exists()
+    assert not Innings.objects.exists() and not Over.objects.exists()
+    assert not PlayerEvent.objects.exists()
+
+
+def test_an_over_with_balls_cannot_be_deleted_alone(boss):
+    scored_cricket(boss)
+
+    with pytest.raises(RestrictedError):
+        Over.objects.get().delete()
+    assert PlayerEvent.objects.filter(over__isnull=False).count() == 2
 
 
 def test_a_deletion_is_recorded_with_who_did_it(client, boss):

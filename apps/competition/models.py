@@ -355,8 +355,9 @@ class PlayerEvent(models.Model):
     # P5-21 cricket: the over the ball was in (so its bowler is known), and on a
     # wicket, which end was out and who came in. BR-23's one-runs-total rule is gone
     # (BR-49: a batter's runs are the sum of their Runs entries).
+    # RESTRICT, not PROTECT: an over with balls can't go alone, but goes with its match (P7-05).
     over = models.ForeignKey(
-        "Over", on_delete=models.PROTECT, null=True, blank=True, related_name="balls"
+        "Over", on_delete=models.RESTRICT, null=True, blank=True, related_name="balls"
     )
     out_end = models.CharField(max_length=11, choices=OutEnd.choices, blank=True)
     # P5-22: an event saved together with this one by the same Update score (kabaddi's
