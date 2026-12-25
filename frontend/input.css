@@ -163,11 +163,11 @@
   &::-webkit-scrollbar { display: none; }
 }
 /* The public menu (templates/partials/_nav.html). nav-pill marks the current page;
-   static/js/menu-pill.js moves a copy of it, nav-glider, on tap or drag. The outline sits
-   inside the pill: the scrolling menu row would clip one drawn outside. */
+   static/js/menu-pill.js moves a copy of it, nav-glider, on tap or drag. No outline: the
+   developer asked for the fill alone. */
 @utility site-link { @apply relative isolate block min-h-11 rounded-lg px-3 py-2.5 text-center font-medium text-muted no-underline select-none transition duration-150 hover:text-text active:scale-[0.97] aria-[current=page]:text-on-sec aria-[current=page]:touch-pan-y; } /* a light press: the tap registers before the pill moves */
-@utility nav-pill { @apply absolute inset-0 -z-10 rounded-lg bg-sec shadow-sm dark:shadow-none dark:inset-ring dark:inset-ring-primary/50; }
-.nav-glider { @apply pointer-events-none absolute top-0 left-0 z-0 rounded-lg bg-sec shadow-sm will-change-transform dark:shadow-none dark:inset-ring dark:inset-ring-primary/50; } /* made by the script, so a plain rule: Tailwind never sees it in a template */
+@utility nav-pill { @apply absolute inset-0 -z-10 rounded-lg bg-sec shadow-sm dark:shadow-none; }
+.nav-glider { @apply pointer-events-none absolute top-0 left-0 z-0 rounded-lg bg-sec shadow-sm will-change-transform dark:shadow-none; } /* made by the script, so a plain rule: Tailwind never sees it in a template */
 /* While the pill moves, the item under it takes the current-page colour. */
 [data-menu].is-moving .site-link { color: var(--c-muted); }
 [data-menu].is-moving .site-link[data-active] { color: var(--c-on-sec); }

@@ -4,15 +4,18 @@
 {% with here=request.resolver_match.url_name %}
 <header class="border-b border-outline bg-bg xl:sticky xl:top-0 xl:z-30 [view-transition-name:site-header]">{# stands still while the page slides #}
   <nav class="container-page flex min-h-16 flex-wrap items-center gap-x-3 gap-y-1 py-2 max-[359px]:gap-x-1.5 sm:gap-x-4 xl:flex-nowrap xl:gap-x-3" aria-label="Main">
-    <a href="{% url 'web:home' %}" class="flex items-center gap-2 font-display text-2xl font-black whitespace-nowrap text-text italic no-underline max-[359px]:text-xl sm:gap-2.5 sm:text-3xl">
+    {# From xl the brand and the buttons take equal space on both sides, so the menu sits in the middle. #}
+    <div class="xl:flex-1">
+    <a href="{% url 'web:home' %}" class="inline-flex items-center gap-2 align-middle font-display text-2xl font-black whitespace-nowrap text-text italic no-underline max-[359px]:text-xl sm:gap-2.5 sm:text-3xl">
       {# White tile: the badge has a white background, so in dark mode it reads as an app icon, not a white box. #}
       <img src="{% static 'img/sportec-badge.png' %}" alt="" width="40" height="40" class="size-10 rounded-lg bg-white p-0.5">
       SPORTEC 2027
     </a>
+    </div>
     {# Six links need about 1200 px beside the brand and buttons: below xl they get their own row. #}
     {# nav-pill marks the current page; static/js/menu-pill.js slides it on tap and lets it be dragged (data-menu). #}
     {# scroll-row: no scrollbar drawn over the links, and a fade at the end, on phones. From sm the row fits: six equal segments, so the pill keeps one size. #}
-    <ul data-menu class="scroll-row relative isolate order-last -mx-1 flex w-full gap-1 overflow-x-auto ps-1 pe-8 sm:grid sm:grid-cols-6 sm:pe-1 sm:[mask-image:none] xl:order-none xl:mx-0 xl:w-auto xl:ps-0 xl:pe-0 xl:text-[0.9375rem]">
+    <ul data-menu class="scroll-row relative isolate order-last -mx-1 flex w-full gap-1 overflow-x-auto ps-1 pe-8 sm:mx-0 sm:grid sm:grid-cols-6 sm:ps-0 sm:pe-0 sm:[mask-image:none] sm:max-md:text-[0.8125rem] sm:[&_a]:px-0 xl:order-none xl:w-auto xl:text-[0.9375rem] xl:[&_a]:px-2">
       <li><a href="{% url 'web:home' %}" class="site-link whitespace-nowrap" {% if here == "home" %}aria-current="page"{% endif %}>{% if here == "home" %}<span class="nav-pill" aria-hidden="true"></span>{% endif %}Home</a></li>
       <li><a href="{% url 'web:live' %}" class="site-link flex items-center justify-center gap-2 whitespace-nowrap" {% if here == "live" %}aria-current="page"{% endif %}>{% if here == "live" %}<span class="nav-pill" aria-hidden="true"></span>{% endif %}Live{% if live_count %} <span class="badge bg-error-cont text-on-error-cont"><span aria-hidden="true">●</span> {{ live_count }}<span class="sr-only"> matches live</span></span>{% endif %}</a></li>
       <li><a href="{% url 'web:today' %}" class="site-link whitespace-nowrap" {% if here == "today" %}aria-current="page"{% endif %}>{% if here == "today" %}<span class="nav-pill" aria-hidden="true"></span>{% endif %}Today</a></li>
@@ -20,10 +23,11 @@
       <li><a href="{% url 'web:championship' %}" class="site-link whitespace-nowrap" {% if here == "championship" %}aria-current="page"{% endif %}>{% if here == "championship" %}<span class="nav-pill" aria-hidden="true"></span>{% endif %}Championship</a></li>
       <li><a href="{% url 'web:awards' %}" class="site-link whitespace-nowrap" {% if here == "awards" %}aria-current="page"{% endif %}>{% if here == "awards" %}<span class="nav-pill" aria-hidden="true"></span>{% endif %}Awards</a></li>
     </ul>
-    <div class="flex-1"></div>
     {# Sport admins score on their phones: the login link stays in the top row on every screen size. #}
+    <div class="ms-auto flex items-center justify-end gap-3 max-[359px]:gap-1.5 sm:gap-4 xl:ms-0 xl:flex-1 xl:gap-3">
     <a href="{% url 'login' %}" class="btn-ghost min-h-11 px-3 text-sm" aria-label="Admin login"><span class="sm:hidden">Admin</span><span class="hidden sm:inline">Admin login</span></a>
     {% include "partials/_theme_toggle.html" %}
+    </div>
   </nav>
 </header>
 {# A public page is fetched when its link is hovered or pressed, so it appears at once (Chrome, Edge). Never admin or login pages. #}
