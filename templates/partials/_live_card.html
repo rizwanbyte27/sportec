@@ -9,7 +9,7 @@
   {# mt-7: room above the score for the label a change shows (P5-17), so it never covers the top row. #}
   <div class="mt-7 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 text-center break-words">
     <p class="side text-3xl">{{ match.home_team.label }}</p>
-    <p class="score whitespace-nowrap {% if match.home_wickets is not None %}is-long text-5xl{% else %}text-7xl{% endif %}">
+    <p class="score whitespace-nowrap {% if match.home_wickets is not None %}is-long text-5xl{% else %}text-7xl{% if match.home_score > 9 or match.away_score > 9 %} is-wide{% endif %}{% endif %}">
       {# P5-17: data-score names each number, so score-motion.js can animate only what changed. #}
       <span data-score="home">{{ match.home_score }}</span>{% if match.home_wickets is not None %}<span class="text-[0.6em] text-muted">/<span data-score="home-wickets">{{ match.home_wickets }}</span></span>{% endif %}
       <span class="inline-block -translate-y-[0.3em] text-[0.5em] text-muted" aria-hidden="true">–</span>

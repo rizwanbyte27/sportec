@@ -366,6 +366,13 @@ tr.swipe-commit.swipe-right > :first-child::before, tr.swipe-commit.swipe-left >
 }
 @keyframes sm-hold { 0% { opacity: 1; } 100% { opacity: 0; } }
 
+/* P5-37: names and long scores follow the card's own width, so "COMP" never breaks in two
+   beside 36-41 (kabaddi) or 136/10 - 120/8 (cricket) on a narrow card. */
+article[data-match] { container-type: inline-size; }
+article[data-match] .side { font-size: clamp(1.125rem, 8cqi, 1.875rem); }
+article[data-match] .score.is-wide { font-size: clamp(2.5rem, 17cqi, 4.5rem); }
+article[data-match] .score.is-long { font-size: clamp(1.5rem, 10.5cqi, 3rem); }
+
 /* P5-37: the first live match gets the big card from 1024 px; the others stack beside it. */
 @media (min-width: 640px) { #live-section > article:first-child { grid-column: span 2; } }
 @media (min-width: 1024px) {
