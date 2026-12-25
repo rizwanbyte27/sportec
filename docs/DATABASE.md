@@ -483,7 +483,7 @@ One side's innings. Who is on strike, the runs and whether it is over are replay
 | created_by_id | FK → user, nullable, ON DELETE SET NULL |
 | created_at | NOT NULL |
 | request_key | UUID, nullable, **UNIQUE**: one per rendered form, so a double tap or resubmit records once (P5-11b) |
-| over_id | FK → over, nullable, ON DELETE PROTECT (P5-21): the over a cricket ball was in, so its bowler is known |
+| over_id | FK → over, nullable, ON DELETE RESTRICT (P5-21, P7-05): the over a cricket ball was in, so its bowler is known |
 | linked_to_id | FK → playerevent (self), nullable, ON DELETE CASCADE (P5-22): an event saved with another by the same Update score (kabaddi's All out with its raid; P5-23's assist with its goal); one Undo removes both, and `events.delete_event` reverses both effects |
 | out_end, incoming_batter_id | on a cricket wicket: `STRIKER` / `NON_STRIKER`, and the roster entry who came in (FK → rosterentry, PROTECT; empty on the last wicket) |
 
@@ -540,6 +540,7 @@ Rules the database can't see (one row only) live in `competition.services.record
 | An admin user | Assignments go; matches and player events keep `updated_by` / `created_by = NULL` | Results must survive staff changes |
 | A player with player events | **Blocked** | Their goals and sixes are part of match history |
 | A roster entry in a substitution | **Blocked** (PROTECT); the service also keeps them in the match squad | The substitution is match history |
+| An over with balls | **Blocked** on its own (RESTRICT); goes with its match when the match is deleted (P7-05) | A ball needs its bowler; clearing a test match must be possible |
 
 ## 6. Indexes
 
@@ -597,6 +598,7 @@ The `Sport.score_label` drives the UI wording ("Goals", "Sets", "Runs").
 | P5-24 | `competition.0012_extra_time` — two nullable clock columns; the clock-period CHECK dropped and re-added with `ET_END` (wider; nothing removed) | Schema |
 | P5-26 | `meet.0011_event_max_overs_per_bowler`, `competition.0011_match_max_overs_per_bowler` — one nullable column and its CHECK each. **Adds only** | Schema |
 | P5-25 | `competition.0010_substitutions` — `competition_substitution`. **Adds only** | Schema |
+| P7-05 | `competition.0014_delete_match_with_balls` — the delete rule on `PlayerEvent.over`. **No SQL**: Django enforces it, the tables don't change | State only |
 | P5-21a | `competition.0008_cricket` — the toss and overs on `match`, `competition_innings`, `competition_over`, the ball fields on `playerevent`, `is_runs` removed; then a data step replacing the old cricket types (it **refuses to run** if any cricket event exists) | Schema + data |
 
 Rules: migrations are committed to Git, never edited after they're applied to a shared database, and run as an explicit deploy step (ADR 0008).
