@@ -8,10 +8,10 @@ Django==5.2.20
 
 # PostgreSQL driver (psycopg 3). [binary] bundles libpq, so nothing extra to install on
 # Windows or on Vercel. See ADR 0002.
-psycopg[binary]==3.3.10
+psycopg[binary]==3.3.11
 
 # Parses DATABASE_URL (e.g. Neon's connection string) into Django's DATABASES setting.
-dj-database-url==3.1.2
+dj-database-url==3.2.0
 
 # Error tracking (P9-02). Sends an error and its stack trace to Sentry when SENTRY_DSN is
 # set (Vercel only). What may be collected is locked down in config/monitoring.py.
