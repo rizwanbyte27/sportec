@@ -1,9 +1,11 @@
 {# P5-11b, P5-18: event panels and the timeline, for sports scored by events. Needs match, event_columns, timeline, open_panel. #}
 {# Each panel sits under the team whose score it changes: an own goal or a wicket names the team it is recorded for. #}
-{# One column per team from 640 px; on a phone the teams stack, so an open panel gets the full width. #}
-<div class="mt-4 grid gap-4 sm:grid-cols-2">
+{# P5-38: the teams sit side by side on a phone too, so both Goal buttons are on the first screen. #}
+{# There the buttons fill one shared grid, column by column (--rows), so each pair shares a row and an #}
+{# open panel (.pair-form) spans both columns under it. From 640 px each team is its own column. #}
+<div class="pair-grid mt-4" style="--rows: {% if event_columns.0.sub %}{{ event_columns.0.scoring|length|add:2 }}{% else %}{{ event_columns.0.scoring|length|add:1 }}{% endif %}">
   {% for column in event_columns %}
-  <section class="grid content-start gap-2" aria-label="{{ column.team.label }} scoring">
+  <section class="pair-col" aria-label="{{ column.team.label }} scoring">
     <p class="text-center"><span class="dept text-sm">{{ column.team.label }}</span></p>
     {% for panel in column.scoring %}{% include "console/_event_panel.html" %}{% endfor %}
     {% if column.sub %}{% include "console/_sub_panel.html" %}{% endif %}
@@ -14,9 +16,9 @@
 {% if event_columns.0.more %}
 <details class="card mt-3 p-4" {% for column in event_columns %}{% for panel in column.more %}{% if open_panel == panel.id %}open{% endif %}{% endfor %}{% endfor %}>
   <summary class="min-h-11 cursor-pointer content-center font-medium">More stats</summary>
-  <div class="mt-2 grid gap-4 sm:grid-cols-2">
+  <div class="pair-grid mt-2" style="--rows: {{ event_columns.0.more|length|add:1 }}">
     {% for column in event_columns %}
-    <div class="grid content-start gap-2">
+    <div class="pair-col">
       <p class="text-center"><span class="dept text-sm">{{ column.team.label }}</span></p>
       {% for panel in column.more %}{% include "console/_event_panel.html" %}{% endfor %}
     </div>
@@ -34,10 +36,10 @@
         <span>{{ row.text }}</span>
         {% if not forloop.first %}
         <details class="inline">
-          <summary class="ml-1 inline cursor-pointer text-xs text-error">Delete</summary>
+          <summary class="inline-flex min-h-11 cursor-pointer items-center px-2 text-sm text-error">Delete<span class="sr-only"> {{ row.text }}</span></summary>
           <form method="post" action="{{ row.url }}" class="mt-1" data-hold-confirm="Delete {{ row.text }}?">
             {% csrf_token %}<input type="hidden" name="match" value="{{ match.pk }}">
-            <button type="submit" class="btn-ghost min-h-9 px-3 text-sm text-error">Delete this event</button>
+            <button type="submit" class="btn-ghost px-3 text-sm text-error">Delete this event</button>
           </form>
         </details>
         {% endif %}

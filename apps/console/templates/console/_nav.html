@@ -1,5 +1,5 @@
-{# Console navigation: shown in the desktop sidebar and in the phone menu. #}
-<nav aria-label="Console" class="grid gap-1">
+{# Console navigation: shown in the desktop sidebar and in the phone menu. The lg: classes are the sidebar's: the links scroll between the brand and the footer. The phone menu scrolls as a whole. #}
+<nav aria-label="Console" class="grid content-start gap-1 lg:-mx-2 lg:min-h-32 lg:flex-1 lg:overflow-y-auto lg:px-2 lg:py-1">
   <a href="{% url 'console:dashboard' %}" class="nav-link" {% if current == "dashboard" %}aria-current="page"{% endif %}>Dashboard</a>
   <a href="{% url 'console:duty' %}" class="nav-link" {% if current == "duty" or current == "event_admins" %}aria-current="page"{% endif %}>Scoring duty</a>
   <a href="{% url 'console:players' %}" class="nav-link" {% if current|slice:":6" == "player" %}aria-current="page"{% endif %}>Players</a>
@@ -26,13 +26,13 @@
   {% endfor %}
 </nav>
 
-<div class="mt-6 grid gap-1 border-t border-outline pt-4 text-sm lg:mt-auto">
+<div class="mt-6 grid gap-1 border-t border-outline pt-4 text-sm lg:mt-0 lg:shrink-0 lg:gap-0 lg:pt-3">
   <p class="px-3 text-muted">{{ user.full_name }} · {% if user.is_college_admin %}College Admin{% else %}Sport Admin{% endif %}</p>
-  {% if user.is_college_admin %}<a href="/django-admin/" class="nav-link">Settings (Django admin)</a>{% endif %}
-  <a href="/" class="nav-link">View public site</a>
-  <a href="{% url 'password_change' %}" class="nav-link">Change password</a>
+  {% if user.is_college_admin %}<a href="/django-admin/" class="nav-link lg:min-h-10 lg:py-2">Settings (Django admin)</a>{% endif %}
+  <a href="/" class="nav-link lg:min-h-10 lg:py-2">View public site</a>
+  <a href="{% url 'password_change' %}" class="nav-link lg:min-h-10 lg:py-2">Change password</a>
   <form method="post" action="{% url 'logout' %}">
     {% csrf_token %}
-    <button type="submit" class="nav-link w-full text-left text-error">Log out</button>
+    <button type="submit" class="nav-link w-full text-left text-error lg:min-h-10 lg:py-2">Log out</button>
   </form>
 </div>

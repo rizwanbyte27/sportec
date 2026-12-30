@@ -12,7 +12,7 @@
         {% if not card.has_fixtures %}
         <form method="post" action="{% url 'console:group_delete' card.group.pk %}" data-hold-confirm="Delete Group {{ card.group.name }}?">
           {% csrf_token %}
-          <button type="submit" class="btn-ghost min-h-9 px-3 text-sm text-error">Delete<span class="sr-only"> Group {{ card.group.name }}</span></button>
+          <button type="submit" class="btn-ghost min-h-11 sm:min-h-9 px-3 text-sm text-error">Delete<span class="sr-only"> Group {{ card.group.name }}</span></button>
         </form>
         {% endif %}
       </div>
@@ -44,25 +44,29 @@
   {% endfor %}
   </div>
 
-  {# order-first: on a phone, adding a group comes before the group cards #}
-  <div class="order-first grid gap-6 xl:order-none">
-    <section class="card p-5">
-      <h2 class="text-2xl">Add a group</h2>
-      <form method="post" action="{% url 'console:group_add' event.pk %}" class="mt-4 grid gap-4" novalidate>
-        {% csrf_token %}
-        {% with form=add_form %}
-          {% include "partials/_form_errors.html" %}
-          {% for field in form %}{% include "partials/_field.html" %}{% endfor %}
-        {% endwith %}
-        <button type="submit" class="btn-primary">Add group</button>
-      </form>
-    </section>
+  {# On a phone: the groups, who is left, then the form. On desktop the form tops this column. #}
+  <div class="grid gap-6">
     <section class="card p-5">
       <h2 class="text-2xl">Not in a group</h2>
       <ul class="mt-3 flex flex-wrap gap-2">
         {% for team in unplaced %}<li class="dept">{{ team.label }}</li>
         {% empty %}<li class="text-sm text-muted">Every entry has a group.</li>{% endfor %}
       </ul>
+    </section>
+    {# Folded below xl. On desktop the summary goes and the closed content is shown anyway (::details-content); a browser too old for that keeps the summary, so the form still opens. #add-group: a refused add lands here. #}
+    <section id="add-group" class="card scroll-mt-20 px-5 py-2 xl:order-first xl:scroll-mt-96 xl:py-5">
+      <details class="supports-[selector(::details-content)]:xl:details-content:[content-visibility:visible]"{% if add_form.errors %} open{% endif %}>
+        <summary class="min-h-11 cursor-pointer content-center text-lg font-semibold supports-[selector(::details-content)]:xl:hidden">Add a group</summary>
+        <h2 class="hidden text-2xl supports-[selector(::details-content)]:xl:block">Add a group</h2>
+        <form method="post" action="{% url 'console:group_add' event.pk %}#add-group" class="mt-2 grid gap-4 xl:mt-4" novalidate>
+          {% csrf_token %}
+          {% with form=add_form %}
+            {% include "partials/_form_errors.html" %}
+            {% for field in form %}{% include "partials/_field.html" %}{% endfor %}
+          {% endwith %}
+          <button type="submit" class="btn-primary">Add group</button>
+        </form>
+      </details>
     </section>
   </div>
 </div>

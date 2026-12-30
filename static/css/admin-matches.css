@@ -1,0 +1,22 @@
+/* The match list in the Django admin (MatchAdmin.Media), on a narrow screen: the table scrolls
+   sideways under its first column, so it always says which match a row is. Colours are the
+   admin's own variables, so both its themes work. */
+@media (max-width: 1024px) {
+    .model-match.change-list #result_list tr > :first-child {
+        position: sticky;
+        left: 0;
+        z-index: 1;
+        box-shadow: inset -1px 0 0 var(--hairline-color);
+    }
+
+    .model-match.change-list #result_list tbody tr > :first-child {
+        min-width: 7rem;
+        max-width: 45vw;
+        white-space: normal;
+        background: var(--body-bg);
+    }
+
+    .model-match.change-list #result_list tbody tr:nth-child(even) > :first-child {
+        background: var(--darkened-bg);
+    }
+}

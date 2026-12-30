@@ -1,0 +1,3 @@
+{# An entry's name beside a score: the department, then its entry number in a small pill, so "COMP 1" and 1-0 never read as 11-0. #}
+{# Needs: team (with its department and event). plain: the code without .dept, where the place sets its own size. #}
+{% if plain %}{{ team.department.short_code }}{% else %}<span class="dept">{{ team.department.short_code }}</span>{% endif %}{% if team.event.max_entries_per_department > 1 %} <span class="badge bg-surface-3 px-1.5 align-[0.2em] text-[length:max(0.75rem,0.36em)] font-semibold text-muted"><span class="sr-only">entry </span>{{ team.entry_number }}</span>{% endif %}

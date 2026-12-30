@@ -18,16 +18,16 @@
       {% for department in departments %}
         <tr class="border-t border-outline">
           <td class="cell"><span class="dept">{{ department.short_code }}</span></td>
-          <th scope="row" class="cell font-medium">{{ department.name }}</th>
+          <th scope="row" class="cell font-medium wrap-anywhere hyphens-auto">{{ department.name }}</th>
           <td class="num hidden sm:table-cell cell">{{ department.teams_count }}</td>
           <td class="num hidden sm:table-cell cell">{{ department.players_count }}</td>
           <td class="cell">
-            <div class="flex flex-wrap justify-end gap-2">
-              <a href="{% url 'console:department_edit' department.pk %}" class="btn-ghost min-h-9 px-3 text-sm">Edit</a>
+            <div class="flex items-start justify-end gap-1.5 sm:gap-2">
+              <a href="{% url 'console:department_edit' department.pk %}" class="btn-ghost min-h-10 px-2 text-sm sm:px-3">Edit</a>
               {% if not department.teams_count and not department.players_count %}
               <form method="post" action="{% url 'console:department_delete' department.pk %}" data-hold-confirm="Delete {{ department.short_code }}? This can't be undone.">
                 {% csrf_token %}
-                <button type="submit" class="btn-ghost min-h-9 px-3 text-sm text-error">Delete</button>
+                <button type="submit" class="btn-ghost min-h-10 px-2 text-sm sm:px-3 text-error">Delete</button>
               </form>
               {% endif %}
             </div>

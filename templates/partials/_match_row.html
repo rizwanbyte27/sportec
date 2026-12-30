@@ -3,9 +3,9 @@
   <a href="{% url 'web:match' match.pk %}" class="grid grid-cols-[5.25rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 px-4 py-3 text-text no-underline hover:bg-surface-2 sm:grid-cols-[7rem_1fr_auto] sm:px-5">
     <span class="num text-sm text-muted">{% if match.status == "LIVE" %}<span class="badge bg-error-cont text-on-error-cont"><span aria-hidden="true">●</span> Live</span>{% elif match.scheduled_at %}<span class="whitespace-nowrap">{{ match.scheduled_at|date:"D j M" }},</span> <span class="whitespace-nowrap">{{ match.scheduled_at|date:"H:i" }}</span>{% elif match.status == "COMPLETED" %}Finished{% else %}Time not fixed{% endif %}</span>
     <span class="min-w-0">
-      <span class="whitespace-nowrap"><span class="dept">{{ match.home_team.label }}</span>
+      <span class="whitespace-nowrap">{% include "partials/_entry.html" with team=match.home_team %}
       {% if match.status == "SCHEDULED" %}<span class="text-muted">v</span>{% elif match.result_type != "PLAYED" %}<span class="text-muted">v</span>{% else %}<span class="score mx-0.5 text-2xl">{{ match.home_score }}{% if match.home_wickets is not None %}/{{ match.home_wickets }}{% endif %}–{{ match.away_score }}{% if match.away_wickets is not None %}/{{ match.away_wickets }}{% endif %}</span>{% endif %}
-      <span class="dept">{{ match.away_team.label }}</span></span>
+      {% include "partials/_entry.html" with team=match.away_team %}</span>
       <span data-mine hidden class="badge bg-sec text-on-sec">Your department</span>{# P5-15: my-department.js #}
       <span class="block text-sm text-muted">{{ match.event }} · {% if match.group %}Group {{ match.group.name }}{% else %}{{ match.get_stage_display }}{% endif %}{% if match.venue %} · {{ match.venue }}{% endif %}</span>
     </span>

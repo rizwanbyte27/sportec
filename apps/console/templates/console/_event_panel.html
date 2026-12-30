@@ -2,8 +2,8 @@
 {# and nothing is saved until Update score. Needs: match, panel (views_competition._event_columns), open_panel. #}
 {# name="panels": opening one panel closes the others, with no JavaScript. #}
 <details id="{{ panel.id }}" name="panels" class="group/panel scroll-mt-24" {% if open_panel == panel.id %}open{% endif %}>
-  <summary class="{% if panel.stat_type.changes_score %}btn-primary{% else %}btn-ghost{% endif %} h-14 w-full list-none px-2 text-center leading-tight group-open/panel:ring-4 group-open/panel:ring-accent [&::-webkit-details-marker]:hidden">{{ panel.label }}<span class="sr-only"> for {{ panel.gains.label }}</span></summary>
-  <form method="post" action="{% url 'console:event_record' match.pk %}" class="card mt-2 grid gap-3 p-3" novalidate>
+  <summary class="{% if panel.tone == "main" %}btn-primary{% elif panel.tone == "second" %}btn border-primary bg-sec text-on-sec{% elif panel.tone == "yellow" %}btn bg-warning-cont text-on-warning-cont{% elif panel.tone == "red" %}btn bg-error-cont text-on-error-cont{% else %}btn-ghost{% endif %} h-14 w-full list-none px-2 text-center leading-tight group-open/panel:ring-4 group-open/panel:ring-accent [&::-webkit-details-marker]:hidden">{{ panel.label }}<span class="sr-only"> for {{ panel.gains.label }}</span></summary>
+  <form method="post" action="{% url 'console:event_record' match.pk %}" class="pair-form card mt-2 grid gap-3 p-3" novalidate>
     {% csrf_token %}
     <input type="hidden" name="stat_type" value="{{ panel.stat_type.pk }}"><input type="hidden" name="team" value="{{ panel.team.pk }}"><input type="hidden" name="request_key" value="{{ panel.request_key }}"><input type="hidden" name="seen" value="{{ seen }}">
     {% if open_panel == panel.id %}{% for message in messages %}<p role="alert" class="rounded-lg bg-error-cont p-2 text-sm text-on-error-cont">{{ message }}</p>{% endfor %}{% endif %}
@@ -40,13 +40,14 @@
 
 
     {% if panel.roster is not None %}
-    <div class="grid grid-cols-[auto_1fr] items-center gap-2">
+    <div class="grid {% if panel.has_added %}grid-cols-[auto_1fr_auto_1fr]{% else %}grid-cols-[auto_1fr]{% endif %} items-center gap-2">
       {% if panel.time_field == "over_number" %}
       <label for="{{ panel.id }}-when" class="text-sm font-medium">Over</label>
       <input id="{{ panel.id }}-when" type="number" name="over_number" min="0" max="50" inputmode="numeric" placeholder="optional">
       {% else %}
       <label for="{{ panel.id }}-when" class="text-sm font-medium">Minute</label>
       <input id="{{ panel.id }}-when" type="number" name="minute" min="0" max="200" inputmode="numeric" placeholder="optional" {% if panel.minute_now %}value="{{ panel.minute_now }}"{% endif %}>
+      {% include "console/_added_minute.html" with form=panel %}
       {% endif %}
     </div>
     {% endif %}

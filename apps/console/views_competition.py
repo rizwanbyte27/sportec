@@ -31,7 +31,7 @@ from apps.competition import (
     together,
 )
 from apps.competition.models import Group, Match, PlayerEvent, Substitution
-from apps.meet.models import Event, Format, Player, RosterEntry, StatType, Team
+from apps.meet.models import Clock, Event, Format, Player, RosterEntry, StatType, Team
 from config.numbers import whole_number
 
 from .forms import (
@@ -829,6 +829,7 @@ def sub_record(request, pk):
             off=_entry(request, "off"),
             on=_entry(request, "on"),
             minute=whole_number(request.POST.get("minute", "")),
+            added=whole_number(request.POST.get("added_minute", "")) or 0,
             request_key=_uuid_or_none(request.POST.get("request_key", "")),
             seen=request.POST.get("seen"),
         )
@@ -1060,6 +1061,16 @@ def event_panel_id(stat_type_id: int, team_id: int) -> str:
     return f"ev-{stat_type_id}-{team_id}"
 
 
+# P5-38: one glance tells the buttons apart. The goal is solid, the rarer goals are tinted
+# and the cards wear their colour; the label still says which is which.
+BUTTON_TONES = {
+    "PENALTY_GOAL": "second",
+    "OWN_GOAL": "second",
+    events.YELLOW: "yellow",
+    events.RED: "red",
+}
+
+
 def _event_columns(match) -> list[dict]:
     """For each side: its scoring panels and its 'more stats' panels."""
     # P5-20: the match's squad (starters first); the roster for a match from before squads.
@@ -1070,7 +1081,9 @@ def _event_columns(match) -> list[dict]:
         for team in (match.home_team, match.away_team)
     }
     time_field = "over_number" if match.event.sport.uses_wickets else "minute"
-    minute_now = clock.minute(match)  # P5-22, BR-37: filled in, editable before Update
+    # P5-22, BR-37: filled in, editable before Update; clock.js freshens it when a panel opens.
+    minute_now, added_now = clock.moment(match)
+    has_added = match.event.sport.clock == Clock.UP  # P5-43, BR-58
     columns = []
     for team in (match.home_team, match.away_team):
         scoring, more = [], []
@@ -1087,6 +1100,9 @@ def _event_columns(match) -> list[dict]:
                 "gains": team,  # the column it sits in: whose score it changes
                 "label": stat_type.label
                 + (f" · by {recorded_for.label}" if opponent_effect else ""),
+                "tone": BUTTON_TONES.get(
+                    stat_type.code, "main" if stat_type.changes_score else "plain"
+                ),
                 "roster": None if team_event else rosters[recorded_for.pk],
                 "optional": stat_type.player_rule == StatType.PlayerRule.OPTIONAL,
                 "values": list(range(stat_type.value_min, stat_type.value_max + 1))
@@ -1094,6 +1110,8 @@ def _event_columns(match) -> list[dict]:
                 else None,
                 "time_field": time_field,
                 "minute_now": minute_now,
+                "added_now": added_now,
+                "has_added": has_added,
                 "all_out": stat_type.code in events.ALL_OUT_WITH,  # BR-42
                 "assist": stat_type.code in events.ASSIST_WITH,  # P5-23
                 # One key per rendered form: a double tap on Update records once.
@@ -1109,6 +1127,8 @@ def _event_columns(match) -> list[dict]:
                 "off": rosters[team.pk],
                 "on": subs.off_field(match, team),
                 "minute_now": minute_now,
+                "added_now": added_now,
+                "has_added": has_added,
                 "request_key": uuid.uuid4(),
             }
         columns.append({"team": team, "scoring": scoring, "more": more, "sub": sub_panel})
@@ -1204,6 +1224,7 @@ def event_record(request, pk):
             player=player,
             value=value,
             minute=whole_number(request.POST.get("minute", "")),
+            added=whole_number(request.POST.get("added_minute", "")) or 0,
             over_number=whole_number(request.POST.get("over_number", "")),
             request_key=_uuid_or_none(request.POST.get("request_key", "")),
             seen=request.POST.get("seen"),

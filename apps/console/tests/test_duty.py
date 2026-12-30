@@ -196,6 +196,18 @@ def test_several_live_matches_each_get_their_own_button(college_admin, priya):
         f"/console/matches/{first.pk}/score/",
         f"/console/matches/{second.pk}/score/",
     }
+    fixtures = f'href="/console/events/{first.event_id}/fixtures/"'
+    assert found.count(fixtures) == 1  # the card's own link, beside the matches'
+    assert found.index(fixtures) < found.index("/score/")
+    assert not re.search(r"<a [^>]*>(?:(?!</a>).)*<a ", found, re.DOTALL)  # never nested
+
+
+def test_someone_elses_live_matches_carry_no_fixtures_link(college_admin, priya, rahul):
+    first = start(college_admin, "chess", priya)
+    second = scheduled(college_admin, "chess", stage="SF")
+    Match.objects.filter(pk=second.pk).update(status=Match.Status.LIVE)
+
+    assert "href" not in card(rahul, first.event)
 
 
 def test_with_nothing_live_it_opens_the_next_match_then_the_fixtures(college_admin, priya):

@@ -4,6 +4,8 @@ break onto two lines, and roll numbers use a slashed zero so 0 and O can't be mi
 The share card is tested with the base layout (config/test_templates.py).
 """
 
+import re
+
 import pytest
 
 from apps.competition.models import Match
@@ -64,5 +66,7 @@ def test_roll_numbers_use_a_slashed_zero(admin_client, college_admin):
     players = admin_client.get(reverse("console:players")).content
 
     roll = match.home_team.roster.first().player.roll_number
-    assert f'<td class="num slashed-zero cell whitespace-nowrap">{roll}</td>' in roster.decode()
+    # Its own column from 640 px, and under the name on a phone: both with the slashed zero.
+    shown = re.findall(rf'<(td|span) class="num slashed-zero [^"]*">{roll}</', roster.decode())
+    assert sorted(shown) == ["span", "td"]
     assert f'<span class="num slashed-zero">{roll}</span>' in players.decode()

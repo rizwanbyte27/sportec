@@ -105,7 +105,15 @@ class AddToRosterForm(forms.Form):
     """One row of the roster editor's search results (BR-05 jersey, one captain per entry)."""
 
     player = forms.ModelChoiceField(Player.objects.all(), widget=forms.HiddenInput)
-    jersey_number = forms.IntegerField(required=False, min_value=0, max_value=999, label="Jersey")
+    jersey_number = forms.IntegerField(
+        required=False,
+        min_value=0,
+        max_value=999,
+        label="Jersey",
+        widget=forms.NumberInput(
+            attrs={"placeholder": "Jersey"}
+        ),  # its label is for screen readers
+    )
     is_captain = forms.BooleanField(required=False, label="Captain")
     reason = forms.CharField(
         required=False,
@@ -113,6 +121,13 @@ class AddToRosterForm(forms.Form):
         label="Reason for the change",
         help_text="The event is completed: this change is recorded with your name.",
     )
+
+
+class EditRosterEntryForm(forms.Form):
+    """P5-42: the jersey and captain of a player already on the roster."""
+
+    jersey_number = forms.IntegerField(required=False, min_value=0, max_value=999, label="Jersey")
+    is_captain = forms.BooleanField(required=False, label="Captain")
 
 
 class EventAdminsForm(forms.Form):

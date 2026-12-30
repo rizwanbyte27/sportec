@@ -178,12 +178,16 @@ def _timeline_lines(rows, substitutions) -> list[str]:
     entered late still reads where it happened. A line without a minute keeps its
     place after the line recorded before it (cricket has no minutes: recording order).
     """
-    lines = [(event.created_at, event.minute, text) for event, text in events.timeline(rows)]
+
+    def at_minute(row):
+        return None if row.minute is None else (row.minute, row.added_minute)  # BR-58
+
+    lines = [(event.created_at, at_minute(event), text) for event, text in events.timeline(rows)]
     for sub in substitutions:
-        lines.append((sub.created_at, sub.minute, subs.describe(sub)))
-    ordered, latest = [], 0
+        lines.append((sub.created_at, at_minute(sub), subs.describe(sub)))
+    ordered, latest = [], (0, 0)
     for at, minute, text in sorted(lines, key=lambda line: line[0]):
-        latest = max(latest, minute or 0)
+        latest = max(latest, minute or (0, 0))
         ordered.append((minute if minute is not None else latest, at, text))
     return [text for *_, text in sorted(ordered, key=lambda line: line[:2])]
 

@@ -23,7 +23,12 @@
     </a>
     {% else %}
     <div class="p-4">
-      <h2 class="text-lg font-bold">{{ duty.event }}</h2>
+      {% if duty.mine %}{# several live: each is its own link below, so the event's link is its fixtures #}
+      <div class="flex items-center justify-between gap-3">
+        <h2 class="text-lg font-bold">{{ duty.event }}</h2>
+        <a href="{% url 'console:event_fixtures' duty.event.pk %}" class="inline-flex min-h-11 shrink-0 items-center gap-1 font-semibold no-underline hover:underline">Fixtures<span class="sr-only"> of {{ duty.event }}</span> <span aria-hidden="true">›</span></a>
+      </div>
+      {% else %}<h2 class="text-lg font-bold">{{ duty.event }}</h2>{% endif %}
       {% for live in duty.live %}
         {% if duty.mine %}<a href="{{ live.url }}" class="mt-2 block rounded-lg border border-outline p-3 text-text no-underline hover:bg-surface-2">{% include "console/_duty_match.html" %}</a>
         {% else %}{% include "console/_duty_match.html" %}{% endif %}

@@ -37,6 +37,7 @@ from .forms import (
     AddTeamForm,
     AddToRosterForm,
     DepartmentForm,
+    EditRosterEntryForm,
     PlayerForm,
     PlayerImportForm,
     PlayerScanForm,
@@ -437,6 +438,34 @@ def roster_add(request, pk):
     return _render_roster(request, team, failed=form)
 
 
+def _edit_form(entry: RosterEntry, data=None) -> EditRosterEntryForm:
+    return EditRosterEntryForm(
+        data,
+        initial={"jersey_number": entry.jersey_number, "is_captain": entry.is_captain},
+        auto_id=f"entry-{entry.pk}-%s",  # one form per row: every id has to differ
+    )
+
+
+@login_required
+@require_POST
+def roster_edit(request, pk):
+    """P5-42: a refused number or captain shows the roster with that player's form open."""
+    entry = get_object_or_404(RosterEntry.objects.select_related("player"), pk=pk)
+    team = _team_or_404(entry.team_id)
+    require_event_permission(request.user, team.event)
+    form = _edit_form(entry, request.POST)
+    if form.is_valid() and _run(
+        form,
+        lambda: services.edit_roster_entry(actor=request.user, entry=entry, **form.cleaned_data),
+    ):
+        messages.success(request, f"Saved {entry.player.full_name}'s jersey and captain.")
+        return redirect("console:roster", pk=team.pk)
+    if form.non_field_errors():  # locked, or just removed: that row's form isn't on the page
+        messages.error(request, " ".join(form.non_field_errors()))
+        return redirect("console:roster", pk=team.pk)
+    return _render_roster(request, team, editing=(entry.pk, form))
+
+
 @login_required
 @require_POST
 def roster_remove(request, pk):
@@ -457,10 +486,18 @@ def _team_or_404(pk) -> Team:
     return get_object_or_404(Team.objects.select_related("event__sport", "department"), pk=pk)
 
 
-def _render_roster(request, team, failed=None):
-    """The roster plus a player search. `failed` is an AddToRosterForm whose errors to show."""
+def _render_roster(request, team, failed=None, editing=None):
+    """
+    The roster plus a player search. `failed` is an AddToRosterForm whose errors to show,
+    `editing` an (entry id, EditRosterEntryForm) refused in the same way.
+    """
     event = team.event
-    entries = team.roster.select_related("player").order_by("jersey_number", "player__full_name")
+    entries = list(
+        team.roster.select_related("player").order_by("jersey_number", "player__full_name")
+    )
+    for entry in entries:
+        entry.editing = editing is not None and editing[0] == entry.pk
+        entry.edit_form = editing[1] if entry.editing else _edit_form(entry)
     in_event = dict(RosterEntry.objects.filter(event=event).values_list("player_id", "team_id"))
 
     q = request.GET.get("q", "").strip()
@@ -478,11 +515,13 @@ def _render_roster(request, team, failed=None):
     results = []
     for player in found[:ROSTER_RESULTS]:
         failed_here = failed is not None and failed.data.get("player") == str(player.pk)
+        form = failed if failed_here else AddToRosterForm(initial={"player": player})
+        form.auto_id = f"id_{player.pk}_%s"  # one form per row: each label needs its own input
         results.append(
             {
                 "player": player,
                 "blocked": _why_not(team, event, player, in_event),
-                "form": failed if failed_here else AddToRosterForm(initial={"player": player}),
+                "form": form,
             }
         )
     general_error = failed is not None and not any(

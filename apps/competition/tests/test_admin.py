@@ -5,8 +5,11 @@ Matches: view, and delete one at a time (never while live, never in bulk); no ad
 edit. Groups: view only. Found 2026-12-03, when a bulk delete removed live matches.
 """
 
+import re
+
 import pytest
 from django.contrib.admin.models import DELETION, LogEntry
+from django.contrib.staticfiles import finders
 from django.db.models import RestrictedError
 from django.urls import reverse
 
@@ -68,6 +71,31 @@ def test_each_match_links_to_its_console_page(client, boss):
 
     assert console in client.get(admin_url("match_change", match.pk)).content.decode()
     assert console in client.get(admin_url("match_changelist")).content.decode()
+
+
+def test_the_match_list_starts_with_what_an_admin_needs(client, boss):
+    finished(boss)
+
+    html = client.get(admin_url("match_changelist")).content.decode()
+
+    row = html[html.index("<tbody>", html.index('id="result_list"')) :]
+    row = row[: row.index("</tr>")]
+    columns = re.findall(r'class="field-(\w+)', row)
+    assert columns[:4] == ["__str__", "status", "console_link", "score"]
+    assert "home_score" not in columns and "away_score" not in columns
+    assert '<td class="field-score">1–0</td>' in row
+
+
+def test_the_match_list_keeps_the_match_in_view_on_a_phone(client, boss):
+    finished(boss)
+
+    html = client.get(admin_url("match_changelist")).content.decode()
+
+    assert "css/admin-matches.css" in html
+    with open(finders.find("css/admin-matches.css"), encoding="utf-8") as file:
+        css = file.read()
+    assert "position: sticky" in css
+    assert "var(--body-bg)" in css and "#fff" not in css  # the admin's colours, light and dark
 
 
 # ── Matches: no add, no edit ────────────────────────────

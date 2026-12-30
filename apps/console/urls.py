@@ -27,6 +27,7 @@ urlpatterns = [
     path("teams/<int:pk>/delete/", views.team_delete, name="team_delete"),
     path("teams/<int:pk>/roster/", views.roster, name="roster"),
     path("teams/<int:pk>/roster/add/", views.roster_add, name="roster_add"),
+    path("roster/<int:pk>/edit/", views.roster_edit, name="roster_edit"),
     path("roster/<int:pk>/remove/", views.roster_remove, name="roster_remove"),
     # Groups and fixtures (P5-07)
     path("events/<int:pk>/groups/", views_competition.event_groups, name="event_groups"),

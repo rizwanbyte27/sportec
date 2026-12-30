@@ -139,6 +139,33 @@ def add_player(
 
 
 @transaction.atomic
+def edit_roster_entry(
+    *, actor, entry: RosterEntry, jersey_number: int | None, is_captain: bool
+) -> RosterEntry:
+    """
+    P5-42: change the jersey number and captain of a player already on a roster, under the
+    same rules as adding them (BR-05, one captain). Refused for everyone once the event is
+    completed (BR-16): neither decides a medal, so there is nothing worth an override.
+    """
+    # The same lock as add_player, so two admins can't give out one number or two captains.
+    team = (
+        Team.objects.select_for_update().select_related("event", "department").get(pk=entry.team_id)
+    )
+    require_event_permission(actor, team.event)
+    if event_is_completed(team.event):
+        raise ValidationError(ROSTER_LOCKED)
+    entry = RosterEntry.objects.select_related("player__department").filter(pk=entry.pk).first()
+    if entry is None:
+        raise ValidationError("That player was just taken off this roster. Refresh the page.")
+    entry.team = team
+    entry.jersey_number = jersey_number
+    entry.is_captain = is_captain
+    check_roster_entry(entry)
+    entry.save(update_fields=["jersey_number", "is_captain"])
+    return entry
+
+
+@transaction.atomic
 def remove_player(*, actor, entry: RosterEntry, reason: str = "") -> None:
     """Take a player off a roster; once the event is completed, see add_player (BR-16)."""
     require_event_permission(actor, entry.event)

@@ -1,0 +1,3 @@
+{# P5-43, BR-58: the 2 of 15+2, beside the minute; filled in from the clock. Needs form (a panel: id, has_added, added_now). #}
+{% if form.has_added %}<label for="{{ form.id }}-added" class="text-lg font-semibold"><span aria-hidden="true">+</span><span class="sr-only">Added time, minutes</span></label>
+<input id="{{ form.id }}-added" type="number" name="added_minute" min="0" max="60" inputmode="numeric" placeholder="added" {% if form.added_now %}value="{{ form.added_now }}"{% endif %}>{% endif %}
