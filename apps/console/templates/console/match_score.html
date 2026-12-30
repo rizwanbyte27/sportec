@@ -54,7 +54,7 @@
 {% if match.status == "LIVE" and show_tiebreak %}
 {# Folded while play goes on (the score is often level mid-match); opens itself once started. #}
 <details class="card mt-4 p-4 sm:p-6" {% if match.home_tiebreak is not None or open_panel == "score-tiebreak" %}open{% endif %}>
-  <summary class="cursor-pointer text-xl font-semibold">Level at the end? {{ decider_label }}</summary>
+  <summary class="min-h-11 cursor-pointer content-center text-xl font-semibold">Level at the end? {{ decider_label }}</summary>
   <p class="mt-1 text-sm text-muted">A level {{ match.get_stage_display|lower }} needs a winner: record the {{ decider_label|lower }} here.{% if sport.code == "football" %} Shoot-out kicks are not goals: don't record them as Penalty goals.{% endif %}</p>
   <div class="mt-3 grid grid-cols-2 gap-4 text-center">
     <div><p><span class="dept text-sm">{{ match.home_team.label }}</span></p><p class="num mt-1 text-4xl font-extrabold">{{ match.home_tiebreak|default_if_none:"–" }}</p></div>
@@ -86,6 +86,7 @@
 {% if match.status == "SCHEDULED" %}
 <form method="post" action="{% url 'console:match_start' match.pk %}" class="mt-4">
   {% csrf_token %}
+  {% if match.event.sport.clock == "UP" and not match.event.half_minutes %}<p class="mb-3 rounded-lg bg-warning-cont p-2 text-sm text-on-warning-cont">No half length is set, so added time (15+2) won't be counted in this match. A College Admin sets it in the admin, before Start.</p>{% endif %}
   <button type="submit" class="btn-primary h-14 w-full text-lg">Start match</button>
 </form>
 {% elif match.status == "LIVE" and cricket and not cricket.can_finish %}
@@ -122,8 +123,8 @@
 {# ── Less common actions, folded away so they can't be hit by accident ── #}
 <div class="mt-6 grid gap-3">
   {% if match.status == "LIVE" %}
-  <details class="card p-4">
-    <summary class="cursor-pointer font-medium">Started by mistake?</summary>
+  <details class="card px-4 py-2">
+    <summary class="min-h-11 cursor-pointer content-center font-medium">Started by mistake?</summary>
     <form method="post" action="{% url 'console:match_undo_start' match.pk %}" class="mt-3">
       {% csrf_token %}
       <p class="text-sm text-muted">Only while nothing has been scored.</p>
@@ -131,8 +132,8 @@
     </form>
   </details>
   {% endif %}
-  <details class="card p-4">
-    <summary class="cursor-pointer font-medium">Walkover or disqualification</summary>
+  <details class="card px-4 py-2">
+    <summary class="min-h-11 cursor-pointer content-center font-medium">Walkover or disqualification</summary>
     <form method="post" action="{% url 'console:match_walkover' match.pk %}" class="mt-3 grid gap-3" data-hold-confirm="Record this result? Any score is cleared.">
       {% csrf_token %}
       <label for="wo-kind" class="text-sm font-medium">What happened</label>

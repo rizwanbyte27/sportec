@@ -6,7 +6,8 @@
 <div class="container-page grid gap-8 py-8 sm:py-12">
   <div>
     <p class="text-sm text-muted"><a href="{% url 'web:home' %}">Home</a> › <a href="{{ team.event.sport.get_absolute_url }}">{{ team.event.sport.name }}</a> › <a href="{{ team.event.get_absolute_url }}">{{ team.event }}</a></p>
-    <h1 class="mt-1 text-4xl font-extrabold sm:text-5xl"><span class="dept text-2xl align-middle">{{ team.label }}</span> {{ team.department.name }}</h1>
+    <p class="mt-3"><span class="badge bg-sec text-sm font-semibold text-on-sec">{{ team.label }}</span></p>
+    <h1 class="mt-2 text-4xl font-extrabold sm:text-5xl">{{ team.department.name }}</h1>
     <p class="mt-2 text-muted">{{ team.event }}</p>
   </div>
   <div class="grid items-start gap-6 lg:grid-cols-[22rem_1fr]">

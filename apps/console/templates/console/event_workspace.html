@@ -18,16 +18,16 @@
         <tr class="border-t border-outline">
           <th scope="row" class="cell"><span class="dept">{{ team.label }}</span></th>
           <td class="hidden sm:table-cell cell">{{ team.department.name }}</td>
-          <td class="num cell whitespace-nowrap">
-            {{ team.players }} / {{ event.squad_max }}
-            {% if team.players < event.squad_min %}<span class="badge ml-1 bg-warning-cont text-on-warning-cont">needs {{ event.squad_min }}</span>{% endif %}
+          <td class="num cell">
+            <span class="whitespace-nowrap">{{ team.players }} / {{ event.squad_max }}</span>
+            {% if team.players < event.squad_min %}<span class="badge whitespace-nowrap bg-warning-cont text-on-warning-cont">needs {{ event.squad_min }}</span>{% endif %}
           </td>
           <td class="cell">
-            <div class="flex flex-wrap justify-end gap-2">
-              <a href="{% url 'console:roster' team.pk %}" class="btn-ghost min-h-9 px-3 text-sm">Roster</a>
+            <div class="flex items-start justify-end gap-1.5 sm:gap-2">
+              <a href="{% url 'console:roster' team.pk %}" class="btn-ghost min-h-10 px-2 text-sm sm:px-3">Roster</a>
               <form method="post" action="{% url 'console:team_delete' team.pk %}" data-hold-confirm="Remove {{ team.label }} from {{ event }}? Its {{ team.players }} roster player(s) are removed too.">
                 {% csrf_token %}
-                <button type="submit" class="btn-ghost min-h-9 px-3 text-sm text-error">Remove</button>
+                <button type="submit" class="btn-ghost min-h-10 px-2 text-sm sm:px-3 text-error">Remove</button>
               </form>
             </div>
           </td>

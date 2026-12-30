@@ -1,6 +1,6 @@
 {# One live score card (P5-12). Reused by /live/, and by the home and event pages (P5-13). Needs: match. #}
 {# The whole card opens the match page (timeline, line-ups, scorecard): the link's ::after covers it. #}
-<article class="card relative press p-4 sm:p-5 hover:border-primary has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-primary" data-match="{{ match.pk }}" data-sport="{{ match.event.sport.code }}" data-scoring="{{ match.event.sport.scoring }}" aria-label="{{ match.home_team.label }} {{ match.home_score }}, {{ match.away_team.label }} {{ match.away_score }}, {{ match.event }}">
+<article class="card relative press p-4 sm:p-5 hover:border-primary has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-primary" data-match="{{ match.pk }}" data-sport="{{ match.event.sport.code }}" data-scoring="{{ match.event.sport.scoring }}" aria-label="{{ match.home_team.label }}: {{ match.home_score }}, {{ match.away_team.label }}: {{ match.away_score }}, {{ match.event }}">
   <div class="flex items-center justify-between gap-2">
     <p class="text-sm text-muted"><a href="{% url 'web:match' match.pk %}" class="text-muted no-underline after:absolute after:inset-0 after:rounded-[inherit] after:content-[''] focus-visible:outline-none">{{ match.event }} · {% if match.group %}Group {{ match.group.name }}{% else %}{{ match.get_stage_display }}{% endif %}<span class="sr-only">: {{ match.home_team.label }} v {{ match.away_team.label }}, full match</span></a></p>
     {# FR-08: "LIVE" as text and a dot, never colour alone. #}
@@ -8,18 +8,18 @@
   </div>
   {# mt-7: room above the score for the label a change shows (P5-17), so it never covers the top row. #}
   <div class="mt-7 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 text-center break-words">
-    <p class="side text-3xl">{{ match.home_team.label }}</p>
+    <p class="side text-3xl">{% include "partials/_entry.html" with team=match.home_team plain=True %}</p>
     <p class="score whitespace-nowrap {% if match.home_wickets is not None %}is-long text-5xl{% else %}text-7xl{% if match.home_score > 9 or match.away_score > 9 %} is-wide{% endif %}{% endif %}">
       {# P5-17: data-score names each number, so score-motion.js can animate only what changed. #}
       <span data-score="home">{{ match.home_score }}</span>{% if match.home_wickets is not None %}<span class="text-[0.6em] text-muted">/<span data-score="home-wickets">{{ match.home_wickets }}</span></span>{% endif %}
       <span class="inline-block -translate-y-[0.3em] text-[0.5em] text-muted" aria-hidden="true">–</span>
       <span data-score="away">{{ match.away_score }}</span>{% if match.away_wickets is not None %}<span class="text-[0.6em] text-muted">/<span data-score="away-wickets">{{ match.away_wickets }}</span></span>{% endif %}
     </p>
-    <p class="side text-3xl">{{ match.away_team.label }}</p>
+    <p class="side text-3xl">{% include "partials/_entry.html" with team=match.away_team plain=True %}</p>
   </div>
   {% if match.clock_face %}
   {# P5-22: the match clock, ticking (clock.js). #}
-  <p class="mt-3 text-center text-sm font-semibold">{{ match.clock_face.label }}{% if match.clock_face.in_play %} · {% with face=match.clock_face %}{% include "partials/_clock.html" %}{% endwith %}{% endif %}</p>{# a break or full time: the label alone (it was shown twice) #}
+  <p class="mt-3 text-center text-sm font-semibold">{{ match.clock_face.label }}{% if match.clock_face.in_play and not match.clock_face.forgotten %} · {% with face=match.clock_face %}{% include "partials/_clock.html" %}{% endwith %}{% endif %}</p>{# a break or full time: the label alone (it was shown twice) #}
   {% endif %}
   {% if match.cricket_now %}{% with now=match.cricket_now %}{% include "partials/_cricket_now.html" %}{% endwith %}{% endif %}
   {% if match.current_set %}
@@ -31,10 +31,11 @@
   {% endif %}
   {% if match.goal_lines %}
   {# P5-37: football's goals and minutes, home on the left, as on the match page. #}
+  {# The first mark shares an inner row with the name, so a long name wraps within itself and the ball stays beside it. #}
   <div class="mt-4 grid grid-cols-2 gap-4 border-t border-outline pt-3 text-sm text-muted">
     {% for side in match.goal_lines %}
-    <ul class="grid content-start gap-1">
-      {% for line in side.groups.0 %}<li class="flex flex-wrap items-center gap-x-2 {% if forloop.parentloop.last %}justify-end{% endif %}"><span>{{ line.name }}</span>{% for mark in line.marks %}{% include "web/_mark.html" %}{% endfor %}</li>{% endfor %}
+    <ul class="grid grid-cols-1 content-start gap-1">
+      {% for line in side.groups.0 %}<li class="flex flex-wrap items-center gap-x-2 {% if forloop.parentloop.last %}justify-end{% endif %}"><span class="flex max-w-full min-w-0 items-end gap-x-2"><span class="min-w-0 break-words {% if forloop.parentloop.last %}text-right{% endif %}">{{ line.name }}</span>{% for mark in line.marks|slice:":1" %}<span class="flex shrink-0">{% include "web/_mark.html" %}</span>{% endfor %}</span>{% for mark in line.marks|slice:"1:" %}<span class="flex shrink-0">{% include "web/_mark.html" %}</span>{% endfor %}</li>{% endfor %}
     </ul>
     {% endfor %}
   </div>

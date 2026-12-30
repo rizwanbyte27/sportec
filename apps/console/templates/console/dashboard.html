@@ -12,8 +12,22 @@
 <section class="mt-4 grid grid-cols-3 gap-2 sm:mt-6 sm:gap-4" aria-label="Summary">
   <div class="card p-3 sm:p-5"><p class="text-xs text-muted sm:text-sm">Events</p><p class="num mt-1 text-2xl sm:text-4xl">{{ rows|length }}</p></div>
   <div class="card p-3 sm:p-5"><p class="text-xs text-muted sm:text-sm">Teams</p><p class="num mt-1 text-2xl sm:text-4xl">{{ team_count }}</p></div>
-  <div class="card p-3 sm:p-5"><p class="text-xs text-muted sm:text-sm">Below minimum</p><p class="num mt-1 text-2xl sm:text-4xl {% if incomplete %}text-accent{% endif %}">{{ incomplete|length }}</p></div>
+  <div class="card p-3 sm:p-5"><p class="text-xs text-muted sm:text-sm">Below minimum</p><p class="num mt-1 text-2xl sm:text-4xl {% if incomplete %}text-on-warning-cont dark:text-accent{% endif %}">{{ incomplete|length }}</p></div>
 </section>
+
+{# Above the events: what needs doing first. Only teams of events this admin manages. #}
+{% if incomplete %}
+<section class="mt-6 rounded-lg bg-warning-cont px-4 py-3 text-sm text-on-warning-cont" aria-labelledby="short-rosters">
+  <h2 id="short-rosters" class="text-lg">{{ incomplete|length }} roster{{ incomplete|length|pluralize }} below minimum</h2>
+  <ul>{% for team in incomplete|slice:":3" %}{% include "console/_short_roster.html" %}{% endfor %}</ul>
+  {% if incomplete|length > 3 %}
+  <details>
+    <summary class="min-h-11 cursor-pointer content-center font-semibold">Show {{ incomplete|length|add:"-3" }} more</summary>
+    <ul>{% for team in incomplete|slice:"3:" %}{% include "console/_short_roster.html" %}{% endfor %}</ul>
+  </details>
+  {% endif %}
+</section>
+{% endif %}
 
 {% if rows %}
 <section class="card mt-6 overflow-x-auto">
@@ -46,18 +60,4 @@
 </section>
 {% endif %}
 
-{% if incomplete %}
-<section class="card mt-6 overflow-x-auto">
-  <h2 class="px-5 pt-5 text-2xl">Rosters needing attention</h2>
-  <ul class="mt-4">
-  {% for team in incomplete %}
-    <li class="flex flex-wrap items-center gap-3 border-t border-outline cell text-sm">
-      <span class="dept">{{ team.label }}</span>
-      <span class="font-medium">{{ team.event }}</span>
-      <span class="text-muted">{{ team.players }} player{{ team.players|pluralize }} · needs at least {{ team.event.squad_min }}</span>
-    </li>
-  {% endfor %}
-  </ul>
-</section>
-{% endif %}
 {% endblock %}

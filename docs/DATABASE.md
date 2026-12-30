@@ -112,6 +112,7 @@ erDiagram
         bigint player_id FK "nullable (see player_rule)"
         smallint value "1; kabaddi 1-4; team runs 1-3; batter runs"
         smallint minute "nullable"
+        smallint added_minute "0; the 2 of 15+2"
         smallint over_number "nullable, cricket"
         bigint created_by_id FK "nullable"
         timestamptz created_at
@@ -290,7 +291,7 @@ Seeded by a **data migration** with the 9 sports and PRD BR-08 defaults; there i
 | set_target | nullable; CHECK NULL or 1–99; a hint only ("to 15"), set sports with points |
 | overs_per_innings | nullable; CHECK NULL or 1–50 (P5-21); cricket only (`Event.clean`); never seeded: a cricket match can't start until it is set |
 | max_overs_per_bowler | nullable = no limit; CHECK NULL or 1–50 (P5-26, BR-45); cricket only, at most the overs per innings, and enough for the players on the field to bowl an innings (`Event.clean`) |
-| half_minutes | nullable; CHECK NULL or 1–60 (P5-22); sports with a clock only; never seeded: kabaddi can't start until it is set, football uses it only to number second-half minutes |
+| half_minutes | nullable; CHECK NULL or 1–60 (P5-22); sports with a clock only; never seeded: kabaddi can't start until it is set, football uses it to number second-half minutes and to begin added time (BR-58) |
 | — | **UNIQUE (sport_id, gender, discipline)** |
 
 Seeded by a data migration (18 rows, `is_active = true`) with rulebook squad sizes and formats; the College Admin can edit them or deactivate events not being held.
@@ -447,8 +448,9 @@ One player off and one on, at a minute, in football or kabaddi (BR-38). Who is o
 | team_id | FK → team, ON DELETE PROTECT |
 | player_off_id, player_on_id | FK → rosterentry, **ON DELETE PROTECT**; **CHECK player_off ≠ player_on** |
 | minute | required, **CHECK 0–200** |
+| added_minute | default 0, **CHECK 0–60** (P5-43, BR-58) |
 | request_key | UUID, nullable, UNIQUE (a double tap counts once) |
-| created_by_id, created_at | who and when; ordering (match, minute, created_at, id) |
+| created_by_id, created_at | who and when; ordering (match, minute, added_minute, created_at, id) |
 
 `competition/subs.py` checks the rest: the player going off is on the field at the minute, the one coming on is a squad player off it and not sent off, and the minute doesn't rewrite later history. BR-41 (delete only with nothing later for either player) is also there.
 
@@ -479,6 +481,7 @@ One side's innings. Who is on strike, the runs and whether it is over are replay
 | player_id | FK → player, nullable, ON DELETE PROTECT; on `team`'s roster (service, BR-19) |
 | value | NOT NULL default 1, CHECK 0–999; within the type's `value_min`–`value_max` (service) |
 | minute | nullable, CHECK 0–200 |
+| added_minute | default 0 (also in the database, so code from before it can insert); CHECK 0, or up to 60 with a minute (P5-43, BR-58) |
 | over_number | nullable, CHECK 0–50 |
 | created_by_id | FK → user, nullable, ON DELETE SET NULL |
 | created_at | NOT NULL |
@@ -598,6 +601,7 @@ The `Sport.score_label` drives the UI wording ("Goals", "Sets", "Runs").
 | P5-24 | `competition.0012_extra_time` — two nullable clock columns; the clock-period CHECK dropped and re-added with `ET_END` (wider; nothing removed) | Schema |
 | P5-26 | `meet.0011_event_max_overs_per_bowler`, `competition.0011_match_max_overs_per_bowler` — one nullable column and its CHECK each. **Adds only** | Schema |
 | P5-25 | `competition.0010_substitutions` — `competition_substitution`. **Adds only** | Schema |
+| P5-43 | `competition.0015_added_time` — `added_minute` on `playerevent` and `substitution`, one CHECK each. **Adds only** | Schema |
 | P7-05 | `competition.0014_delete_match_with_balls` — the delete rule on `PlayerEvent.over`. **No SQL**: Django enforces it, the tables don't change | State only |
 | P5-21a | `competition.0008_cricket` — the toss and overs on `match`, `competition_innings`, `competition_over`, the ball fields on `playerevent`, `is_runs` removed; then a data step replacing the old cricket types (it **refuses to run** if any cricket event exists) | Schema + data |
 

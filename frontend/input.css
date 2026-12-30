@@ -110,11 +110,13 @@
   a { @apply text-primary; }
   :focus-visible { @apply outline-3 outline-offset-2 outline-primary; }
   /* Form controls: styled once here, so Django's default widgets need no classes. */
-  input:where([type="text"], [type="email"], [type="password"], [type="number"], [type="search"]), select, textarea {
+  input:where([type="text"], [type="email"], [type="password"], [type="number"], [type="search"], [type="datetime-local"]), select, textarea {
     @apply min-h-11 w-full rounded-lg border border-outline-strong bg-surface px-3 text-text;
   }
   textarea { @apply py-2; }
   [aria-invalid="true"] { @apply border-error; }
+  /* Short column headings keep their title; the browser's dotted underline only adds noise. */
+  th abbr { @apply no-underline; }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
   }
@@ -373,14 +375,39 @@ article[data-match] .side { font-size: clamp(1.125rem, 8cqi, 1.875rem); }
 article[data-match] .score.is-wide { font-size: clamp(2.5rem, 17cqi, 4.5rem); }
 article[data-match] .score.is-long { font-size: clamp(1.5rem, 10.5cqi, 3rem); }
 
-/* P5-37: the first live match gets the big card from 1024 px; the others stack beside it. */
-@media (min-width: 640px) { #live-section > article:first-child { grid-column: span 2; } }
+/* P5-38: the match page's scoreboard follows its card's width in the same way. */
+#match-section > section[data-match] { container-type: inline-size; }
+#match-section > section[data-match] .side { font-size: clamp(1.125rem, 8cqi, 3.75rem); }
+#match-section > section[data-match] .score.is-wide { font-size: clamp(2.5rem, 17cqi, 8rem); }
+#match-section > section[data-match] .score.is-long { font-size: clamp(1.5rem, 10.5cqi, 6rem); }
+
+/* P5-38: two teams' scoring buttons (console/_event_controls.html). On a phone one grid holds
+   both teams, filled column by column, so a pair of buttons shares a row; an open panel is as
+   wide as both columns and pushes the rows below it down. */
+.pair-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+.pair-col { display: grid; align-content: start; gap: 0.5rem; min-width: 0; }
+@media (max-width: 639.98px) {
+  .pair-grid { grid-auto-flow: column; grid-template-rows: repeat(var(--rows), auto); }
+  .pair-col { display: contents; }
+  .pair-form { width: calc(200% + 0.5rem); }
+  .pair-col:last-child .pair-form { margin-left: calc(-100% - 0.5rem); }
+}
+@media (min-width: 640px) { .pair-grid { gap: 1rem; } }
+
+/* P5-37: the first live match gets the big card from 1024 px; the others stack beside it.
+   Exactly two matches are equals: two equal columns, neither card big. */
+@media (min-width: 640px) {
+  #live-section:has(> article:first-child:nth-last-child(2)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #live-section > article:first-child:not(:nth-last-child(2)) { grid-column: span 2; }
+}
+/* Two columns with a wide first card: the last of 4, 6, 8... would sit beside a gap, so it is wide too. */
+@media (min-width: 640px) and (max-width: 1023.98px) { #live-section > article:nth-child(2n + 4):last-child { grid-column: span 2; } }
 @media (min-width: 1024px) {
-  #live-section > article:first-child { grid-row: span 2; padding: 1.75rem; display: grid; align-content: space-between; }
+  #live-section > article:first-child:not(:nth-last-child(2)) { grid-row: span 2; padding: 1.75rem; display: grid; align-content: space-between; }
   #live-section > article:first-child:only-child { grid-column: 1 / -1; }
-  #live-section > article:first-child .score { font-size: 8rem; }
-  #live-section > article:first-child .score.is-long { font-size: 5rem; }
-  #live-section > article:first-child .side { font-size: 4rem; }
+  #live-section > article:first-child:not(:nth-last-child(2)) .score { font-size: 8rem; }
+  #live-section > article:first-child:not(:nth-last-child(2)) .score.is-long { font-size: 5rem; }
+  #live-section > article:first-child:not(:nth-last-child(2)) .side { font-size: 4rem; }
 }
 /* P5-37: a department's points as a bar, beside the leader's. It grows once, on page load. */
 @utility points-bar { @apply block h-1.5 rounded-full bg-primary; transform-origin: left; animation: bar-grow 900ms cubic-bezier(0.22, 1, 0.36, 1) 150ms both; }

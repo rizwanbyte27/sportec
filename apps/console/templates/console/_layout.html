@@ -4,7 +4,7 @@
 {% block look %}{% endblock %}
 {% block fonts %}<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@400;500;600;700&family=Sofia+Sans+Condensed:wght@600;700;800&family=Source+Code+Pro:wght@500;600&display=swap">{% endblock %}
 {% block head %}<script src="{% static 'js/hold-confirm.js' %}" defer></script><script src="{% static 'js/toast.js' %}" defer></script>{% endblock %}
-{# Console shell. Desktop: sticky sidebar. Phone: a slim top bar whose Menu opens the same nav full-screen, so the page itself starts at the top. #}
+{# Console shell. Desktop: sticky sidebar; only the links in its middle scroll. Phone: a slim top bar whose Menu opens the same nav full-screen, so the page itself starts at the top. #}
 {% block body %}
 {% with current=request.resolver_match.url_name %}
 <div class="flex-1 lg:grid lg:grid-cols-[16rem_1fr]">
@@ -23,7 +23,7 @@
     </details>
   </header>
 
-  <aside class="hidden flex-col gap-5 border-r border-outline bg-surface p-4 lg:sticky lg:top-0 lg:flex lg:h-dvh lg:overflow-y-auto">
+  <aside class="hidden flex-col gap-3 border-r border-outline bg-surface p-4 lg:sticky lg:top-0 lg:flex lg:h-dvh lg:overflow-y-auto">
     <div class="flex items-center justify-between gap-3">
       {% include "console/_brand.html" %}
       {% include "partials/_theme_toggle.html" %}

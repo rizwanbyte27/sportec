@@ -45,17 +45,23 @@ class GroupAdmin(ViewOnly, admin.ModelAdmin):
 class MatchAdmin(admin.ModelAdmin):
     list_display = (
         "__str__",
-        "stage",
         "status",
-        "home_score",
-        "away_score",
+        "console_link",  # early, so it needs no sideways scrolling
+        "score",
+        "stage",
         "winner",
         "scheduled_at",
-        "console_link",
     )
     list_filter = ("status", "stage", "event__sport", "event__gender")
     readonly_fields = ("console_link", "updated_by", "updated_at", "created_at")
     actions = None  # no "Delete selected": one match at a time, from its own page
+
+    class Media:
+        css = {"all": ("css/admin-matches.css",)}  # keeps the match in view on a phone
+
+    @admin.display(description="Score")
+    def score(self, match):
+        return f"{match.home_score}–{match.away_score}"
 
     @admin.display(description="Change it")
     def console_link(self, match):

@@ -7,7 +7,7 @@ refuses the bad row.
 """
 
 import pytest
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError
 
 from apps.meet import services
@@ -311,3 +311,66 @@ def test_database_requires_a_date_for_confirmed_eligibility():
 
     with pytest.raises(IntegrityError):
         Player.objects.filter(pk=player.pk).update(eligibility_confirmed_at=None)
+
+
+# ── P5-42: jersey and captain after adding ────────────
+
+
+def on_roster(admin, team, **fields):
+    player = PlayerFactory(department=team.department, gender=team.event.gender)
+    return services.add_player(actor=admin, team=team, player=player, **fields)
+
+
+def test_jersey_and_captain_can_change_after_adding(admin, comp_football):
+    entry = on_roster(admin, comp_football, jersey_number=7)
+
+    services.edit_roster_entry(actor=admin, entry=entry, jersey_number=10, is_captain=True)
+    entry.refresh_from_db()
+    assert (entry.jersey_number, entry.is_captain) == (10, True)
+
+    # Saving the same values again, and clearing them, is fine too.
+    services.edit_roster_entry(actor=admin, entry=entry, jersey_number=10, is_captain=True)
+    services.edit_roster_entry(actor=admin, entry=entry, jersey_number=None, is_captain=False)
+    entry.refresh_from_db()
+    assert (entry.jersey_number, entry.is_captain) == (None, False)
+
+
+def test_an_edit_cannot_take_a_used_jersey_or_add_a_second_captain(admin, comp_football):
+    on_roster(admin, comp_football, jersey_number=7, is_captain=True)
+    entry = on_roster(admin, comp_football, jersey_number=8)
+
+    with pytest.raises(ValidationError) as exc:
+        services.edit_roster_entry(actor=admin, entry=entry, jersey_number=7, is_captain=True)
+
+    assert set(errors_of(exc)) == {"jersey_number", "is_captain"}
+    entry.refresh_from_db()
+    assert (entry.jersey_number, entry.is_captain) == (8, False)
+
+
+def test_a_full_roster_can_still_be_edited(admin, comp_football):
+    entries = [on_roster(admin, comp_football) for _ in range(comp_football.event.squad_max)]
+
+    services.edit_roster_entry(actor=admin, entry=entries[0], jersey_number=1, is_captain=False)
+
+    assert comp_football.roster.filter(jersey_number=1).count() == 1
+
+
+def test_a_sport_admin_edits_only_their_own_events_rosters(admin, sport_admin, comp_football):
+    entry = on_roster(admin, comp_football, jersey_number=7)
+
+    with pytest.raises(PermissionDenied):
+        services.edit_roster_entry(
+            actor=sport_admin, entry=entry, jersey_number=9, is_captain=False
+        )
+
+    entry.refresh_from_db()
+    assert entry.jersey_number == 7
+
+
+def test_an_edit_of_a_removed_player_is_refused(admin, comp_football):
+    entry = on_roster(admin, comp_football)
+    stale = RosterEntry.objects.get(pk=entry.pk)
+    services.remove_player(actor=admin, entry=entry)
+
+    with pytest.raises(ValidationError, match="just taken off"):
+        services.edit_roster_entry(actor=admin, entry=stale, jersey_number=1, is_captain=False)

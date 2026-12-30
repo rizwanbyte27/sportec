@@ -51,10 +51,10 @@
             {% if not player.eligibility_confirmed %}
             <form method="post" action="{% url 'console:player_confirm' player.pk %}" id="confirm-{{ player.pk }}">
               {% csrf_token %}<input type="hidden" name="back" value="{{ request.GET.urlencode }}">{# back to this same list #}
-              <button type="submit" class="btn-ghost min-h-9 px-3 text-sm" aria-label="Confirm eligibility for {{ player.full_name }}">Confirm<span class="hidden sm:inline"> eligibility</span></button>
+              <button type="submit" class="btn-ghost min-h-11 sm:min-h-9 px-3 text-sm" aria-label="Confirm eligibility for {{ player.full_name }}">Confirm<span class="hidden sm:inline"> eligibility</span></button>
             </form>
             {% endif %}
-            <a href="{% url 'console:player_edit' player.pk %}" class="btn-ghost min-h-9 px-3 text-sm" aria-label="Edit {{ player.full_name }}">Edit</a>
+            <a href="{% url 'console:player_edit' player.pk %}" class="btn-ghost min-h-11 sm:min-h-9 px-3 text-sm" aria-label="Edit {{ player.full_name }}">Edit</a>
           </div>
         </td>
         {% endif %}

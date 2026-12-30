@@ -45,7 +45,7 @@
       {% if row.status == "new" and not row.card.confirm %}<p class="mt-1 text-sm text-muted">{{ row.card.note }}</p>{% endif %}
       {% if row.problems %}<ul class="mt-1 grid gap-0.5 text-sm text-on-error-cont">{% for problem in row.problems %}<li>{{ problem }}</li>{% endfor %}</ul>{% endif %}
     </div>
-    <button type="button" class="btn-ghost min-h-9 shrink-0 px-3 text-sm" data-remove="{{ forloop.counter0 }}" aria-label="Remove card {{ row.number }}">Remove</button>
+    <button type="button" class="btn-ghost min-h-11 sm:min-h-9 shrink-0 px-3 text-sm" data-remove="{{ forloop.counter0 }}" aria-label="Remove card {{ row.number }}">Remove</button>
   </li>
   {% endfor %}
 </ol>

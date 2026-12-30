@@ -24,7 +24,16 @@ from django.db import transaction
 from apps.meet.models import Player, StatType, Team
 
 from . import squads, subs
-from .models import DecidedBy, Match, PlayerEvent, ResultType, Stage, Status
+from .clock import check_added
+from .models import (
+    DecidedBy,
+    Match,
+    PlayerEvent,
+    ResultType,
+    Stage,
+    Status,
+    minute_text,
+)
 from .results import _locked, _refuse_if_winner_plays_on, _settle, decider_for, needs_decider
 from .services import check_knockouts_still_qualify
 from .subs import CARDS, RED, YELLOW, sent_off  # noqa: F401 (part of this module's API)
@@ -127,7 +136,7 @@ def describe(event: PlayerEvent) -> str:
     elif event.value > 1:
         what += f" ×{event.value}"  # a kabaddi raid ×3
     if event.minute is not None:
-        when = f"{event.minute}'"
+        when = event.when
     elif event.over_number is not None:
         when = f"Over {event.over_number}"
     else:
@@ -196,6 +205,7 @@ def record_event(
     player: Player | None = None,
     value: int = 1,
     minute: int | None = None,
+    added: int = 0,
     over_number: int | None = None,
     request_key=None,
     over=None,
@@ -252,12 +262,14 @@ def record_event(
         )
     if minute is not None and minute > 200:
         errors["minute"] = "A minute between 0 and 200."
+    elif problem := check_added(match, minute, added):  # P5-43, BR-58
+        errors["minute"] = problem
     if over_number is not None and over_number > 50:
         errors["over_number"] = "An over between 0 and 50."
     if all_out and stat_type.code not in ALL_OUT_WITH:
         errors["all_out"] = f"An all out comes with raid or tackle points, not a {stat_type.label}."
     # BR-39: a player sent off takes no further part in this match.
-    if player is not None and "player" not in errors and sent_off(match, player, minute):
+    if player is not None and "player" not in errors and sent_off(match, player, minute, added):
         errors["player"] = f"{player.full_name} was sent off in this match."
     # BR-38 (P5-25): football and kabaddi credit only a player on the field then.
     elif (
@@ -265,9 +277,9 @@ def record_event(
         and "player" not in errors
         and "team" not in errors
         and subs.uses_subs(match)
-        and not subs.is_on_field(match, team, player, minute)
+        and not subs.is_on_field(match, team, player, minute, added)
     ):
-        when = f" at {minute}'" if minute is not None else ""
+        when = f" at {minute_text(minute, added)}" if minute is not None else ""
         errors["player"] = f"{player.full_name} is not on the field{when}."
     if assist is not None:  # P5-23: saved with its goal
         if stat_type.code not in ASSIST_WITH:
@@ -276,9 +288,9 @@ def record_event(
             errors["assist"] = "The scorer can't assist their own goal."
         elif "team" not in errors and not squads.may_play(match, team, assist):
             errors["assist"] = f"{assist.full_name} is not in {team.label}'s squad for this match."
-        elif sent_off(match, assist, minute):
+        elif sent_off(match, assist, minute, added):
             errors["assist"] = f"{assist.full_name} was sent off in this match."
-        elif subs.uses_subs(match) and not subs.is_on_field(match, team, assist, minute):
+        elif subs.uses_subs(match) and not subs.is_on_field(match, team, assist, minute, added):
             errors["assist"] = f"{assist.full_name} is not on the field."
     if errors:
         raise ValidationError(errors)
@@ -293,6 +305,7 @@ def record_event(
         player=player,
         value=value,
         minute=minute,
+        added_minute=added,
         over_number=over.number if over is not None else over_number,
         over=over,
         out_end=out_end,
@@ -311,6 +324,7 @@ def record_event(
             stat_type=all_out_type,
             team=team,
             minute=minute,
+            added_minute=added,
             linked_to=event,
             created_by=actor,
         )
@@ -322,6 +336,7 @@ def record_event(
             team=team,
             player=assist,
             minute=minute,
+            added_minute=added,
             linked_to=event,
             created_by=actor,
         )

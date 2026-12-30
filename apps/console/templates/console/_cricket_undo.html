@@ -1,0 +1,7 @@
+{# P5-21b: undo cricket's newest entry: a ball, End over or an innings (BR-31). Needs match, cricket. #}
+{% if cricket.undo %}
+<form method="post" action="{% url 'console:cricket_undo' match.pk %}" class="mt-4">
+  {% csrf_token %}<input type="hidden" name="undo" value="{{ cricket.undo_token }}">{# a double tap undoes once #}
+  <button type="submit" class="btn-ghost min-h-12 w-full text-left leading-tight">↶ Undo: {{ cricket.undo }}</button>
+</form>
+{% endif %}

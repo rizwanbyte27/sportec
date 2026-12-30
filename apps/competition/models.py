@@ -333,6 +333,14 @@ class OutEnd(models.TextChoices):
     NON_STRIKER = "NON_STRIKER", "Non-striker"
 
 
+MAX_ADDED = 60  # added minutes; past it, the half was forgotten rather than still played
+
+
+def minute_text(minute: int, added: int = 0) -> str:
+    """BR-58: "15'", or "15+2'" in the added time after minute 15."""
+    return f"{minute}+{added}'" if added else f"{minute}'"
+
+
 class PlayerEvent(models.Model):
     """
     What one player did in one match, e.g. a goal, a six or a raid ×3 (BR-18).
@@ -351,6 +359,8 @@ class PlayerEvent(models.Model):
     )
     value = models.PositiveSmallIntegerField(default=1)
     minute = models.PositiveSmallIntegerField(null=True, blank=True)
+    # P5-43, BR-58: the 2 of 15+2. db_default: code from before the column can still insert.
+    added_minute = models.PositiveSmallIntegerField(default=0, db_default=0)
     over_number = models.PositiveSmallIntegerField(null=True, blank=True)
     # P5-21 cricket: the over the ball was in (so its bowler is known), and on a
     # wicket, which end was out and who came in. BR-23's one-runs-total rule is gone
@@ -388,6 +398,10 @@ class PlayerEvent(models.Model):
                 name="competition_playerevent_minute_range",
             ),
             models.CheckConstraint(
+                condition=Q(added_minute=0) | Q(added_minute__lte=MAX_ADDED, minute__isnull=False),
+                name="competition_playerevent_added_range",
+            ),
+            models.CheckConstraint(
                 condition=Q(over_number__isnull=True) | Q(over_number__lte=50),
                 name="competition_playerevent_over_range",
             ),
@@ -396,6 +410,10 @@ class PlayerEvent(models.Model):
     def __str__(self) -> str:
         who = self.player.full_name if self.player else "not recorded"
         return f"{self.stat_type.label} – {who} ({self.team.label})"
+
+    @property
+    def when(self) -> str:
+        return "" if self.minute is None else minute_text(self.minute, self.added_minute)
 
 
 class MatchSet(models.Model):
@@ -559,6 +577,7 @@ class Substitution(models.Model):
     player_on = models.ForeignKey(RosterEntry, on_delete=models.PROTECT, related_name="+")
     # Required: "who was on the field at 30'?" needs it (filled in from the clock).
     minute = models.PositiveSmallIntegerField()
+    added_minute = models.PositiveSmallIntegerField(default=0, db_default=0)  # P5-43, BR-58
     request_key = models.UUIDField(null=True, blank=True, unique=True, editable=False)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
@@ -566,7 +585,7 @@ class Substitution(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        ordering = ["match", "minute", "created_at", "pk"]
+        ordering = ["match", "minute", "added_minute", "created_at", "pk"]
         constraints = [
             models.CheckConstraint(
                 condition=~Q(player_off=F("player_on")), name="competition_sub_two_players"
@@ -574,7 +593,14 @@ class Substitution(models.Model):
             models.CheckConstraint(
                 condition=Q(minute__lte=200), name="competition_sub_minute_range"
             ),
+            models.CheckConstraint(
+                condition=Q(added_minute__lte=MAX_ADDED), name="competition_sub_added_range"
+            ),
         ]
 
     def __str__(self) -> str:
         return f"{self.player_on} on, {self.player_off} off – {self.match}"
+
+    @property
+    def when(self) -> str:
+        return minute_text(self.minute, self.added_minute)

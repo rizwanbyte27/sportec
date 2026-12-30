@@ -39,6 +39,7 @@ class Mark:
     kind: str
     minute: int | None = None
     text: str = ""  # a total in words ("2 raid"), for kind "total"
+    added: int = 0  # P5-43, BR-58: the 2 of 15+2
 
     @property
     def label(self) -> str:
@@ -55,7 +56,7 @@ class Line:
 
 def _order(row):
     """By minute; rows without one last, in the order they were recorded."""
-    return (row.minute is None, row.minute or 0, row.created_at)
+    return (row.minute is None, row.minute or 0, row.added_minute, row.created_at)
 
 
 def _kabaddi(events) -> tuple[dict[int, list[Mark]], dict[int, list[list[Line]]]]:
@@ -69,7 +70,9 @@ def _kabaddi(events) -> tuple[dict[int, list[Mark]], dict[int, list[list[Line]]]
         if code == ALL_OUT or any(
             linked.stat_type.code == ALL_OUT for linked in event.linked.all()
         ):
-            all_outs.setdefault(event.team_id, []).append(Mark("all_out", event.minute))
+            all_outs.setdefault(event.team_id, []).append(
+                Mark("all_out", event.minute, added=event.added_minute)
+            )
         if code in KABADDI_POINTS and event.player_id is not None:
             scored = event.stat_type.effect_amount * event.value
             points.setdefault(event.player_id, Counter())[KABADDI_POINTS[code]] += scored
@@ -144,17 +147,19 @@ def for_match(
     for event in sorted(events, key=_order):
         code = event.stat_type.code
         if code in GOALS:
-            mark = Mark(GOALS[code], event.minute)
+            mark = Mark(GOALS[code], event.minute, added=event.added_minute)
             column, _ = effect(match, event.stat_type, event.team_id, event.value)
             side = match.home_team_id if column == "home_score" else match.away_team_id
             found = goals[side]
         elif code == YELLOW:
             second = event.player_id in yellows
             yellows.add(event.player_id)
-            mark = Mark("second_yellow" if second else "yellow", event.minute)
+            mark = Mark(
+                "second_yellow" if second else "yellow", event.minute, added=event.added_minute
+            )
             found = cards[event.team_id]
         elif code == RED:
-            mark = Mark("red", event.minute)
+            mark = Mark("red", event.minute, added=event.added_minute)
             found = cards[event.team_id]
         else:
             continue
@@ -164,8 +169,10 @@ def for_match(
             moves.append((event, event.player_id, mark))
 
     for sub in substitutions:
-        moves.append((sub, sub.player_off.player_id, Mark("off", sub.minute)))
-        moves.append((sub, sub.player_on.player_id, Mark("on", sub.minute)))
+        moves.append(
+            (sub, sub.player_off.player_id, Mark("off", sub.minute, added=sub.added_minute))
+        )
+        moves.append((sub, sub.player_on.player_id, Mark("on", sub.minute, added=sub.added_minute)))
 
     for _, player_id, mark in sorted(moves, key=lambda move: _order(move[0])):
         players.setdefault(player_id, []).append(mark)

@@ -19,7 +19,16 @@ from django.db.models import Q
 
 from apps.meet.models import Player, RosterEntry, Team
 
-from .models import Match, PlayerEvent, ResultType, SquadMember, Status, Substitution
+from .clock import check_added
+from .models import (
+    Match,
+    PlayerEvent,
+    ResultType,
+    SquadMember,
+    Status,
+    Substitution,
+    minute_text,
+)
 from .results import _locked
 from .together import refuse_if_someone_else_recorded
 
@@ -28,7 +37,18 @@ YELLOW, RED = "YELLOW_CARD", "RED_CARD"
 CARDS = (YELLOW, RED)
 
 
-def sent_off(match: Match, player: Player, before_minute: int | None = None) -> bool:
+def _before(minute: int, added: int) -> Q:
+    """Recorded before this moment: 15+1 comes after 15 and before 16 (BR-58)."""
+    return Q(minute__lt=minute) | Q(minute=minute, added_minute__lt=added)
+
+
+def _after(minute: int, added: int) -> Q:
+    return Q(minute__gt=minute) | Q(minute=minute, added_minute__gt=added)
+
+
+def sent_off(
+    match: Match, player: Player, before_minute: int | None = None, before_added: int = 0
+) -> bool:
     """
     BR-39: a red card, or a second yellow, in this match. Worked out from the cards,
     not stored, so undoing the second yellow brings the player back.
@@ -37,16 +57,18 @@ def sent_off(match: Match, player: Player, before_minute: int | None = None) -> 
     earlier, entered late (live, or as a correction), is not refused (P5-23 review).
     A card without a minute can't be placed, so it always counts.
     """
-    return player.pk in sent_off_ids(match, before_minute, player=player)
+    return player.pk in sent_off_ids(match, before_minute, before_added, player=player)
 
 
-def sent_off_ids(match: Match, before_minute: int | None = None, player=None) -> set[int]:
+def sent_off_ids(
+    match: Match, before_minute: int | None = None, before_added: int = 0, player=None
+) -> set[int]:
     """The players sent off in this match (BR-39): one query, for a whole field."""
     cards = PlayerEvent.objects.filter(match=match, stat_type__code__in=CARDS)
     if player is not None:
         cards = cards.filter(player=player)
     if before_minute is not None:
-        cards = cards.filter(Q(minute__isnull=True) | Q(minute__lt=before_minute))
+        cards = cards.filter(Q(minute__isnull=True) | _before(before_minute, before_added))
     yellows: dict[int, int] = {}
     gone = set()
     for player_id, code in cards.exclude(player=None).values_list("player_id", "stat_type__code"):
@@ -64,7 +86,9 @@ def uses_subs(match: Match) -> bool:
     return match.event.sport.code in SUB_SPORTS and SquadMember.objects.filter(match=match).exists()
 
 
-def on_field(match: Match, team: Team, at_minute: int | None = None) -> list[RosterEntry]:
+def on_field(
+    match: Match, team: Team, at_minute: int | None = None, at_added: int = 0
+) -> list[RosterEntry]:
     """
     The team's players on the field (BR-38), in shirt-number order: now, or at a
     minute (substitutions up to it, cards before it).
@@ -73,8 +97,8 @@ def on_field(match: Match, team: Team, at_minute: int | None = None) -> list[Ros
     playing = {place.roster_entry_id for place in starters}
     subs = Substitution.objects.filter(match=match, team=team)
     if at_minute is not None:
-        subs = subs.filter(minute__lte=at_minute)
-    for sub in subs.order_by("minute", "created_at", "pk"):
+        subs = subs.filter(_before(at_minute, at_added + 1))
+    for sub in subs.order_by("minute", "added_minute", "created_at", "pk"):
         playing.discard(sub.player_off_id)
         playing.add(sub.player_on_id)
     entries = (
@@ -82,12 +106,14 @@ def on_field(match: Match, team: Team, at_minute: int | None = None) -> list[Ros
         .select_related("player")
         .order_by("jersey_number", "player__full_name")
     )
-    gone = sent_off_ids(match, at_minute)
+    gone = sent_off_ids(match, at_minute, at_added)
     return [e for e in entries if e.player_id not in gone]
 
 
-def is_on_field(match: Match, team: Team, player: Player, at_minute: int | None = None) -> bool:
-    return any(e.player_id == player.pk for e in on_field(match, team, at_minute))
+def is_on_field(
+    match: Match, team: Team, player: Player, at_minute: int | None = None, at_added: int = 0
+) -> bool:
+    return any(e.player_id == player.pk for e in on_field(match, team, at_minute, at_added))
 
 
 def off_field(match: Match, team: Team) -> list[RosterEntry]:
@@ -109,7 +135,7 @@ def off_field(match: Match, team: Team) -> list[RosterEntry]:
 def describe(sub: Substitution) -> str:
     """One timeline line: "60' · Substitution · Kunal on, Rohan off (COMP)"."""
     return (
-        f"{sub.minute}' · Substitution · {sub.player_on.player.full_name} on, "
+        f"{sub.when} · Substitution · {sub.player_on.player.full_name} on, "
         f"{sub.player_off.player.full_name} off ({sub.team.label})"
     )
 
@@ -123,6 +149,7 @@ def record(
     off: RosterEntry,
     on: RosterEntry,
     minute: int | None,
+    added: int = 0,
     request_key=None,
     seen: str | None = None,
 ) -> Substitution:
@@ -148,25 +175,28 @@ def record(
         raise ValidationError(f"{team.label} is not playing in {match}.")
     if minute is None or not 0 <= minute <= 200:
         raise ValidationError({"minute": "Give the minute of the substitution."})
+    if problem := check_added(match, minute, added):
+        raise ValidationError({"minute": problem})
+    when = minute_text(minute, added)
     errors = {}
-    playing = {e.pk for e in on_field(match, team, minute)}
+    playing = {e.pk for e in on_field(match, team, minute, added)}
     if off is None or off.team_id != team.pk or off.pk not in playing:
-        errors["off"] = f"Pick a {team.label} player on the field at {minute}'."
+        errors["off"] = f"Pick a {team.label} player on the field at {when}."
     if on is None or on.team_id != team.pk:
         errors["on"] = f"Pick a {team.label} squad player to come on."
     elif not SquadMember.objects.filter(match=match, roster_entry=on).exists():
         errors["on"] = f"{on.player.full_name} is not in {team.label}'s squad for this match."
     elif on.pk in playing:
-        errors["on"] = f"{on.player.full_name} is already on the field at {minute}'."
-    elif sent_off(match, on.player, minute + 1):
+        errors["on"] = f"{on.player.full_name} is already on the field at {when}."
+    elif sent_off(match, on.player, minute, added + 1):
         errors["on"] = f"{on.player.full_name} was sent off and can't come back on."
     if errors:
         raise ValidationError(errors)
     # The minute must not rewrite later history (BR-41): the player going off has
     # nothing recorded after it, and neither player is in a later substitution.
     later = (
-        PlayerEvent.objects.filter(match=match, player=off.player, minute__gt=minute).exists()
-        or Substitution.objects.filter(match=match, minute__gt=minute)
+        PlayerEvent.objects.filter(_after(minute, added), match=match, player=off.player).exists()
+        or Substitution.objects.filter(_after(minute, added), match=match)
         .filter(Q(player_off__in=[off, on]) | Q(player_on__in=[off, on]))
         .exists()
     )
@@ -181,6 +211,7 @@ def record(
         player_off=off,
         player_on=on,
         minute=minute,
+        added_minute=added,
         request_key=request_key,
         created_by=actor,
     )

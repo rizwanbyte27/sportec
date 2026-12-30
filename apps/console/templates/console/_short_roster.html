@@ -1,0 +1,2 @@
+{# One team below its minimum, on the dashboard. Needs `team` with `players` counted; links to its roster. #}
+<li><a href="{% url 'console:roster' team.pk %}" class="flex min-h-11 flex-wrap content-center items-center gap-x-2 text-on-warning-cont no-underline hover:underline"><span class="dept">{{ team.label }}</span> <span class="font-medium">{{ team.event }}</span> <span>{{ team.players }} player{{ team.players|pluralize }} · needs at least {{ team.event.squad_min }}</span></a></li>

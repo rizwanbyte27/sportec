@@ -21,10 +21,14 @@ from django.utils import timezone
 
 from apps.meet.models import Clock
 
-from .models import PLAYING_PERIODS, ClockPeriod, Match, Status
+from .models import MAX_ADDED, PLAYING_PERIODS, ClockPeriod, Match, Status
 from .results import _locked, needs_decider
 
 P = ClockPeriod
+MAX_MINUTE = 200  # the latest minute an event may carry (events.py and the database agree)
+# P5-38: halves here last 15 to 20 minutes, so one still running after 30 was forgotten.
+FORGOTTEN_AFTER = 30
+STOPPAGE = 10  # ... or, where a longer half is set, this many minutes past its end
 HALVES = tuple(PLAYING_PERIODS)  # P5-24: the extra-time halves too
 
 
@@ -78,11 +82,59 @@ def can_go_to_extra_time(match: Match) -> bool:
     )
 
 
-def minute(match: Match, now: datetime | None = None) -> int | None:
-    """The match minute for an event now: 1-based, running on across halves (BR-37)."""
-    if match.clock_period not in HALVES:
+def normal_seconds(match: Match) -> int | None:
+    """
+    Seconds in this half before added time begins (BR-58), or None where there is none:
+    football's two halves have it once a half length is set. Kabaddi stops at 0:00, and
+    extra time's halves have no set length.
+    """
+    if counts_down(match) or not match.half_minutes:
         return None
-    return offset_minutes(match) + seconds_played(match, now) // 60 + 1
+    if match.clock_period not in (P.FIRST_HALF, P.SECOND_HALF):
+        return None
+    return match.half_minutes * 60
+
+
+def moment(match: Match, now: datetime | None = None) -> tuple[int | None, int]:
+    """
+    (minute, added minute) for an event now: 1-based, running on across halves (BR-37),
+    then 15+1, 15+2 in a half's added time (BR-58). (None, 0) past the most an event may
+    carry (a half nobody ended): filled into a form, it would only get the goal refused.
+    """
+    if match.clock_period not in HALVES:
+        return None, 0
+    played, normal = seconds_played(match, now), normal_seconds(match)
+    if normal is not None and played >= normal:
+        added = (played - normal) // 60 + 1
+        return (offset_minutes(match) + normal // 60, added) if added <= MAX_ADDED else (None, 0)
+    now_minute = offset_minutes(match) + played // 60 + 1
+    return (now_minute, 0) if now_minute <= MAX_MINUTE else (None, 0)
+
+
+def minute(match: Match, now: datetime | None = None) -> int | None:
+    return moment(match, now)[0]
+
+
+def check_added(match: Match, minute: int | None, added: int) -> str | None:
+    """Why these added minutes can't be recorded (BR-58), or None. 0 is always fine."""
+    if not added:
+        return None
+    if match.event.sport.clock != Clock.UP:
+        return f"{match.event.sport} has no added time."
+    if minute is None:
+        return "Give the minute before the added time, like 15 + 2."
+    if added > MAX_ADDED:
+        return f"Added time between 0 and {MAX_ADDED} minutes."
+    half = match.half_minutes
+    if half and minute not in (half, 2 * half):
+        return f"Added time comes after minute {half} or {2 * half}: check the minute."
+    return None
+
+
+def is_forgotten(match: Match, played: int) -> bool:
+    """P5-38: this half has run so long that nobody can still be playing it."""
+    limit = max(FORGOTTEN_AFTER, (match.half_minutes or 0) + STOPPAGE)
+    return match.clock_period in HALVES and played >= limit * 60
 
 
 @dataclass(frozen=True)
@@ -95,17 +147,18 @@ class Face:
     since_ms: int | None  # when it last started running, epoch milliseconds
     banked: int
     down: bool
-    limit: int | None  # seconds in a half, for a countdown
+    limit: int | None  # seconds in a half: counting down, or before added time (BR-58)
     offset: int  # minutes before this half
     text: str  # the value right now, for pages without JavaScript
     in_play: bool = False  # a half is being played (running or paused): show the time
+    forgotten: bool = False  # is_forgotten: public pages show no time
 
 
 def face(match: Match, now: datetime | None = None) -> Face:
     now = now or timezone.now()
     played = seconds_played(match, now)
     down = counts_down(match)
-    limit = (match.half_minutes or 0) * 60 if down else None
+    limit = (match.half_minutes or 0) * 60 if down else normal_seconds(match)
     if match.clock_period not in HALVES:
         text = {
             P.BREAK: "Break",
@@ -117,8 +170,11 @@ def face(match: Match, now: datetime | None = None) -> Face:
         left = max(0, limit - played)
         text = "Time up" if left == 0 else f"{left // 60:02d}:{left % 60:02d} left"
     else:
-        total = offset_minutes(match) * 60 + played
+        extra = max(0, played - limit) if limit is not None else 0
+        total = offset_minutes(match) * 60 + played - extra
         text = f"{total // 60:02d}:{total % 60:02d}"
+        if limit is not None and played >= limit:  # clock.js draws the same
+            text += f" +{extra // 60}:{extra % 60:02d}"
     since = match.clock_running_since
     return Face(
         period=match.clock_period,
@@ -131,6 +187,7 @@ def face(match: Match, now: datetime | None = None) -> Face:
         offset=offset_minutes(match),
         text=text,
         in_play=match.clock_period in HALVES,
+        forgotten=is_forgotten(match, played),
     )
 
 
